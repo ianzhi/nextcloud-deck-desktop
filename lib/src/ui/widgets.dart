@@ -78,15 +78,18 @@ class IconBtn extends StatelessWidget {
   }
 }
 
-/// 到期日小标签。过期用红色。
+/// 到期日小标签。过期用红色；已完成的卡不再标红。
 class DueChip extends StatelessWidget {
-  const DueChip({super.key, required this.due});
+  const DueChip({super.key, required this.due, this.done = false});
 
   final DateTime due;
 
+  /// 卡片已完成时只当参考信息，不提示过期。
+  final bool done;
+
   @override
   Widget build(BuildContext context) {
-    final overdue = due.isBefore(DateTime.now());
+    final overdue = !done && due.isBefore(DateTime.now());
     final today = DateTime.now();
     final isToday = due.year == today.year &&
         due.month == today.month &&
@@ -94,7 +97,9 @@ class DueChip extends StatelessWidget {
     final label = isToday
         ? '今天'
         : '${due.month}/${due.day}';
-    final color = overdue ? DeckPalette.danger : DeckPalette.sub;
+    final color = overdue
+        ? DeckPalette.danger
+        : (done ? DeckPalette.faint : DeckPalette.sub);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
       decoration: BoxDecoration(
@@ -109,6 +114,41 @@ class DueChip extends StatelessWidget {
           Text(label, style: TextStyle(fontSize: DeckType.micro, color: color)),
         ],
       ),
+    );
+  }
+}
+
+/// 已完成：绿色勾 + 「完成」，和 [DueChip] 同一套小胶囊样式。
+class DoneChip extends StatelessWidget {
+  const DoneChip({super.key, this.at});
+
+  /// 完成时间；有就给个 hover 提示，没有也照常显示。
+  final DateTime? at;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = DeckPalette.ok;
+    final when = at;
+    final chip = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.14),
+        borderRadius: DeckRadius.xsAll,
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.check_circle_outline, size: 10, color: color),
+          const SizedBox(width: 3),
+          Text('已完成', style: TextStyle(fontSize: DeckType.micro, color: color)),
+        ],
+      ),
+    );
+    if (when == null) return chip;
+    return Tooltip(
+      message:
+          '完成于 ${when.year}/${when.month}/${when.day} ${when.hour.toString().padLeft(2, '0')}:${when.minute.toString().padLeft(2, '0')}',
+      child: chip,
     );
   }
 }

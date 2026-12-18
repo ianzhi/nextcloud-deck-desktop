@@ -837,6 +837,8 @@ class DeckActions {
     String? description,
     DateTime? dueDate,
     bool clearDueDate = false,
+    DateTime? done,
+    bool clearDone = false,
     List<DeckLabel>? labels,
     String? color,
     bool clearColor = false,
@@ -846,6 +848,8 @@ class DeckActions {
       description: description,
       dueDate: dueDate,
       clearDueDate: clearDueDate,
+      done: done,
+      clearDone: clearDone,
       labels: labels,
       color: color,
       clearColor: clearColor,
@@ -859,6 +863,8 @@ class DeckActions {
             description: description,
             dueDate: dueDate,
             clearDueDate: clearDueDate,
+            done: done,
+            clearDone: clearDone,
             labels: labels,
             color: color,
             clearColor: clearColor,
@@ -877,6 +883,8 @@ class DeckActions {
           if (target.description.isNotEmpty) 'description': target.description,
           if (target.dueDate != null)
             'duedate': target.dueDate!.toUtc().toIso8601String(),
+          if (target.done != null)
+            'done': target.done!.toUtc().toIso8601String(),
           if (target.color != null) 'color': target.color,
         },
       );
@@ -897,6 +905,15 @@ class DeckActions {
     }
     return ok;
   }
+
+  /// 标记完成 / 取消完成。Deck 用 `done` 这个时间戳表示状态，取消就是写 null。
+  Future<bool> setCardDone(DeckBoard board, DeckCard card, bool done) =>
+      updateCard(
+        board,
+        card,
+        done: done ? DateTime.now() : null,
+        clearDone: !done,
+      );
 
   /// Deck 的卡片 PUT 不认 `labels` 字段，标签只能走 assignLabel / removeLabel。
   Future<void> _syncLabels(

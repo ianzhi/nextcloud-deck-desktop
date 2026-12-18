@@ -176,9 +176,13 @@ class DeckCard {
     );
   }
 
+  /// Deck 里 `done` 是「完成时间」而不是布尔值：有值即已完成。
+  bool get isDone => done != null;
+
   bool get isOverdue {
     final d = dueDate;
-    return d != null && !archived && d.isBefore(DateTime.now());
+    // 已完成的卡不再算过期，不然看板上会一直红着。
+    return d != null && !archived && !isDone && d.isBefore(DateTime.now());
   }
 
   /// Deck 的 PUT 是全量覆盖，所以每次都要把当前字段一起发出去。
@@ -193,6 +197,9 @@ class DeckCard {
         'type': type,
         'order': order,
         'duedate': _formatDate(dueDate),
+        // Deck 的 update 只在请求里出现 `done` 时才处理它（OptionalNullableValue），
+        // 所以完成时间必须每次都带：有值 = 已完成，null = 未完成。
+        'done': _formatDate(done),
         'archived': archived,
         'lastModified': lastModified,
         'owner': owner.isNotEmpty ? owner : ownerFallback,

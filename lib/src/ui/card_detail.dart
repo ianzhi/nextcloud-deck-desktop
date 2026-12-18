@@ -43,6 +43,9 @@ class _CardDetailDialogState extends ConsumerState<CardDetailDialog>
   late Set<int> _labelIds;
   late int _stackId;
   late String? _color;
+
+  /// 完成状态在 Deck 里是时间戳，编辑时先只记「完成 / 未完成」，保存时再定时间。
+  late bool _isDone;
   bool _busy = false;
 
   DeckCard get card => widget.card;
@@ -56,6 +59,7 @@ class _CardDetailDialogState extends ConsumerState<CardDetailDialog>
     _labelIds = card.labels.map((l) => l.id).toSet();
     _stackId = card.stackId;
     _color = card.color;
+    _isDone = card.isDone;
   }
 
   @override
@@ -94,6 +98,8 @@ class _CardDetailDialogState extends ConsumerState<CardDetailDialog>
       description: _description.text,
       dueDate: _due,
       clearDueDate: _due == null,
+      done: _isDone ? (card.done ?? DateTime.now()) : null,
+      clearDone: !_isDone,
       labels: _selectedLabels,
       color: _color,
       clearColor: _color == null,
@@ -293,6 +299,38 @@ class _CardDetailDialogState extends ConsumerState<CardDetailDialog>
                               child: const Text('清除'),
                             ),
                         ],
+                      ),
+                    ),
+                    _Row(
+                      label: '状态',
+                      child: Expanded(
+                        child: Row(
+                          children: [
+                            _isDone
+                                ? DoneChip(at: card.done ?? DateTime.now())
+                                : Text(
+                                    '未完成',
+                                    style: TextStyle(
+                                        fontSize: DeckType.body,
+                                        color: DeckPalette.faint),
+                                  ),
+                            const Spacer(),
+                            TextButton(
+                              onPressed: () =>
+                                  setState(() => _isDone = !_isDone),
+                              style: TextButton.styleFrom(
+                                minimumSize: const Size(0, 26),
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 8),
+                                foregroundColor:
+                                    _isDone ? DeckPalette.sub : DeckPalette.ok,
+                                textStyle:
+                                    const TextStyle(fontSize: DeckType.body),
+                              ),
+                              child: Text(_isDone ? '取消完成' : '标记完成'),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                     const SizedBox(height: 8),

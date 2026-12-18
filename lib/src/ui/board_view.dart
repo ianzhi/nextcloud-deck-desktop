@@ -945,7 +945,13 @@ class _CardTile extends ConsumerWidget {
                     children: [
                       Text(
                         card.title.isEmpty ? '（无标题）' : card.title,
-                        style: TextStyle(fontSize: DeckType.body, color: DeckPalette.text),
+                        style: TextStyle(
+                          fontSize: DeckType.body,
+                          color: card.isDone ? DeckPalette.faint : DeckPalette.text,
+                          // 完成态和 Deck 网页端一致：标题划线 + 淡化。
+                          decoration: card.isDone ? TextDecoration.lineThrough : null,
+                          decorationColor: DeckPalette.faint,
+                        ),
                       ),
                       if (card.description.trim().isNotEmpty) ...[
                         const SizedBox(height: 3),
@@ -953,17 +959,26 @@ class _CardTile extends ConsumerWidget {
                           card.description.replaceAll(RegExp(r'\s+'), ' ').trim(),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: DeckType.caption, color: DeckPalette.faint),
+                          style: TextStyle(
+                            fontSize: DeckType.caption,
+                            color: card.isDone
+                                ? DeckPalette.faint.withOpacity(0.65)
+                                : DeckPalette.faint,
+                          ),
                         ),
                       ],
-                      if (card.labels.isNotEmpty || card.dueDate != null) ...[
+                      if (card.isDone ||
+                          card.labels.isNotEmpty ||
+                          card.dueDate != null) ...[
                         const SizedBox(height: 6),
                         Wrap(
                           spacing: 5,
                           runSpacing: 4,
                           crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
-                            if (card.dueDate != null) DueChip(due: card.dueDate!),
+                            if (card.isDone) DoneChip(at: card.done),
+                            if (card.dueDate != null)
+                              DueChip(due: card.dueDate!, done: card.isDone),
                             LabelDots(labels: card.labels),
                           ],
                         ),
@@ -1004,6 +1019,8 @@ class _CardTile extends ConsumerWidget {
                     switch (value) {
                       case 'edit':
                         await showCardDetail(context, board: board, card: card);
+                      case 'done':
+                        await actions.setCardDone(board, card, !card.isDone);
                       case 'archive':
                         await actions.archiveCard(board, card);
                       case 'delete':
@@ -1027,6 +1044,11 @@ class _CardTile extends ConsumerWidget {
                   itemBuilder: (context) => [
                     const PopupMenuItem(
                         value: 'edit', height: 34, child: Text('编辑卡片')),
+                    PopupMenuItem(
+                      value: 'done',
+                      height: 34,
+                      child: Text(card.isDone ? '取消完成' : '标记完成'),
+                    ),
                     for (final stack in board.activeStacks)
                       PopupMenuItem(
                         value: 'move:${stack.id}',
