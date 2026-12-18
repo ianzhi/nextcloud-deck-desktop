@@ -34,7 +34,7 @@ Requires macOS 11+, Nextcloud 16+ with Deck 1.x installed.
 ## Build from source
 
 ```bash
-git clone https://github.com/<you>/deck-desktop.git
+git clone https://github.com/<you>/nextcloud-deck-desktop.git
 cd deck-desktop
 flutter pub get
 flutter build macos --release
@@ -60,6 +60,15 @@ The Deck REST API has several traps that cost real debugging time; all of them a
 - Updating a card requires `owner`, otherwise `400`; and it ignores `labels` —
   use `assignLabel` / `removeLabel`.
 - Reordering stacks uses the **legacy** route without the `api/v1.0` prefix (`405` otherwise).
+
+## Name and trademark
+
+The repository is called `nextcloud-deck-desktop` so that people searching for a "Nextcloud Deck
+client" can find it; the app itself is named **Deck Desktop** and does not use the Nextcloud name.
+
+This is an unofficial, third-party client. It is not affiliated with or endorsed by Nextcloud GmbH.
+"Nextcloud" and "Deck" are trademarks of Nextcloud GmbH and are used here only to describe
+compatibility with that service.
 
 ## License
 

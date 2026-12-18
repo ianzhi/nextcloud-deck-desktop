@@ -27,4 +27,4 @@
 - 列排序 405：改走不带 `api/v1.0` 前缀的老路由
 - 连点同一个看板时列表与卡片闪一下：设置写盘导致客户端实例重建，改为值相等 + 实例缓存
 
-[0.1.0]: https://github.com/<you>/deck-desktop/releases/tag/v0.1.0
+[0.1.0]: https://github.com/<you>/nextcloud-deck-desktop/releases/tag/v0.1.0

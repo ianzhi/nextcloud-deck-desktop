@@ -43,13 +43,13 @@ macOS 客户端：原生窗口、能离线、拖卡片改状态，登录点一�
 
 ## 下载
 
-- [最新版本（Releases）](https://github.com/<you>/deck-desktop/releases/latest)
+- [最新版本（Releases）](https://github.com/<you>/nextcloud-deck-desktop/releases/latest)
 - 解压后把 `Deck Desktop.app` 拖进「应用程序」。未做 Apple 公证，首次打开右键 →「打开」，
   或执行 `xattr -dr com.apple.quarantine "/Applications/Deck Desktop.app"`。
 
 ## 开源
 
-- 仓库：<https://github.com/<you>/deck-desktop>
+- 仓库：<https://github.com/<you>/nextcloud-deck-desktop>
 - 许可证：AGPL-3.0
 - 接口笔记：开发中踩的 Deck API 坑都在 `docs/deck-api-notes.md` 里
 
@@ -73,13 +73,13 @@ macOS 客户端：原生窗口、能离线、拖卡片改状态，登录点一�
 </ul>
 
 <h2>下载</h2>
-<p><a class="button" href="https://github.com/<you>/deck-desktop/releases/latest">下载最新版本</a></p>
+<p><a class="button" href="https://github.com/<you>/nextcloud-deck-desktop/releases/latest">下载最新版本</a></p>
 <p>解压后把 <code>Deck Desktop.app</code> 拖进「应用程序」。未做 Apple 公证，首次打开请右键 →「打开」，或执行：</p>
 <pre><code>xattr -dr com.apple.quarantine "/Applications/Deck Desktop.app"</code></pre>
 
 <h2>开源</h2>
 <ul>
-  <li>仓库：<a href="https://github.com/<you>/deck-desktop">github.com/<you>/deck-desktop</a></li>
+  <li>仓库：<a href="https://github.com/<you>/nextcloud-deck-desktop">github.com/<you>/nextcloud-deck-desktop</a></li>
   <li>许可证：AGPL-3.0</li>
   <li>开发中踩的 Deck API 坑：<code>docs/deck-api-notes.md</code></li>
 </ul>
@@ -96,7 +96,7 @@ macOS 客户端：原生窗口、能离线、拖卡片改状态，登录点一�
 
 ```markdown
 - **Deck Desktop** — 自用的 Nextcloud Deck 桌面客户端（macOS，Flutter）。能离线、能拖卡片，
-  登录点一下浏览器授权。→ [了解详情](/deck-desktop) · [源码](https://github.com/<you>/deck-desktop)
+  登录点一下浏览器授权。→ [了解详情](/deck-desktop) · [源码](https://github.com/<you>/nextcloud-deck-desktop)
 ```
 
 ### 简短版（列表已经很密的时候）
@@ -112,7 +112,7 @@ macOS 客户端：原生窗口、能离线、拖卡片改状态，登录点一�
   <strong>Deck Desktop</strong> —— 自用的 Nextcloud Deck 桌面客户端（macOS，Flutter）。
   能离线、能拖卡片，登录点一下浏览器授权。
   <a href="/deck-desktop">了解详情</a> ·
-  <a href="https://github.com/<you>/deck-desktop">源码</a>
+  <a href="https://github.com/<you>/nextcloud-deck-desktop">源码</a>
 </li>
 ```
 
@@ -138,8 +138,8 @@ macOS 客户端：原生窗口、能离线、拖卡片改状态，登录点一�
 
 **要求**：macOS 11+；服务端 Nextcloud 16+ 并装有 Deck 1.x。
 
-**获取**：[下载最新版本](https://github.com/<you>/deck-desktop/releases/latest) ·
-[源码与文档](https://github.com/<you>/deck-desktop)
+**获取**：[下载最新版本](https://github.com/<you>/nextcloud-deck-desktop/releases/latest) ·
+[源码与文档](https://github.com/<you>/nextcloud-deck-desktop)
 ```
 
 ### HTML 版
@@ -155,8 +155,8 @@ macOS 客户端：原生窗口、能离线、拖卡片改状态，登录点一�
 </ul>
 <p><strong>要求</strong>：macOS 11+；服务端 Nextcloud 16+ 并装有 Deck 1.x。</p>
 <p>
-  <a class="button" href="https://github.com/<you>/deck-desktop/releases/latest">下载最新版本</a>
-  <a href="https://github.com/<you>/deck-desktop">源码与文档</a>
+  <a class="button" href="https://github.com/<you>/nextcloud-deck-desktop/releases/latest">下载最新版本</a>
+  <a href="https://github.com/<you>/nextcloud-deck-desktop">源码与文档</a>
 </p>
 ```
 
@@ -214,8 +214,8 @@ Release 里就会多一版，下载链接始终指向最新的那个。
 README 或页面顶部可以放 shields.io 徽章，同样自动跟随：
 
 ```markdown
-[![最新版本](https://img.shields.io/github/v/release/<you>/deck-desktop?label=版本)](https://github.com/<you>/deck-desktop/releases/latest)
-[![下载量](https://img.shields.io/github/downloads/<you>/deck-desktop/total?label=下载)](https://github.com/<you>/deck-desktop/releases)
+[![最新版本](https://img.shields.io/github/v/release/<you>/nextcloud-deck-desktop?label=版本)](https://github.com/<you>/nextcloud-deck-desktop/releases/latest)
+[![下载量](https://img.shields.io/github/downloads/<you>/nextcloud-deck-desktop/total?label=下载)](https://github.com/<you>/nextcloud-deck-desktop/releases)
 ```
 
 ### 6.4 为什么不用「发布后自动改博客」

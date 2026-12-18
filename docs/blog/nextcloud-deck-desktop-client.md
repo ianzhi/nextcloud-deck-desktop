@@ -194,7 +194,7 @@ class PendingOp {
 
 代码在 GitHub 上（AGPL-3.0），Release 里有打包好的 app：
 
-- 仓库：`https://github.com/<you>/deck-desktop`
+- 仓库：`https://github.com/<you>/nextcloud-deck-desktop`
 - 接口笔记（上面这些坑的完整版）：`docs/deck-api-notes.md`
 
 如果你也在 Nextcloud 上管着几百张卡片，欢迎试试，也欢迎直接把坑补进那份笔记里。

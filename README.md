@@ -48,7 +48,7 @@ xattr -dr com.apple.quarantine "/Applications/Deck Desktop.app"
 ## 从源码构建
 
 ```bash
-git clone https://github.com/<you>/deck-desktop.git
+git clone https://github.com/<you>/nextcloud-deck-desktop.git
 cd deck-desktop
 flutter pub get
 flutter build macos --release
@@ -125,6 +125,15 @@ docs/                           接口笔记、博客草稿、站点文案
 客户端要跟着它的数据模型走，许可证也跟上，改动回馈社区时最省心。
 
 再分发（包括自己改一版发给别人）时，记得保留许可证与版权声明，并把改动同样开源。
+
+## 关于名字与商标
+
+仓库叫 `nextcloud-deck-desktop`，是为了让搜「Nextcloud Deck 客户端」的人能找到它；
+应用本身的名字是 **Deck Desktop**，不带 Nextcloud 字样。
+
+本项目是第三方客户端，与 Nextcloud GmbH 没有隶属或背书关系。
+`Nextcloud`、`Deck` 是 Nextcloud GmbH 的商标，这里只用于说明「兼容哪个服务」，
+不代表官方出品。
 
 ## 致谢
 

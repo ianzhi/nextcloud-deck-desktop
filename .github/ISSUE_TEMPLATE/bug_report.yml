@@ -1,0 +1,60 @@
+name: 问题反馈
+description: 有东西不对、报错、或者和网页版 Deck 不一致
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈。请尽量把「服务端版本 + 复现步骤」写清楚 —— 这个项目里一半的坑都和
+        Nextcloud / Deck 的版本差异有关。
+
+  - type: input
+    id: app-version
+    attributes:
+      label: 客户端版本
+      description: 应用菜单 →「关于」，或 Release 页面上的版本号
+      placeholder: 0.1.0
+    validations:
+      required: true
+
+  - type: input
+    id: server
+    attributes:
+      label: 服务端版本
+      description: Nextcloud 版本 + Deck 版本（设置 → 概览 里能看到）
+      placeholder: Nextcloud 35.0.4 / Deck 1.19.3
+    validations:
+      required: true
+
+  - type: input
+    id: macos
+    attributes:
+      label: macOS 版本
+      placeholder: macOS 14.5 (Apple Silicon)
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1. 打开看板 A
+        2. 把卡片拖到第二列
+        3. 卡片回到原位
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望结果 vs 实际结果
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: 截图 / 控制台输出（可选）
+      description: 用 `flutter run -d macos` 启动可以看到详细日志
+      render: shell

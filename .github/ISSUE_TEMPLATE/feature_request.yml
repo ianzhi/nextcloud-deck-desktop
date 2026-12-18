@@ -1,0 +1,32 @@
+name: 功能建议
+description: 想加一个 Deck 支持但客户端还没做的能力
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        这个客户端的原则是「只做 Deck 已经有的东西」，不引入额外的方法论
+        （不会加「今天 / 收集 / 本周」这类分桶）。提建议前可以先看看 README 里的路线图。
+
+  - type: textarea
+    id: what
+    attributes:
+      label: 想要什么
+    validations:
+      required: true
+
+  - type: textarea
+    id: why
+    attributes:
+      label: 为什么需要它
+      description: 说清楚你现在是怎么绕过去的，比「加上更好」有说服力
+    validations:
+      required: true
+
+  - type: input
+    id: api
+    attributes:
+      label: 对应 Deck 的哪个接口（如果知道）
+      placeholder: GET /boards/{id}/stacks/{stackId}/cards
+    validations:
+      required: false
