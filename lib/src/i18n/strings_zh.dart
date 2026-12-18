@@ -523,4 +523,16 @@ class ZhStrings extends DeckStrings {
   String get updateUnpackFailed => '解包失败';
   @override
   String get updateReplaceFailed => '启动替换脚本失败';
+
+  // ---------------------------------------------------------------- 补充 7（语言）
+  @override
+  String get languageSection => '语言';
+  @override
+  String get languageHint => '默认跟随系统语言；系统语言不是中文时用英语。';
+  @override
+  String get languageSystem => '跟随系统';
+  @override
+  String get languageEnglish => 'English';
+  @override
+  String get languageChinese => '中文';
 }

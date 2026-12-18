@@ -117,6 +117,24 @@ class DeckAccount {
   }
 }
 
+/// 界面语言：跟随系统 / 固定英语 / 固定中文。
+///
+/// 只认中英两种；「跟随系统」时非中文系统一律英语（见 `DeckStrings.resolve`）。
+enum DeckLanguage {
+  system('system'),
+  en('en'),
+  zh('zh');
+
+  const DeckLanguage(this.id);
+
+  final String id;
+
+  static DeckLanguage fromId(String? id) => DeckLanguage.values.firstWhere(
+        (l) => l.id == id,
+        orElse: () => DeckLanguage.system,
+      );
+}
+
 /// 界面外观：跟随系统 / 固定亮色 / 固定暗色。
 enum DeckThemeMode {
   system('system'),
@@ -148,6 +166,7 @@ class DeckSettings {
     this.accounts = const [],
     this.activeAccountId,
     this.themeMode = DeckThemeMode.system,
+    this.language = DeckLanguage.system,
   });
 
   final List<DeckAccount> accounts;
@@ -155,6 +174,9 @@ class DeckSettings {
 
   /// 外观偏好。它是全局的，不属于某个账号。
   final DeckThemeMode themeMode;
+
+  /// 语言偏好。同样是全局的。
+  final DeckLanguage language;
 
   bool get hasAccounts => accounts.isNotEmpty;
 
@@ -164,11 +186,12 @@ class DeckSettings {
       other is DeckSettings &&
           activeAccountId == other.activeAccountId &&
           themeMode == other.themeMode &&
+          language == other.language &&
           _listEquals(accounts, other.accounts);
 
   @override
-  int get hashCode =>
-      Object.hash(activeAccountId, themeMode, Object.hashAll(accounts));
+  int get hashCode => Object.hash(
+      activeAccountId, themeMode, language, Object.hashAll(accounts));
 
   /// 当前账号；activeAccountId 失效时退回第一个，避免界面空掉。
   DeckAccount? get active {
@@ -183,11 +206,13 @@ class DeckSettings {
     List<DeckAccount>? accounts,
     String? activeAccountId,
     DeckThemeMode? themeMode,
+    DeckLanguage? language,
   }) =>
       DeckSettings(
         accounts: accounts ?? this.accounts,
         activeAccountId: activeAccountId ?? this.activeAccountId,
         themeMode: themeMode ?? this.themeMode,
+        language: language ?? this.language,
       );
 
   /// 同 id 则替换，否则追加。
@@ -207,6 +232,7 @@ class DeckSettings {
       accounts: next,
       activeAccountId: activate ? account.id : (activeAccountId ?? account.id),
       themeMode: themeMode,
+      language: language,
     );
   }
 
@@ -220,6 +246,7 @@ class DeckSettings {
       accounts: next,
       activeAccountId: active,
       themeMode: themeMode,
+      language: language,
     );
   }
 
@@ -229,6 +256,7 @@ class DeckSettings {
             .toList(),
         'activeAccountId': activeAccountId,
         'themeMode': themeMode.id,
+        'language': language.id,
       };
 
   factory DeckSettings.fromJson(Map<String, dynamic> json) {
@@ -245,6 +273,7 @@ class DeckSettings {
       accounts: accounts,
       activeAccountId: json['activeAccountId'] as String?,
       themeMode: DeckThemeMode.fromId(json['themeMode'] as String?),
+      language: DeckLanguage.fromId(json['language'] as String?),
     );
   }
 }

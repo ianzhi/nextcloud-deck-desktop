@@ -297,4 +297,11 @@ abstract class DeckStrings {
   String get updateMountFailed;
   String get updateUnpackFailed;
   String get updateReplaceFailed;
+
+  // ---------------------------------------------------------------- 补充 7（语言）
+  String get languageSection;
+  String get languageHint;
+  String get languageSystem;
+  String get languageEnglish;
+  String get languageChinese;
 }

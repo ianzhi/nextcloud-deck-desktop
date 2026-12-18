@@ -40,7 +40,6 @@ Future<void> main() async {
   final container = ProviderContainer(
     overrides: [
       appKernelProvider.overrideWithValue(kernel),
-      localeProvider.overrideWithValue(locale),
     ],
   );
   if (migration.warnings.isNotEmpty) {

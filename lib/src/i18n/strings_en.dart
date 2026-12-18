@@ -568,4 +568,17 @@ class EnStrings extends DeckStrings {
   String get updateUnpackFailed => 'Could not unpack the app';
   @override
   String get updateReplaceFailed => 'Could not start the replace script';
+
+  // ---------------------------------------------------------------- 补充 7（语言）
+  @override
+  String get languageSection => 'Language';
+  @override
+  String get languageHint =>
+      'Follows the system language by default; other languages fall back to English.';
+  @override
+  String get languageSystem => 'Follow system';
+  @override
+  String get languageEnglish => 'English';
+  @override
+  String get languageChinese => '中文';
 }

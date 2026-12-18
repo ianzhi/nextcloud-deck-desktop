@@ -505,6 +505,13 @@ class AccountActions {
     await _save(settings.copyWith(themeMode: mode));
   }
 
+  /// 语言偏好（跟随系统 / 英语 / 中文）。全局生效，跟账号无关。
+  Future<void> setLanguage(DeckLanguage language) async {
+    final settings = await _load();
+    if (settings.language == language) return;
+    await _save(settings.copyWith(language: language));
+  }
+
   /// 记下这个账号最后看的看板，下次切换回来直接回到同一块。
   Future<void> rememberBoard(String accountId, int? boardId) async {
     final settings = await _load();

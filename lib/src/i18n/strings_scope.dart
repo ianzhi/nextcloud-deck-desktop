@@ -4,15 +4,24 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/config.dart';
+import '../state/providers.dart';
 import 'deck_strings.dart';
 
-/// 当前界面语言。
+/// 当前界面语言：设置里的偏好优先，没设过或设成「跟随系统」时看系统语言。
 ///
-/// 默认取系统语言；系统语言不是中文就用英语。之后要加「手动选语言」，
-/// 只需要让这个 provider 读一份用户偏好，其余代码不用动。
+/// 系统语言不是中文就用英语（[DeckStrings.resolve]）。设置加载完成前先按系统
+/// 语言渲染一帧，不会闪成英语再跳中文——绝大多数中文用户的系统就是中文。
 final localeProvider = Provider<Locale>((ref) {
-  final system = WidgetsBinding.instance.platformDispatcher.locale;
-  return DeckStrings.resolve(system);
+  final preference =
+      ref.watch(settingsProvider).valueOrNull?.language ?? DeckLanguage.system;
+  return switch (preference) {
+    DeckLanguage.en => const Locale('en'),
+    DeckLanguage.zh => const Locale('zh'),
+    DeckLanguage.system => DeckStrings.resolve(
+        WidgetsBinding.instance.platformDispatcher.locale,
+      ),
+  };
 });
 
 /// 跟随 [localeProvider] 的文案。切换语言时也把全局句柄一起更新，

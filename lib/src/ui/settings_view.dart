@@ -226,6 +226,17 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                   ),
                 ],
               ),
+              DeckSection(
+                title: context.s.languageSection,
+                description: context.s.languageHint,
+                children: [
+                  _LanguagePicker(
+                    value: settings?.language ?? DeckLanguage.system,
+                    onChanged: (language) =>
+                        ref.read(accountActionsProvider).setLanguage(language),
+                  ),
+                ],
+              ),
               const _UpdateSection(),
             ],
           ),
@@ -408,6 +419,76 @@ class _WaitingRow extends StatelessWidget {
               ),
             ],
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 三选一的语言开关：跟随系统 / English / 中文。
+///
+/// 语言名字用自己的语言写（English、中文），不随界面语言变，用户才能认出来。
+class _LanguagePicker extends StatelessWidget {
+  const _LanguagePicker({required this.value, required this.onChanged});
+
+  final DeckLanguage value;
+  final ValueChanged<DeckLanguage> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return DeckSurface(
+      padding: const EdgeInsets.all(3),
+      child: Row(
+        children: [
+          for (final language in DeckLanguage.values)
+            Expanded(
+              child: GestureDetector(
+                onTap: () => onChanged(language),
+                behavior: HitTestBehavior.opaque,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  decoration: BoxDecoration(
+                    color: language == value
+                        ? DeckPalette.accent.withOpacity(0.16)
+                        : Colors.transparent,
+                    borderRadius: DeckRadius.smAll,
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        switch (language) {
+                          DeckLanguage.system => Icons.translate,
+                          DeckLanguage.en => Icons.language,
+                          DeckLanguage.zh => Icons.language,
+                        },
+                        size: 14,
+                        color: language == value
+                            ? DeckPalette.accent
+                            : DeckPalette.sub,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        switch (language) {
+                          DeckLanguage.system => context.s.languageSystem,
+                          DeckLanguage.en => context.s.languageEnglish,
+                          DeckLanguage.zh => context.s.languageChinese,
+                        },
+                        style: TextStyle(
+                          fontSize: DeckType.body,
+                          color: language == value
+                              ? DeckPalette.accent
+                              : DeckPalette.sub,
+                          fontWeight: language == value
+                              ? FontWeight.w600
+                              : FontWeight.w400,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );
