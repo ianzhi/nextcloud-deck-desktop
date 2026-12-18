@@ -56,7 +56,7 @@ void main() {
         DeckStack(id: 21, title: '进行中', boardId: 7, order: 1, cards: [
           card(done: DateTime(2026, 12, 19, 10, 30)),
         ]),
-        DeckStack(id: 22, title: '收件箱', boardId: 7, order: 2),
+        const DeckStack(id: 22, title: '收件箱', boardId: 7, order: 2),
       ],
     );
 

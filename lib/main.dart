@@ -9,8 +9,8 @@ import 'package:window_manager/window_manager.dart';
 
 import 'src/core/app_identity.dart';
 import 'src/core/config.dart';
-import 'src/core/migration.dart';
 import 'src/core/schema_migrations.dart';
+import 'src/di/deck_kernel.dart';
 import 'src/state/providers.dart';
 import 'src/state/updater_state.dart';
 import 'src/ui/app_shell.dart';
@@ -20,16 +20,17 @@ import 'src/window/shell.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // 去掉 App Sandbox 之后数据目录变了，先把老版本的账号与缓存搬过来。
-  // 必须早于任何 SharedPreferences 访问（NSUserDefaults 会缓存）。
-  await LegacyDataMigration().run();
-
-  // 再按版本号跑数据结构迁移：老键位统一、密码进钥匙串、旧缓存重建。
-  final migration = await runDataMigrations();
+  // 内核负责依赖装配：备份/迁移、配置、钥匙串、客户端缓存都挂在它的服务里。
+  // boot() 里跑的是「必须早于配置读取」的数据迁移。
+  final kernel = createDeckKernel();
+  await kernel.boot();
+  final migration = kernel.services.get<DataMigrationReport>();
 
   await windowManager.ensureInitialized();
 
-  final container = ProviderContainer();
+  final container = ProviderContainer(
+    overrides: [appKernelProvider.overrideWithValue(kernel)],
+  );
   if (migration.warnings.isNotEmpty) {
     container.read(dataNoticeProvider.notifier).state =
         migration.warnings.join('\n');

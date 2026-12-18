@@ -1,0 +1,7 @@
+name: app_kernel
+description: 轻量服务容器与服务提供者：为 Dart / Flutter 应用提供依赖注入、启动生命周期和可替换的扩展点，可直接拿来当应用基底。
+publish_to: 'none'
+version: 0.1.0
+
+environment:
+  sdk: '>=3.4.1 <4.0.0'

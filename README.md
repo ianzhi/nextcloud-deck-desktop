@@ -87,8 +87,9 @@ node tools/mock-nextcloud.mjs  # 本地假 Nextcloud，无需真服务器即可�
 
 ```
 lib/
-  main.dart                     启动：窗口 → 托盘 → 主题 → 首屏
+  main.dart                     启动：内核 boot → 窗口 → 托盘 → 主题 → 首屏
   src/
+    di/deck_kernel.dart          服务提供者：钥匙串 / 配置 / 本地库 / 客户端 / 数据迁移
     core/
       app_identity.dart         产品名、版本、User-Agent
       login_flow.dart           Login Flow v2（浏览器授权换应用密码）
@@ -98,8 +99,10 @@ lib/
       models.dart               Board / Stack / Card / Label / Comment / Attachment
       secret_store.dart         Keychain（不可用时回退）
     state/providers.dart        Riverpod：设置、client、看板列表/详情、DeckActions、SyncController
+                                （从内核容器取 core 层服务，自己只管状态与副作用）
     ui/                         看板视图、卡片详情、设置页、侧栏、主题
     window/shell.dart           窗口与托盘的生命周期
+packages/app_kernel/            可复用的服务容器内核（纯 Dart，也能给别的应用当基底）
 tools/                          模拟服务器、打 dmg、生成图标
 tools/mock-nextcloud.mjs        本地假 Nextcloud（两个假账号，无服务器也能开发）
 ```

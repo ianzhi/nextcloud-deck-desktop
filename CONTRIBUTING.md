@@ -38,6 +38,30 @@ flutter test            # 全绿
   不要各自拼 `BoxDecoration` 和 `InputDecoration`。要改全站风格，改这两个文件就够了。
 - 注释只写「为什么」，不写「做了什么」。
 
+## 依赖装配：服务容器内核
+
+`packages/app_kernel` 是一个不依赖 Flutter 的服务容器（注册 / 解析 / 释放 +
+服务提供者生命周期），可以单独拿去当别的应用的基底。应用侧的接线全在
+`lib/src/di/deck_kernel.dart`：
+
+```
+DeckStorageProvider   钥匙串、ConfigStore、LocalStoreFactory
+DeckNetworkProvider   DeckClientFactory（按账号缓存，凭据变了才换实例）
+DeckDataProvider      boot 阶段跑沙盒搬迁 + 数据版本迁移，报告注册进容器
+```
+
+几条约定：
+
+- **新的底层依赖先想清楚归哪个 provider**，不要在新代码里直接 `ConfigStore()`；
+  `lib/` 里除 `di/deck_kernel.dart` 外不应出现这些类的构造调用。
+- 状态层（Riverpod）只做 **状态与副作用**：`configStoreProvider` / `localStoreProvider`
+  / `deckClientProvider` 都是「从容器取」的薄桥，不自己建对象、不自己缓存。
+- 换实现（测试替身、以后的可选插件）就再挂一个 provider 或
+  `services.registerInstance<T>()`，后注册的覆盖先注册的。
+- 需要 IO 的初始化放 `boot()`，启动后再 `add()` 会被拒绝；释放顺序是
+  逆序 `shutdown` → 容器逆序释放服务。
+- 内核必须是纯 Dart：不要在 `packages/app_kernel` 里 import Flutter。
+
 ## 本地数据与版本迁移
 
 本地数据分三层，能不能丢的等级完全不同：

@@ -3,15 +3,28 @@
 
 import 'dart:async';
 
+import 'package:app_kernel/app_kernel.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/config.dart';
+import '../di/deck_kernel.dart';
 import '../core/deck_client.dart';
 import '../core/local_store.dart';
 import '../core/login_flow.dart';
 import '../core/models.dart';
 
-final configStoreProvider = Provider<ConfigStore>((ref) => ConfigStore());
+/// 应用内核：服务容器 + 服务提供者。
+///
+/// 默认场景（测试、直接起界面）用它自己的内核；`main()` 会先用
+/// `overrideWithValue` 换成一个已经 boot 过的内核。
+final appKernelProvider = Provider<AppKernel>((ref) {
+  final kernel = createDeckKernel();
+  ref.onDispose(kernel.dispose);
+  return kernel;
+});
+
+final configStoreProvider =
+    Provider<ConfigStore>((ref) => ref.watch(appKernelProvider).services.get());
 
 /// 所有账号 + 当前账号。空列表 = 没登录过。
 final settingsProvider =
@@ -22,40 +35,25 @@ final activeAccountProvider = Provider<DeckAccount?>(
   (ref) => ref.watch(settingsProvider).valueOrNull?.active,
 );
 
-/// 客户端与本地库都按「连接信息」缓存，只有地址/账号/密码变了才换实例。
+/// 客户端由内核负责缓存：只有地址/账号/密码变了才换实例。
 ///
 /// 换看板、改显示名、写 lastBoardId 都会产生新的 [DeckAccount] 对象；
 /// 如果每次都 new 一个客户端，下游的看板流会被整体重建，界面就会闪。
-DeckClient? _clientCache;
-String? _clientCacheKey;
-
 final deckClientProvider = Provider<DeckClient?>((ref) {
   final account = ref.watch(activeAccountProvider);
   if (account == null || !account.hasCredentials) return null;
-  final key = '${account.baseUrl}\u0000${account.username}\u0000${account.appPassword}';
-  if (_clientCache == null || _clientCacheKey != key) {
-    _clientCacheKey = key;
-    _clientCache = DeckClient(
-      baseUrl: account.baseUrl,
-      username: account.username,
-      appPassword: account.appPassword,
-    );
-  }
-  return _clientCache;
+  return ref.watch(appKernelProvider).services.get<DeckClientFactory>().clientFor(account);
 });
-
-LocalStore? _storeCache;
-String? _storeCacheKey;
 
 /// 当前账号的本地副本（看板缓存 + 离线队列）。切账号自动换目录。
 final localStoreProvider = Provider<LocalStore?>((ref) {
   final account = ref.watch(activeAccountProvider);
   if (account == null) return null;
-  if (_storeCache == null || _storeCacheKey != account.id) {
-    _storeCacheKey = account.id;
-    _storeCache = LocalStore(accountId: account.id);
-  }
-  return _storeCache;
+  return ref
+      .watch(appKernelProvider)
+      .services
+      .get<LocalStoreFactory>()
+      .forAccount(account.id);
 });
 
 /// 同步状态：离线与否、上次同步时间、还有几条写操作没发出去。
@@ -455,7 +453,9 @@ class AccountActions {
     await _save(settings.withoutAccount(accountId));
     // 钥匙串里的密码和本地副本一起清掉，别把已移除账号的东西留在磁盘上。
     await _ref.read(configStoreProvider).forgetAccount(accountId);
-    unawaited(LocalStore(accountId: accountId).wipe());
+    final stores = _ref.read(appKernelProvider).services.get<LocalStoreFactory>();
+    unawaited(stores.forAccount(accountId).wipe());
+    stores.forget(accountId);
     _resetBoardSelection();
     unawaited(_ref.read(syncControllerProvider.notifier).reload());
     if (!(await _load()).hasAccounts) {
@@ -515,11 +515,8 @@ class AccountActions {
     final account = _find(settings.accounts, accountId);
     if (account == null || !account.hasCredentials) return;
     if (account.displayName != null && account.displayName!.isNotEmpty) return;
-    final client = DeckClient(
-      baseUrl: account.baseUrl,
-      username: account.username,
-      appPassword: account.appPassword,
-    );
+    final client =
+        _ref.read(appKernelProvider).services.get<DeckClientFactory>().create(account);
     final name = await client.fetchDisplayName();
     if (name != null) await renameDisplayName(accountId, name);
   }
