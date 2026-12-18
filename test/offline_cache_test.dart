@@ -8,7 +8,6 @@ import 'package:flutter_nc_deck/src/core/config.dart';
 import 'package:flutter_nc_deck/src/core/deck_client.dart';
 import 'package:flutter_nc_deck/src/core/local_store.dart';
 import 'package:flutter_nc_deck/src/core/models.dart';
-import 'package:flutter_nc_deck/src/core/secret_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -197,12 +196,11 @@ void main() {
     });
   });
 
-  group('应用密码进钥匙串', () {
-    test('密码不落 plist，钥匙串里能读回来', () async {
+  group('应用密码随配置保存', () {
+    test('密码跟着配置落盘，读回来一致', () async {
       SharedPreferences.setMockInitialValues({});
       final prefs = await SharedPreferences.getInstance();
-      final secrets = MemorySecretStore();
-      final store = ConfigStore(secrets: secrets, prefs: Future.value(prefs));
+      final store = ConfigStore(prefs: Future.value(prefs));
 
       const account = DeckAccount(
         id: 'https://cloud.example.com|ianzhi',
@@ -217,18 +215,17 @@ void main() {
         activeAccountId: 'https://cloud.example.com|ianzhi',
       ));
 
-      final raw = prefs.getString('nc_deck_settings_v3')!;
-      expect(raw.contains('super-secret-token'), isFalse,
-          reason: 'plist 里不能再出现密码明文');
-      expect(raw.contains('cloud.example.com'), isTrue);
-
       final loaded = await store.load();
       expect(loaded.accounts.single.appPassword, 'super-secret-token');
       expect(loaded.accounts.single.lastBoardId, 5);
-      expect(store.secretsSecure, isTrue);
+
+      // 明文在配置文件里，地址、用户名也在——不再分散在钥匙串和 plist 两处。
+      final raw = prefs.getString('nc_deck_settings_v3')!;
+      expect(raw.contains('super-secret-token'), isTrue);
+      expect(raw.contains('cloud.example.com'), isTrue);
     });
 
-    test('老版本留在 plist 里的明文会被搬到钥匙串并抹掉', () async {
+    test('老版本留在 plist 里的明文照常读得出来', () async {
       const legacy = '{"accounts":[{"id":"https://old.example.com|a",'
           '"baseUrl":"https://old.example.com","username":"a",'
           '"appPassword":"legacy-pass","lastBoardId":2}],'
@@ -237,19 +234,12 @@ void main() {
         'nc_deck_settings_v3': legacy,
       });
       final prefs = await SharedPreferences.getInstance();
-      final secrets = MemorySecretStore();
-      final store = ConfigStore(secrets: secrets, prefs: Future.value(prefs));
+      final store = ConfigStore(prefs: Future.value(prefs));
 
       final loaded = await store.load();
       expect(loaded.accounts.single.appPassword, 'legacy-pass');
-      expect(
-        await secrets.read(
-            ConfigStore.secretKeyFor('https://old.example.com|a')),
-        'legacy-pass',
-      );
-
-      final rewritten = prefs.getString('nc_deck_settings_v3')!;
-      expect(rewritten.contains('legacy-pass'), isFalse);
+      // 读配置不会改写文件，也不该去碰钥匙串。
+      expect(prefs.getString('nc_deck_settings_v3'), legacy);
     });
   });
 }

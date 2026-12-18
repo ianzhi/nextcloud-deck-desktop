@@ -20,7 +20,7 @@ import 'secret_store.dart';
 /// | 层 | 位置 | 内容 | 坏了会怎样 |
 /// | --- | --- | --- | --- |
 /// | 配置 | SharedPreferences（macOS 是 `~/Library/Preferences/com.ianzhi.flutterNcDeck.plist`） | 账号列表、当前账号、主题、窗口尺寸 | 账号丢失 = 用户要重新登录，必须迁移 |
-/// | 密钥 | 系统钥匙串，条目 `deck.appPassword.<accountId>` | 应用密码 | 丢失 = 要重新登录，必须谨慎 |
+/// | 密钥 | 曾用系统钥匙串 `deck.appPassword.<accountId>` | 应用密码 | v4 起改随配置保存，旧条目在迁移时删除 |
 /// | 缓存 | `<Application Support>/deck-cache/<account>/` | 看板、卡片、评论副本 + 离线操作队列 | 只是服务器数据的副本，可以直接丢弃重建 |
 ///
 /// 版本号存在 `nc_deck_data_version`。每次启动先跑本文件的迁移链，再让配置层
@@ -32,7 +32,7 @@ import 'secret_store.dart';
 /// 3. 步骤必须幂等：中途崩溃后重跑不能把数据改坏；
 /// 4. 破坏性动作（删缓存、清队列）只允许针对「可以重建」的数据；
 /// 5. 数据库里的版本比当前应用新时，一律不动数据，交给界面提示用户升级。
-const int deckDataVersion = 3;
+const int deckDataVersion = 4;
 
 /// SharedPreferences 里的版本键。注意 macOS 上实际落盘的键名会被
 /// shared_preferences 加上 `flutter.` 前缀，代码里只写这一个名字。
@@ -196,45 +196,10 @@ final List<_Step> _steps = [
       }
     }
   }),
-  _Step(1, '应用密码迁入钥匙串', (ctx) async {
-    final raw = ctx.prefs.getString('nc_deck_settings_v3');
-    if (raw == null || raw.trim().isEmpty) return;
-    final settings = DeckSettings.fromJson(
-      jsonDecode(raw) as Map<String, dynamic>,
-    );
-    var changed = false;
-    final kept = <DeckAccount>[];
-    for (final account in settings.accounts) {
-      if (account.appPassword.isEmpty) {
-        kept.add(account);
-        continue;
-      }
-      try {
-        await ctx.secrets.write(
-          ConfigStore.secretKeyFor(account.id),
-          account.appPassword,
-        );
-        kept.add(account.copyWith(appPassword: ''));
-        changed = true;
-      } catch (e) {
-        // 钥匙串不可用（没签好名之类），保留明文，界面会提示。
-        ctx.warnings.add('密码没能写进钥匙串：$e');
-        kept.add(account);
-      }
-    }
-    if (!changed) return;
-    // 只有确认密码已经安全落盘，才把明文从 plist 里抹掉。
-    await ctx.prefs.setString(
-      'nc_deck_settings_v3',
-      jsonEncode(
-        DeckSettings(
-          accounts: kept,
-          activeAccountId: settings.activeAccountId,
-          themeMode: settings.themeMode,
-        ).toJson(),
-      ),
-    );
-  }),
+  // 历史步骤：当时把密码写进钥匙串。现在密码随配置保存（见版本 4），
+  // 新装用户不需要再碰钥匙串，所以这里保持空实现，只占住版本号。
+  _Step(1, '应用密码迁入钥匙串（已废弃）', (ctx) async {}),
+
   _Step(2, '重建旧缓存并写入格式标记', (ctx) async {
     final root = ctx.cacheRoot;
     if (root == null || !await root.exists()) return;
@@ -288,5 +253,60 @@ final List<_Step> _steps = [
       'app': appVersion,
       'updatedAt': DateTime.now().toIso8601String(),
     }));
+  }),
+  _Step(3, '应用密码从钥匙串搬回配置', (ctx) async {
+    // v3 及更早：密码存在系统钥匙串里，配置里的 appPassword 是空串。
+    // 自签构建每次启动都要用户授权一次，体验太差；从 v4 起密码随配置保存。
+    final raw = ctx.prefs.getString('nc_deck_settings_v3');
+    if (raw == null || raw.trim().isEmpty) return;
+    final settings = DeckSettings.fromJson(
+      jsonDecode(raw) as Map<String, dynamic>,
+    );
+    var changed = false;
+    final kept = <DeckAccount>[];
+    for (final account in settings.accounts) {
+      if (account.appPassword.isNotEmpty) {
+        kept.add(account);
+        continue;
+      }
+      String? secret;
+      try {
+        secret = await ctx.secrets.read(ConfigStore.secretKeyFor(account.id));
+      } catch (e) {
+        // 用户拒绝授权 / 钥匙串坏了：不阻塞启动，下次登录时重新输入密码。
+        ctx.warnings.add(
+          '${DeckStrings.current.keychainUnavailable}：$e',
+        );
+      }
+      if (secret != null && secret.isNotEmpty) {
+        kept.add(account.copyWith(appPassword: secret));
+        changed = true;
+        continue;
+      }
+      kept.add(account);
+    }
+    if (changed) {
+      await ctx.prefs.setString(
+        'nc_deck_settings_v3',
+        jsonEncode(
+          DeckSettings(
+            accounts: kept,
+            activeAccountId: settings.activeAccountId,
+            themeMode: settings.themeMode,
+            language: settings.language,
+          ).toJson(),
+        ),
+      );
+    }
+    // 配置里已经有密码了，钥匙串里的旧条目没用了，删掉免得继续弹授权。
+    // 即使这次没搬东西（升级前就是明文）也要清，否则系统仍会为旧条目弹窗。
+    for (final account in (changed ? kept : settings.accounts)) {
+      if (account.appPassword.isEmpty) continue;
+      try {
+        await ctx.secrets.delete(ConfigStore.secretKeyFor(account.id));
+      } catch (_) {
+        // 删不掉最多留一条无主条目，不影响使用。
+      }
+    }
   }),
 ];

@@ -101,8 +101,6 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
     final settingsAsync = ref.watch(settingsProvider);
     ref.watch(panelViewProvider);
     final settings = settingsAsync.valueOrNull;
-    // 密码到底进了钥匙串还是只能退回本地，直接问配置层。
-    final config = ref.read(configStoreProvider);
     final accounts = settings?.accounts ?? const <DeckAccount>[];
 
     // 从账号菜单点「添加账号…」进来时，直接把表单展开。
@@ -116,16 +114,16 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
 
     return Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 36, vertical: 26),
+        padding: const EdgeInsets.fromLTRB(40, 30, 40, 40),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 520),
+          constraints: const BoxConstraints(maxWidth: 620),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Row(
                 children: [
                   Text(
-                    context.s.accounts,
+                    context.s.settings,
                     style: TextStyle(
                       fontSize: DeckType.title,
                       fontWeight: FontWeight.w700,
@@ -133,19 +131,17 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                     ),
                   ),
                   const Spacer(),
-                  TextButton(
-                    onPressed: () => ref
-                        .read(panelViewProvider.notifier)
-                        .state = PanelView.board,
-                    child: Text(
-                      context.s.backToBoard,
-                      style: TextStyle(
-                          fontSize: DeckType.body, color: DeckPalette.accent),
-                    ),
+                  DeckButton(
+                    label: context.s.backToBoard,
+                    icon: Icons.arrow_back,
+                    kind: DeckButtonKind.ghost,
+                    dense: true,
+                    onTap: () => ref.read(panelViewProvider.notifier).state =
+                        PanelView.board,
                   ),
                 ],
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 6),
               Text(
                 context.s.settingsIntro,
                 style: TextStyle(
@@ -153,71 +149,55 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                     color: DeckPalette.sub,
                     height: 1.5),
               ),
-              if (accounts.isNotEmpty && !config.secretsSecure) ...[
-                const SizedBox(height: 10),
-                DeckSurface(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                  borderColor: Colors.transparent,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Icon(Icons.info_outline,
-                          size: 14, color: DeckPalette.sub),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          '${context.s.secretsNotStored}：'
-                          '${config.secretsError ?? context.s.keychainUnavailable}。'
-                          '${context.s.secretsFallbackHint}'
-                          '${context.s.secretsFallbackNext}',
-                          style: TextStyle(
-                              fontSize: DeckType.caption,
-                              color: DeckPalette.sub,
-                              height: 1.5),
-                        ),
+              const SizedBox(height: 26),
+              DeckSection(
+                title: context.s.accounts,
+                trailing: _adding
+                    ? null
+                    : DeckButton(
+                        label: context.s.addAccount,
+                        icon: Icons.add,
+                        kind: DeckButtonKind.ghost,
+                        dense: true,
+                        onTap: _startAdding,
                       ),
-                    ],
-                  ),
-                ),
-              ],
-              const SizedBox(height: 16),
-              for (final account in accounts) ...[
-                _AccountRow(
-                  account: account,
-                  active: account.id == settings?.active?.id,
-                  onSwitch: () => ref
-                      .read(accountActionsProvider)
-                      .switchAccount(account.id),
-                  onRemove: () => _remove(account),
-                ),
-                const SizedBox(height: 8),
-              ],
-              if (!_adding)
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: DeckButton(
-                    label: context.s.addAccount,
-                    icon: Icons.add,
-                    kind: DeckButtonKind.ghost,
-                    dense: true,
-                    onTap: _startAdding,
-                  ),
-                )
-              else
-                _AddAccountBlock(login: _login, onCancel: _cancelAdding),
-              if (_login.error != null && _adding) ...[
-                const SizedBox(height: 10),
-                Text(
-                  _login.error!,
-                  style: TextStyle(
-                      fontSize: DeckType.body, color: DeckPalette.danger),
-                ),
-              ],
-              const DeckDivider(),
+                gap: 26,
+                children: [
+                  for (final account in accounts) ...[
+                    _AccountRow(
+                      account: account,
+                      active: account.id == settings?.active?.id,
+                      onSwitch: () => ref
+                          .read(accountActionsProvider)
+                          .switchAccount(account.id),
+                      onRemove: () => _remove(account),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+                  if (accounts.isEmpty && !_adding)
+                    Text(
+                      context.s.settingsNoAccounts,
+                      style: TextStyle(
+                          fontSize: DeckType.body,
+                          color: DeckPalette.faint,
+                          height: 1.5),
+                    ),
+                  if (_adding)
+                    _AddAccountBlock(login: _login, onCancel: _cancelAdding),
+                  if (_login.error != null && _adding) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      _login.error!,
+                      style: TextStyle(
+                          fontSize: DeckType.body, color: DeckPalette.danger),
+                    ),
+                  ],
+                ],
+              ),
               DeckSection(
                 title: context.s.themeSection,
                 description: context.s.themeHint,
+                gap: 26,
                 children: [
                   _ThemeModePicker(
                     value: settings?.themeMode ?? DeckThemeMode.system,
@@ -229,6 +209,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
               DeckSection(
                 title: context.s.languageSection,
                 description: context.s.languageHint,
+                gap: 26,
                 children: [
                   _LanguagePicker(
                     value: settings?.language ?? DeckLanguage.system,

@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'package:flutter_nc_deck/src/core/config.dart';
-import 'package:flutter_nc_deck/src/core/secret_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -43,7 +42,7 @@ void main() {
   // 时把 themeMode 丢掉，表现为设置里点外观没反应。
   test('读配置（补水钥匙串）后主题偏好还在', () async {
     SharedPreferences.setMockInitialValues({});
-    final store = ConfigStore(secrets: MemorySecretStore());
+    final store = ConfigStore();
     await store.save(const DeckSettings(themeMode: DeckThemeMode.dark));
     final again = await store.load();
     expect(again.themeMode, DeckThemeMode.dark);

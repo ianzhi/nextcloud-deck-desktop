@@ -457,8 +457,7 @@ class AccountActions {
   Future<void> removeAccount(String accountId) async {
     final settings = await _load();
     await _save(settings.withoutAccount(accountId));
-    // 钥匙串里的密码和本地副本一起清掉，别把已移除账号的东西留在磁盘上。
-    await _ref.read(configStoreProvider).forgetAccount(accountId);
+    // 账号已从配置里摘掉；再把本地缓存副本清掉，磁盘上不留它的东西。
     final stores =
         _ref.read(appKernelProvider).services.get<LocalStoreFactory>();
     unawaited(stores.forAccount(accountId).wipe());

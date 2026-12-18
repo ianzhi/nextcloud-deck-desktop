@@ -5,9 +5,6 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../i18n/deck_strings.dart';
-import 'secret_store.dart';
-
 /// 一个已登录的 Nextcloud 账号。
 ///
 /// 认证走应用专用密码 + HTTP Basic；应用密码由 Login Flow v2 自动下发，
@@ -280,32 +277,24 @@ class DeckSettings {
 
 /// 账号配置的读写。
 ///
-/// 应用密码**不再写进 plist / NSUserDefaults**：密码进系统钥匙串（macOS
-/// 是 Keychain），plist 里只留服务器地址、用户名、显示名、上次看板这些
-/// 不敏感的东西。只有钥匙串真的不可用时才退回明文，并通过 [secretsSecure]
-/// 把这件事暴露给界面提示。
+/// 应用密码**随配置一起存**（macOS 在 `~/Library/Preferences` 的 plist 里，
+/// 文件权限跟随用户账户）。早期版本把密码放进系统钥匙串，但自签构建每次
+/// 启动都要用户点一次授权，实际体验比明文存储更糟，而且大多数应用也是
+/// 这么存登录态——所以现在登录一次就不再打扰。
+///
+/// 老用户的密码仍留在钥匙串里，由数据迁移（版本 4）搬回来并删掉旧条目。
 class ConfigStore {
-  ConfigStore({SecretStore? secrets, Future<SharedPreferences>? prefs})
-      : _secrets = secrets ?? KeychainSecretStore(),
-        _prefsFuture = prefs ?? SharedPreferences.getInstance();
+  ConfigStore({Future<SharedPreferences>? prefs})
+      : _prefsFuture = prefs ?? SharedPreferences.getInstance();
 
   static const _key = 'nc_deck_settings_v3';
 
   /// 单账号时代的键，只用于一次性迁移。
   static const _legacyKey = 'nc_deck_config_v2';
 
-  final SecretStore _secrets;
   final Future<SharedPreferences> _prefsFuture;
 
-  /// 最近一次落盘时，密码是否真的进了系统安全存储。
-  bool _secretsSecure = true;
-  bool get secretsSecure => _secretsSecure;
-
-  /// 钥匙串不可用时的具体原因（界面上给用户看的一句话）。
-  String? _secretsError;
-  String? get secretsError => _secretsError;
-
-  /// 钥匙串里每条密码的键名，带上账号 id 以免多账号互相覆盖。
+  /// 钥匙串里每条密码的键名，数据迁移用它把老密码搬回配置。
   static String secretKeyFor(String accountId) => 'deck.appPassword.$accountId';
 
   Future<DeckSettings> load() async {
@@ -318,52 +307,9 @@ class ConfigStore {
       } catch (_) {
         // 坏了就当没配过，下面继续尝试迁移。
       }
-      if (stored != null) return _hydrate(stored);
+      if (stored != null) return stored;
     }
     return _migrateLegacy(prefs);
-  }
-
-  /// 把钥匙串里的密码补回账号对象；顺便把历史上留在 plist 里的明文搬走。
-  Future<DeckSettings> _hydrate(DeckSettings settings) async {
-    final accounts = <DeckAccount>[];
-    var migrated = false;
-    var allSecure = true;
-    for (final account in settings.accounts) {
-      String? secret;
-      try {
-        secret = await _secrets.read(secretKeyFor(account.id));
-      } catch (e) {
-        allSecure = false;
-        _secretsError = _describe(e);
-      }
-      if (secret != null && secret.isNotEmpty) {
-        accounts.add(account.copyWith(appPassword: secret));
-        if (account.appPassword.isNotEmpty) migrated = true;
-        continue;
-      }
-      if (account.appPassword.isEmpty) {
-        accounts.add(account);
-        continue;
-      }
-      // 老版本留在 plist 里的明文：搬到钥匙串，然后重写配置去掉它。
-      try {
-        await _secrets.write(secretKeyFor(account.id), account.appPassword);
-        migrated = true;
-        accounts.add(account);
-      } catch (e) {
-        allSecure = false;
-        _secretsError = _describe(e);
-        accounts.add(account);
-      }
-    }
-    _secretsSecure = allSecure;
-    // 只换账号列表，其余偏好（外观等）必须原样带走，否则每次读配置都会把它们重置。
-    final hydrated = settings.copyWith(accounts: accounts);
-    if (migrated || !allSecure) {
-      // migrated=true 且钥匙串可用时，写回去的就是不带密码的版本。
-      await save(hydrated);
-    }
-    return hydrated;
   }
 
   /// 老版本只存了一个连接，这里搬到 accounts[0]，用户不用重新登录。
@@ -399,48 +345,11 @@ class ConfigStore {
   }
 
   Future<void> save(DeckSettings settings) async {
-    var allSecure = true;
-    for (final account in settings.accounts) {
-      if (account.appPassword.isEmpty) continue;
-      try {
-        await _secrets.write(secretKeyFor(account.id), account.appPassword);
-      } catch (e) {
-        allSecure = false;
-        _secretsError = _describe(e);
-      }
-    }
-    _secretsSecure = allSecure;
     final prefs = await _prefsFuture;
-    // 钥匙串可用时不写密码；不可用才退回明文，保证还能登录。
-    await prefs.setString(
-      _key,
-      jsonEncode(settings.toJson(includeSecrets: !allSecure)),
-    );
-  }
-
-  /// 把 PlatformException 的原始信息压成一句人话。
-  String _describe(Object e) {
-    final text = '$e';
-    if (text.contains('-34018')) {
-      return DeckStrings.current.keychainUnavailable;
-    }
-    return text;
-  }
-
-  /// 移除某个账号时把它的钥匙串条目也删掉。
-  Future<void> forgetAccount(String accountId) async {
-    try {
-      await _secrets.delete(secretKeyFor(accountId));
-    } catch (_) {
-      // 删不掉不影响主流程，最多留一条无主密码。
-    }
+    await prefs.setString(_key, jsonEncode(settings.toJson()));
   }
 
   Future<void> clear() async {
-    final settings = await load();
-    for (final account in settings.accounts) {
-      await forgetAccount(account.id);
-    }
     final prefs = await _prefsFuture;
     await prefs.remove(_key);
   }

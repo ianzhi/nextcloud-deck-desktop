@@ -2,7 +2,6 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_nc_deck/src/core/config.dart';
-import 'package:flutter_nc_deck/src/core/secret_store.dart';
 import 'package:flutter_nc_deck/src/i18n/strings_scope.dart';
 import 'package:flutter_nc_deck/src/state/providers.dart';
 import 'package:flutter_nc_deck/src/ui/settings_view.dart';
@@ -61,7 +60,7 @@ void main() {
         language: DeckLanguage.zh,
       ).toJson()),
     });
-    final store = ConfigStore(secrets: MemorySecretStore());
+    final store = ConfigStore();
     final loaded = await store.load();
     expect(loaded.language, DeckLanguage.zh);
   });
@@ -93,7 +92,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final container = ProviderContainer(overrides: [
       configStoreProvider.overrideWith(
-        (ref) => ConfigStore(secrets: MemorySecretStore()),
+        (ref) => ConfigStore(),
       ),
     ]);
     addTearDown(container.dispose);

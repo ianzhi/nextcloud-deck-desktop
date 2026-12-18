@@ -148,9 +148,6 @@ abstract class DeckStrings {
   String get themeHint;
   String removeAccountTitle(String label);
   String get removeAccountDetail;
-  String get secretsNotStored;
-  String get secretsFallbackHint;
-  String get secretsFallbackNext;
   String get keychainUnavailable;
   String get manuallyInstallHint;
   String get updateSection;
@@ -304,4 +301,7 @@ abstract class DeckStrings {
   String get languageSystem;
   String get languageEnglish;
   String get languageChinese;
+
+  // ---------------------------------------------------------------- 补充 8
+  String get settingsNoAccounts;
 }

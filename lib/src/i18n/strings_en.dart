@@ -247,15 +247,6 @@ class EnStrings extends DeckStrings {
   String get removeAccountDetail =>
       'This only removes it from this client. Data on Nextcloud is untouched; you can sign in again when needed.';
   @override
-  String get secretsNotStored =>
-      'Password could not be stored in the system keychain';
-  @override
-  String get secretsFallbackHint =>
-      'It is currently kept in the local config file.';
-  @override
-  String get secretsFallbackNext =>
-      'Pick a development team for Runner in Xcode and rebuild; the next launch moves it into the keychain.';
-  @override
   String get keychainUnavailable => 'keychain unavailable';
   @override
   String get manuallyInstallHint =>
@@ -581,4 +572,8 @@ class EnStrings extends DeckStrings {
   String get languageEnglish => 'English';
   @override
   String get languageChinese => '中文';
+
+  // ---------------------------------------------------------------- 补充 8
+  @override
+  String get settingsNoAccounts => 'No account yet — add one to start syncing.';
 }

@@ -21,7 +21,7 @@ Nextcloud Deck 的**第三方客户端**（Flutter 构建）：现在是 macOS �
 | 认证 | Nextcloud **Login Flow v2**：浏览器里点一下授权，服务器直接下发应用密码，不用自己建；也可手动填应用密码兜底 |
 | 账号 | 多账号：同一实例多个用户、或多台 Nextcloud 同时登着，侧栏底部一键切换；各自记住上次打开的看板 |
 | 本地优先 | 断网可用：写操作先进本地队列，联网后自动补发；看板内容先出缓存再出网络 |
-| 桌面细节 | 窗口尺寸位置持久化、跟随系统 / 亮色 / 暗色的主题、托盘图标快速唤出、密码放 Keychain（不可用时回退到本地文件并明确提示） |
+| 桌面细节 | 窗口尺寸位置持久化、跟随系统 / 亮色 / 暗色的主题、多语言（中 / 英）、托盘图标快速唤出、应用密码随配置保存（登录一次就记住） |
 
 ## 安装
 
@@ -89,7 +89,7 @@ node tools/mock-nextcloud.mjs  # 本地假 Nextcloud，无需真服务器即可�
 lib/
   main.dart                     启动：内核 boot → 窗口 → 托盘 → 主题 → 首屏
   src/
-    di/deck_kernel.dart          服务提供者：钥匙串 / 配置 / 本地库 / 客户端 / 数据迁移
+    di/deck_kernel.dart          服务提供者：配置 / 本地库 / 客户端 / 数据迁移
     core/
       app_identity.dart         产品名、版本、User-Agent
       login_flow.dart           Login Flow v2（浏览器授权换应用密码）
@@ -97,7 +97,7 @@ lib/
       deck_client.dart          Deck REST v1.0 客户端（boards / stacks / cards / 评论 / 附件）
       local_store.dart          本地缓存 + 离线写队列（PendingOp）
       models.dart               Board / Stack / Card / Label / Comment / Attachment
-      secret_store.dart         Keychain（不可用时回退）
+      secret_store.dart         Keychain 读写（只用于把老条目迁出来）
     state/providers.dart        Riverpod：设置、client、看板列表/详情、DeckActions、SyncController
                                 （从内核容器取 core 层服务，自己只管状态与副作用）
     i18n/                       文案表（DeckStrings + 中英实现 + context.s）

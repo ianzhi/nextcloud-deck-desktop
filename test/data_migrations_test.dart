@@ -58,11 +58,11 @@ void main() {
       expect(settings.accounts.single.lastBoardId, 7);
       expect(prefs.getString('nc_deck_config_v2'), isNull);
 
-      // 密码进了钥匙串，plist 里不再有明文。
-      expect(raw.contains('secret'), isFalse);
+      // 密码随配置保存（v4 起不再进钥匙串），钥匙串里什么也没写。
+      expect(settings.accounts.single.appPassword, 'secret');
       expect(
         await secrets.read(ConfigStore.secretKeyFor(settings.accounts.single.id)),
-        'secret',
+        isNull,
       );
     });
 
@@ -193,16 +193,24 @@ void main() {
       expect(prefs.getString('nc_deck_settings_v3'), first);
     });
 
-    test('钥匙串写不进去时保留明文并给出提示', () async {
+    test('钥匙串读不出来时保留空密码并给出提示', () async {
       final prefs = await SharedPreferences.getInstance();
+      // v3 时代：密码在钥匙串，配置里只有账号。
       await prefs.setString(
-        'nc_deck_config_v2',
-        jsonEncode({
-          'baseUrl': 'https://cloud.example.com',
-          'username': 'alice',
-          'appPassword': 'secret',
-        }),
+        'nc_deck_settings_v3',
+        jsonEncode(const DeckSettings(
+          accounts: [
+            DeckAccount(
+              id: 'https://cloud.example.com|alice',
+              baseUrl: 'https://cloud.example.com',
+              username: 'alice',
+              appPassword: '',
+            ),
+          ],
+          activeAccountId: 'https://cloud.example.com|alice',
+        ).toJson()),
       );
+      await prefs.setInt(deckDataVersionKey, 3);
 
       final report = await runDataMigrations(
         prefs: prefs,
@@ -210,11 +218,61 @@ void main() {
         supportDir: support,
       );
 
+      expect(report.to, deckDataVersion);
       expect(report.warnings, isNotEmpty);
-      // 密码还在配置里，至少用户还能登录。
-      expect(prefs.getString('nc_deck_settings_v3'), contains('secret'));
-      // 这一步不算成功但也不阻塞启动；配置层每次加载都会再试一次迁钥匙串。
-      expect(report.applied, contains('应用密码迁入钥匙串'));
+      // 迁移没成功也不阻塞启动，用户下次登录时重新填密码即可。
+      final after = DeckSettings.fromJson(
+        jsonDecode(prefs.getString('nc_deck_settings_v3')!)
+            as Map<String, dynamic>,
+      );
+      expect(after.accounts.single.appPassword, isEmpty);
+    });
+
+    test('v3 的钥匙串密码会搬回配置并删掉旧条目', () async {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        'nc_deck_settings_v3',
+        jsonEncode(const DeckSettings(
+          accounts: [
+            DeckAccount(
+              id: 'https://cloud.example.com|alice',
+              baseUrl: 'https://cloud.example.com',
+              username: 'alice',
+              appPassword: '',
+            ),
+          ],
+          activeAccountId: 'https://cloud.example.com|alice',
+          language: DeckLanguage.zh,
+        ).toJson()),
+      );
+      await prefs.setInt(deckDataVersionKey, 3);
+
+      final secrets = MemorySecretStore();
+      await secrets.write(
+        ConfigStore.secretKeyFor('https://cloud.example.com|alice'),
+        'from-keychain',
+      );
+
+      final report = await runDataMigrations(
+        prefs: prefs,
+        secrets: secrets,
+        supportDir: support,
+      );
+
+      expect(report.to, deckDataVersion);
+      expect(report.applied, contains('应用密码从钥匙串搬回配置'));
+      final after = DeckSettings.fromJson(
+        jsonDecode(prefs.getString('nc_deck_settings_v3')!)
+            as Map<String, dynamic>,
+      );
+      expect(after.accounts.single.appPassword, 'from-keychain');
+      expect(after.language, DeckLanguage.zh, reason: '迁移不能丢语言偏好');
+      // 搬回来之后旧条目要删掉，免得继续弹钥匙串授权。
+      expect(
+        await secrets.read(
+            ConfigStore.secretKeyFor('https://cloud.example.com|alice')),
+        isNull,
+      );
     });
   });
 }
@@ -231,7 +289,8 @@ class _BrokenSecretStore implements SecretStore {
   Future<void> delete(String key) async {}
 
   @override
-  Future<String?> read(String key) async => null;
+  Future<String?> read(String key) async =>
+      throw const FileSystemException('keychain denied');
 
   @override
   Future<void> write(String key, String value) async =>

@@ -49,7 +49,7 @@ flutter test            # 全绿
 `lib/src/di/deck_kernel.dart`：
 
 ```
-DeckStorageProvider   钥匙串、ConfigStore、LocalStoreFactory
+DeckStorageProvider   ConfigStore、LocalStoreFactory（SecretStore 只给迁移用）
 DeckNetworkProvider   DeckClientFactory（按账号缓存，凭据变了才换实例）
 DeckDataProvider      boot 阶段跑沙盒搬迁 + 数据版本迁移，报告注册进容器
 ```
@@ -72,16 +72,19 @@ DeckDataProvider      boot 阶段跑沙盒搬迁 + 数据版本迁移，报告�
 
 | 层 | 位置 | 内容 | 丢了会怎样 |
 | --- | --- | --- | --- |
-| 配置 | SharedPreferences（macOS 在 `~/Library/Preferences/com.ianzhi.flutterNcDeck.plist`） | 账号、当前账号、主题、窗口尺寸 | 用户要重新登录，**必须迁移** |
-| 密钥 | 系统钥匙串，条目 `deck.appPassword.<accountId>` | 应用密码 | 用户要重新登录 |
+| 配置 | SharedPreferences（macOS 在 `~/Library/Preferences/com.ianzhi.flutterNcDeck.plist`） | 账号（含应用密码）、当前账号、主题、语言、窗口尺寸 | 用户要重新登录，**必须迁移** |
+| 密钥 | 系统钥匙串，条目 `deck.appPassword.<accountId>`（**已废弃**，v4 起密码随配置保存） | 应用密码 | v4 的迁移会把它搬回配置并删除旧条目 |
 | 缓存 | `<Application Support>/deck-cache/<account>/` | 看板、卡片、评论副本 + 离线操作队列 | 只是服务器数据的副本，**可以整块重建** |
 
 版本号存在 `nc_deck_data_version`，由 `lib/src/core/schema_migrations.dart` 里的迁移链
-在启动时按顺序执行（`main()` 里跑在配置层读数据之前）。当前 `deckDataVersion = 3`：
+在启动时按顺序执行（`main()` 里跑在配置层读数据之前）。当前 `deckDataVersion = 4`：
 
 1. `0 → 1` 老的单连接配置（`nc_deck_config_v1` / `v2`）转成账号列表 `nc_deck_settings_v3`
-2. `1 → 2` 配置里的明文应用密码搬进钥匙串，成功后从 plist 抹掉
-3. `2 → 3` 旧缓存（没有 `deck-cache/meta.json` 或格式版本更老）整块删除重建，写入格式标记
+2. `1 → 2` 旧缓存（没有 `deck-cache/meta.json` 或格式版本更老）整块删除重建，写入格式标记
+3. `3 → 4` 钥匙串里的应用密码搬回配置（拿不到就留空，用户下次登录重填），并删除旧条目
+
+> 历史上的 `1 → 2`「密码搬进钥匙串」已经废弃（自签构建每次启动都要授权，
+> 体验比明文还差），步骤保留但空实现，只占住版本号。
 
 加新迁移的规矩：
 

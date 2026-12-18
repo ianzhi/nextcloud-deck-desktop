@@ -36,13 +36,16 @@ void main() {
     expect(kernel.services.get<DeckClientFactory>(), isA<DeckClientFactory>());
   });
 
-  test('换实现：额外 provider 覆盖钥匙串，配置层自动跟着用', () async {
+  test('配置层不再依赖钥匙串，密码随配置保存', () async {
     final memory = MemorySecretStore();
+    final prefs = await SharedPreferences.getInstance();
     final kernel = AppKernel(providers: [
       const DeckStorageProvider(),
       _MemorySecretProvider(memory),
     ]);
     addTearDown(kernel.dispose);
+
+    expect(kernel.services.get<SecretStore>(), isA<MemorySecretStore>());
 
     final config = kernel.services.get<ConfigStore>();
     await config.save(const DeckSettings(
@@ -57,10 +60,13 @@ void main() {
       activeAccountId: 'https://nc.example|ianzhi',
     ));
 
+    // 配置里能读回密码；钥匙串（这里被替换成内存实现）一点没被写。
+    expect((await config.load()).accounts.single.appPassword, 'pw');
     expect(
       await memory.read(ConfigStore.secretKeyFor('https://nc.example|ianzhi')),
-      'pw',
+      isNull,
     );
+    expect(prefs.getString('nc_deck_settings_v3'), contains('pw'));
   });
 
   test('同一个账号拿同一个本地库，换账号换库，移除后忘掉', () {

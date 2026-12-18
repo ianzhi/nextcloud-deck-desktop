@@ -227,13 +227,6 @@ class ZhStrings extends DeckStrings {
   @override
   String get removeAccountDetail => '只是从这个客户端移除，Nextcloud 上的数据不受影响；需要时会重新登录。';
   @override
-  String get secretsNotStored => '密码没能存进系统钥匙串';
-  @override
-  String get secretsFallbackHint => '当前存在本地配置里；';
-  @override
-  String get secretsFallbackNext =>
-      '在 Xcode 里给 Runner 选一个开发团队重新构建后，下次启动会自动搬进钥匙串。';
-  @override
   String get keychainUnavailable => '钥匙串不可用';
   @override
   String get manuallyInstallHint => '把 Deck Desktop 拖进「应用程序」后重试。';
@@ -535,4 +528,8 @@ class ZhStrings extends DeckStrings {
   String get languageEnglish => 'English';
   @override
   String get languageChinese => '中文';
+
+  // ---------------------------------------------------------------- 补充 8
+  @override
+  String get settingsNoAccounts => '还没有账号，先添加一个才能同步看板。';
 }

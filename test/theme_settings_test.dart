@@ -2,7 +2,6 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_nc_deck/src/core/config.dart';
-import 'package:flutter_nc_deck/src/core/secret_store.dart';
 import 'package:flutter_nc_deck/src/state/providers.dart';
 import 'package:flutter_nc_deck/src/ui/settings_view.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -31,7 +30,7 @@ void main() {
 
     final container = ProviderContainer(overrides: [
       configStoreProvider.overrideWith(
-        (ref) => ConfigStore(secrets: MemorySecretStore()),
+        (ref) => ConfigStore(),
       ),
     ]);
     addTearDown(container.dispose);

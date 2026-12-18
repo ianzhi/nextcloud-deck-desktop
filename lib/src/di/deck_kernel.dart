@@ -21,7 +21,8 @@ class DeckClientFactory {
   String? _key;
 
   DeckClient clientFor(DeckAccount account) {
-    final key = '${account.baseUrl}\u0000${account.username}\u0000${account.appPassword}';
+    final key =
+        '${account.baseUrl}\u0000${account.username}\u0000${account.appPassword}';
     if (_client != null && _key == key) return _client!;
     _key = key;
     _client = create(account);
@@ -65,9 +66,9 @@ class DeckStorageProvider extends ServiceProvider {
   @override
   void register(ServiceContainer container) {
     container.register<SecretStore>((_) => KeychainSecretStore());
-    container.register<ConfigStore>(
-      (c) => ConfigStore(secrets: c.get<SecretStore>()),
-    );
+    // 密码随配置保存，所以 ConfigStore 不再依赖 SecretStore；后者只留给
+    // 数据迁移把老钥匙串条目搬出来。
+    container.register<ConfigStore>((_) => ConfigStore());
     container.register<LocalStoreFactory>((_) => LocalStoreFactory());
   }
 }
