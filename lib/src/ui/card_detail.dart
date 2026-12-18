@@ -10,6 +10,7 @@ import '../state/providers.dart';
 import 'dialogs.dart';
 import 'theme.dart';
 import 'widgets.dart';
+import 'design/components.dart';
 
 /// 打开卡片详情（编辑标题 / 描述 / 到期日 / 标签 / 所属列，归档与删除）。
 Future<void> showCardDetail(
@@ -152,7 +153,7 @@ class _CardDetailDialogState extends ConsumerState<CardDetailDialog>
     return Dialog(
       backgroundColor: DeckPalette.surface,
       insetPadding: const EdgeInsets.all(40),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      shape: RoundedRectangleBorder(borderRadius: DeckRadius.lgAll),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 620, maxHeight: 680),
         child: Column(
@@ -165,7 +166,7 @@ class _CardDetailDialogState extends ConsumerState<CardDetailDialog>
                   Text(
                     '卡片',
                     style: TextStyle(
-                      fontSize: 12,
+                      fontSize: DeckType.body,
                       fontWeight: FontWeight.w600,
                       color: DeckPalette.faint,
                     ),
@@ -194,8 +195,8 @@ class _CardDetailDialogState extends ConsumerState<CardDetailDialog>
               indicatorColor: DeckPalette.accent,
               indicatorSize: TabBarIndicatorSize.label,
               labelStyle:
-                  const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
-              unselectedLabelStyle: const TextStyle(fontSize: 12.5),
+                  const TextStyle(fontSize: DeckType.body, fontWeight: FontWeight.w600),
+              unselectedLabelStyle: const TextStyle(fontSize: DeckType.body),
               tabs: [
                 const Tab(height: 36, text: '详情'),
                 Tab(
@@ -221,7 +222,7 @@ class _CardDetailDialogState extends ConsumerState<CardDetailDialog>
                     TextField(
                       controller: _title,
                       style: TextStyle(
-                        fontSize: 15,
+                        fontSize: DeckType.title,
                         fontWeight: FontWeight.w600,
                         color: DeckPalette.text,
                       ),
@@ -233,19 +234,11 @@ class _CardDetailDialogState extends ConsumerState<CardDetailDialog>
                       ),
                     ),
                     const Divider(height: 16),
-                    TextField(
+                    DeckField(
                       controller: _description,
-                      maxLines: null,
                       minLines: 5,
-                      style: TextStyle(fontSize: 12.5, color: DeckPalette.text),
-                      decoration: InputDecoration(
-                        hintText: '描述（支持 Markdown，和网页端保持一致）',
-                        hintStyle: TextStyle(fontSize: 12, color: DeckPalette.faint),
-                        filled: true,
-                        fillColor: DeckPalette.surfaceHi,
-                        border: const OutlineInputBorder(borderSide: BorderSide.none),
-                        contentPadding: const EdgeInsets.all(10),
-                      ),
+                      maxLines: 12,
+                      hint: '描述（支持 Markdown，和网页端保持一致）',
                     ),
                     const SizedBox(height: 14),
                     _Row(
@@ -255,7 +248,7 @@ class _CardDetailDialogState extends ConsumerState<CardDetailDialog>
                         isDense: true,
                         underline: const SizedBox.shrink(),
                         dropdownColor: DeckPalette.surfaceHi,
-                        style: TextStyle(fontSize: 12.5, color: DeckPalette.text),
+                        style: TextStyle(fontSize: DeckType.body, color: DeckPalette.text),
                         items: [
                           for (final stack in stacks)
                             DropdownMenuItem(value: stack.id, child: Text(stack.title)),
@@ -273,7 +266,7 @@ class _CardDetailDialogState extends ConsumerState<CardDetailDialog>
                                 ? '未设置'
                                 : '${_due!.year}/${_due!.month}/${_due!.day}',
                             style: TextStyle(
-                              fontSize: 12.5,
+                              fontSize: DeckType.body,
                               color: _due == null ? DeckPalette.faint : DeckPalette.text,
                             ),
                           ),
@@ -284,7 +277,7 @@ class _CardDetailDialogState extends ConsumerState<CardDetailDialog>
                               minimumSize: const Size(0, 26),
                               padding: const EdgeInsets.symmetric(horizontal: 8),
                               foregroundColor: DeckPalette.accent,
-                              textStyle: const TextStyle(fontSize: 12),
+                              textStyle: const TextStyle(fontSize: DeckType.body),
                             ),
                             child: const Text('选择'),
                           ),
@@ -295,7 +288,7 @@ class _CardDetailDialogState extends ConsumerState<CardDetailDialog>
                                 minimumSize: const Size(0, 26),
                                 padding: const EdgeInsets.symmetric(horizontal: 8),
                                 foregroundColor: DeckPalette.sub,
-                                textStyle: const TextStyle(fontSize: 12),
+                                textStyle: const TextStyle(fontSize: DeckType.body),
                               ),
                               child: const Text('清除'),
                             ),
@@ -305,7 +298,7 @@ class _CardDetailDialogState extends ConsumerState<CardDetailDialog>
                     const SizedBox(height: 8),
                     Text(
                       '颜色',
-                      style: TextStyle(fontSize: 11.5, color: DeckPalette.faint),
+                      style: TextStyle(fontSize: DeckType.caption, color: DeckPalette.faint),
                     ),
                     const SizedBox(height: 6),
                     _ColorPicker(
@@ -315,13 +308,13 @@ class _CardDetailDialogState extends ConsumerState<CardDetailDialog>
                     const SizedBox(height: 10),
                     Text(
                       '标签',
-                      style: TextStyle(fontSize: 11.5, color: DeckPalette.faint),
+                      style: TextStyle(fontSize: DeckType.caption, color: DeckPalette.faint),
                     ),
                     const SizedBox(height: 6),
                     if (widget.board.labels.isEmpty)
                       Text(
                         '这个看板还没有标签，可在网页端创建。',
-                        style: TextStyle(fontSize: 11.5, color: DeckPalette.faint),
+                        style: TextStyle(fontSize: DeckType.caption, color: DeckPalette.faint),
                       )
                     else
                       Wrap(
@@ -369,7 +362,7 @@ class _CardDetailDialogState extends ConsumerState<CardDetailDialog>
                   TextButton(
                     onPressed: () => Navigator.of(context).pop(),
                     child: Text('取消',
-                        style: TextStyle(fontSize: 12.5, color: DeckPalette.sub)),
+                        style: TextStyle(fontSize: DeckType.body, color: DeckPalette.sub)),
                   ),
                   const SizedBox(width: 8),
                   PrimaryButton(label: '保存', onTap: _save, busy: _busy, dense: true),
@@ -399,7 +392,7 @@ class _Row extends StatelessWidget {
             width: 64,
             child: Text(
               label,
-              style: TextStyle(fontSize: 11.5, color: DeckPalette.faint),
+              style: TextStyle(fontSize: DeckType.caption, color: DeckPalette.faint),
             ),
           ),
           child,
@@ -423,13 +416,13 @@ class _LabelChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return InkWell(
-      borderRadius: BorderRadius.circular(6),
+      borderRadius: DeckRadius.smAll,
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         decoration: BoxDecoration(
           color: label.uiColor.withOpacity(selected ? 0.32 : 0.1),
-          borderRadius: BorderRadius.circular(6),
+          borderRadius: DeckRadius.smAll,
           border: Border.all(
             color: label.uiColor.withOpacity(selected ? 0.9 : 0.35),
           ),
@@ -444,7 +437,7 @@ class _LabelChip extends StatelessWidget {
             Text(
               label.title,
               style: TextStyle(
-                fontSize: 11,
+                fontSize: DeckType.caption,
                 color: selected ? DeckPalette.text : label.uiColor,
               ),
             ),
@@ -482,12 +475,12 @@ class _ColorPicker extends StatelessWidget {
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         InkWell(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: DeckRadius.xlAll,
           onTap: () => onPick(null),
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(20),
+              borderRadius: DeckRadius.xlAll,
               border: Border.all(
                 color: selected == null
                     ? DeckPalette.accent
@@ -497,7 +490,7 @@ class _ColorPicker extends StatelessWidget {
             child: Text(
               '无',
               style: TextStyle(
-                fontSize: 11,
+                fontSize: DeckType.caption,
                 color: selected == null ? DeckPalette.text : DeckPalette.sub,
               ),
             ),
@@ -507,7 +500,7 @@ class _ColorPicker extends StatelessWidget {
           Tooltip(
             message: '#$hex',
             child: InkWell(
-              borderRadius: BorderRadius.circular(20),
+              borderRadius: DeckRadius.xlAll,
               onTap: () => onPick(hex),
               child: Container(
                 width: 20,
@@ -608,7 +601,7 @@ class _CommentsSectionState extends ConsumerState<_CommentsSection> {
               const SizedBox(width: 6),
               Text(
                 comments.isEmpty ? '评论' : '评论（${comments.length}）',
-                style: TextStyle(fontSize: 11.5, color: DeckPalette.faint),
+                style: TextStyle(fontSize: DeckType.caption, color: DeckPalette.faint),
               ),
             ],
           ),
@@ -617,7 +610,7 @@ class _CommentsSectionState extends ConsumerState<_CommentsSection> {
               padding: const EdgeInsets.only(top: 6),
               child: Text(
                 async.error.toString(),
-                style: TextStyle(fontSize: 11, color: DeckPalette.sub),
+                style: TextStyle(fontSize: DeckType.caption, color: DeckPalette.sub),
               ),
             ),
           const SizedBox(height: 8),
@@ -647,7 +640,7 @@ class _CommentsSectionState extends ConsumerState<_CommentsSection> {
                 children: [
                   Text('回复 @$_replyName',
                       style: TextStyle(
-                          fontSize: 11, color: DeckPalette.accent)),
+                          fontSize: DeckType.caption, color: DeckPalette.accent)),
                   const SizedBox(width: 6),
                   GestureDetector(
                     onTap: () => setState(() {
@@ -656,26 +649,16 @@ class _CommentsSectionState extends ConsumerState<_CommentsSection> {
                     }),
                     child: Text('取消',
                         style: TextStyle(
-                            fontSize: 11, color: DeckPalette.faint)),
+                            fontSize: DeckType.caption, color: DeckPalette.faint)),
                   ),
                 ],
               ),
             ),
           const SizedBox(height: 8),
-          TextField(
+          DeckField(
             controller: _controller,
-            minLines: 1,
             maxLines: 4,
-            textInputAction: TextInputAction.newline,
-            style: TextStyle(fontSize: 12, color: DeckPalette.text),
-            decoration: InputDecoration(
-              hintText: '写下评论…',
-              hintStyle: TextStyle(fontSize: 12, color: DeckPalette.faint),
-              filled: true,
-              fillColor: DeckPalette.surfaceHi,
-              border: const OutlineInputBorder(borderSide: BorderSide.none),
-              contentPadding: const EdgeInsets.all(9),
-            ),
+            hint: '写下评论…',
           ),
           const SizedBox(height: 6),
           Align(
@@ -686,7 +669,7 @@ class _CommentsSectionState extends ConsumerState<_CommentsSection> {
                 foregroundColor: DeckPalette.accent,
                 minimumSize: const Size(0, 28),
                 padding: const EdgeInsets.symmetric(horizontal: 10),
-                textStyle: const TextStyle(fontSize: 12),
+                textStyle: const TextStyle(fontSize: DeckType.body),
               ),
               child: Text(_sending ? '发送中…' : '发送'),
             ),
@@ -715,7 +698,7 @@ class _CommentTile extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(8, 7, 4, 7),
       decoration: BoxDecoration(
         color: DeckPalette.surfaceHi.withOpacity(0.7),
-        borderRadius: BorderRadius.circular(7),
+        borderRadius: DeckRadius.smAll,
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -725,7 +708,7 @@ class _CommentTile extends StatelessWidget {
             backgroundColor: DeckPalette.accent.withOpacity(0.25),
             child: Text(
               name.characters.first.toUpperCase(),
-              style: TextStyle(fontSize: 9, color: DeckPalette.text),
+              style: TextStyle(fontSize: DeckType.micro, color: DeckPalette.text),
             ),
           ),
           const SizedBox(width: 7),
@@ -740,7 +723,7 @@ class _CommentTile extends StatelessWidget {
                         name,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 11,
+                          fontSize: DeckType.caption,
                           fontWeight: FontWeight.w600,
                           color: DeckPalette.text,
                         ),
@@ -750,7 +733,7 @@ class _CommentTile extends StatelessWidget {
                     Text(
                       formatRelative(comment.createdAt),
                       style: TextStyle(
-                          fontSize: 10, color: DeckPalette.faint),
+                          fontSize: DeckType.micro, color: DeckPalette.faint),
                     ),
                     if (comment.pending) ...[
                       const SizedBox(width: 6),
@@ -759,11 +742,11 @@ class _CommentTile extends StatelessWidget {
                             horizontal: 4, vertical: 1),
                         decoration: BoxDecoration(
                           color: DeckPalette.warn.withOpacity(0.16),
-                          borderRadius: BorderRadius.circular(3),
+                          borderRadius: DeckRadius.xsAll,
                         ),
                         child: Text(
                           '待同步',
-                          style: TextStyle(fontSize: 9, color: DeckPalette.warn),
+                          style: TextStyle(fontSize: DeckType.micro, color: DeckPalette.warn),
                         ),
                       ),
                     ],
@@ -773,7 +756,7 @@ class _CommentTile extends StatelessWidget {
                 Text(
                   comment.message,
                   style: TextStyle(
-                      fontSize: 12, color: DeckPalette.text, height: 1.45),
+                      fontSize: DeckType.body, color: DeckPalette.text, height: 1.45),
                 ),
               ],
             ),
@@ -820,7 +803,7 @@ class _ActivitySection extends ConsumerWidget {
               const SizedBox(width: 6),
               Text('活动',
                   style:
-                      TextStyle(fontSize: 11.5, color: DeckPalette.faint)),
+                      TextStyle(fontSize: DeckType.caption, color: DeckPalette.faint)),
               const Spacer(),
               IconBtn(
                 icon: Icons.refresh,
@@ -833,15 +816,15 @@ class _ActivitySection extends ConsumerWidget {
           const SizedBox(height: 6),
           if (async.isLoading && all.isEmpty)
             Text('读取中…',
-                style: TextStyle(fontSize: 11, color: DeckPalette.faint))
+                style: TextStyle(fontSize: DeckType.caption, color: DeckPalette.faint))
           else if (async.hasError)
             Text(
               '活动需要联网（${async.error}）',
-              style: TextStyle(fontSize: 11, color: DeckPalette.faint),
+              style: TextStyle(fontSize: DeckType.caption, color: DeckPalette.faint),
             )
           else if (mine.isEmpty)
             Text('这张卡片还没有活动记录。',
-                style: TextStyle(fontSize: 11, color: DeckPalette.faint))
+                style: TextStyle(fontSize: DeckType.caption, color: DeckPalette.faint))
           else
             for (final item in mine.take(20))
               Padding(
@@ -859,7 +842,7 @@ class _ActivitySection extends ConsumerWidget {
                       child: Text(
                         item.subject,
                         style: TextStyle(
-                            fontSize: 11.5,
+                            fontSize: DeckType.caption,
                             color: DeckPalette.sub,
                             height: 1.45),
                       ),
@@ -868,7 +851,7 @@ class _ActivitySection extends ConsumerWidget {
                     Text(
                       formatRelative(item.datetime),
                       style: TextStyle(
-                          fontSize: 10, color: DeckPalette.faint),
+                          fontSize: DeckType.micro, color: DeckPalette.faint),
                     ),
                   ],
                 ),
@@ -924,7 +907,7 @@ class _AttachmentsSection extends ConsumerWidget {
             children: [
               Text(
                 items.isEmpty ? '附件' : '附件（${items.length}）',
-                style: TextStyle(fontSize: 11.5, color: DeckPalette.faint),
+                style: TextStyle(fontSize: DeckType.caption, color: DeckPalette.faint),
               ),
               const Spacer(),
               IconBtn(
@@ -940,18 +923,18 @@ class _AttachmentsSection extends ConsumerWidget {
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 12),
               child: Text('读取中…',
-                  style: TextStyle(fontSize: 11.5, color: DeckPalette.faint)),
+                  style: TextStyle(fontSize: DeckType.caption, color: DeckPalette.faint)),
             )
           else if (async.hasError)
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
                 color: DeckPalette.surfaceHi,
-                borderRadius: BorderRadius.circular(7),
+                borderRadius: DeckRadius.smAll,
               ),
               child: Text(
                 '读不到附件：${async.error}',
-                style: TextStyle(fontSize: 11.5, color: DeckPalette.sub),
+                style: TextStyle(fontSize: DeckType.caption, color: DeckPalette.sub),
               ),
             )
           else if (items.isEmpty)
@@ -959,19 +942,19 @@ class _AttachmentsSection extends ConsumerWidget {
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: DeckPalette.surfaceHi,
-                borderRadius: BorderRadius.circular(7),
+                borderRadius: DeckRadius.smAll,
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     '这张卡片还没有附件。',
-                    style: TextStyle(fontSize: 12, color: DeckPalette.sub),
+                    style: TextStyle(fontSize: DeckType.body, color: DeckPalette.sub),
                   ),
                   const SizedBox(height: 4),
                   Text(
                     'Deck 的上传要选网盘文件，目前还在网页端添加：',
-                    style: TextStyle(fontSize: 11, color: DeckPalette.faint),
+                    style: TextStyle(fontSize: DeckType.caption, color: DeckPalette.faint),
                   ),
                   const SizedBox(height: 6),
                   TextButton(
@@ -980,7 +963,7 @@ class _AttachmentsSection extends ConsumerWidget {
                       minimumSize: const Size(0, 26),
                       padding: EdgeInsets.zero,
                       foregroundColor: DeckPalette.accent,
-                      textStyle: const TextStyle(fontSize: 11.5),
+                      textStyle: const TextStyle(fontSize: DeckType.caption),
                     ),
                     child: const Text('在网页端打开这张卡片'),
                   ),
@@ -994,7 +977,7 @@ class _AttachmentsSection extends ConsumerWidget {
                 padding: const EdgeInsets.fromLTRB(9, 7, 4, 7),
                 decoration: BoxDecoration(
                   color: DeckPalette.surfaceHi.withOpacity(0.7),
-                  borderRadius: BorderRadius.circular(7),
+                  borderRadius: DeckRadius.smAll,
                 ),
                 child: Row(
                   children: [
@@ -1016,7 +999,7 @@ class _AttachmentsSection extends ConsumerWidget {
                                 : attachment.fileName,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                                fontSize: 12, color: DeckPalette.text),
+                                fontSize: DeckType.body, color: DeckPalette.text),
                           ),
                           if (attachment.path != null ||
                               attachment.size != null)
@@ -1028,7 +1011,7 @@ class _AttachmentsSection extends ConsumerWidget {
                               ].join(' · '),
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                  fontSize: 10.5, color: DeckPalette.faint),
+                                  fontSize: DeckType.micro, color: DeckPalette.faint),
                             ),
                         ],
                       ),

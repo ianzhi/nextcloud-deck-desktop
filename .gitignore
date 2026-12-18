@@ -56,3 +56,6 @@ local.properties
 
 # 私密资料（截图里的真实看板内容、账号密码等）
 /secrets/
+
+# golden 失败时的对比图
+test/failures/

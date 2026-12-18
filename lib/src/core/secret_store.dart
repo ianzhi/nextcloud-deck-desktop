@@ -21,9 +21,12 @@ abstract class SecretStore {
 
 /// macOS 钥匙串 / Windows 凭据管理器 / Linux libsecret。
 ///
-/// 注意：macOS 上钥匙串要求应用是**正常签名**的（Xcode 里选一个开发团队）。
-/// 用 `CODE_SIGN_IDENTITY = "-"`（Sign to Run Locally）构建出来的应用，系统会
-/// 直接返回 -34018 (errSecMissingEntitlement)，这时只能退回本地存储。
+/// 注意：flutter_secure_storage 默认用「数据保护钥匙串」（iOS 风格），那条路
+/// 要求应用带 keychain-access-groups entitlement；本项目的 dmg 是本地自签
+/// （`CODE_SIGN_IDENTITY = "-"`），拿不到 entitlement，系统会直接返回
+/// -34018 (errSecMissingEntitlement)。所以这里显式关掉数据保护钥匙串，
+/// 改用传统「登录钥匙串」条目——自签应用也能读写，用户在下一次启动时
+/// 由系统自行授权（同一份二进制不需要弹窗）。
 class KeychainSecretStore implements SecretStore {
   KeychainSecretStore({FlutterSecureStorage? storage})
       : _storage = storage ??
@@ -32,6 +35,7 @@ class KeychainSecretStore implements SecretStore {
               mOptions: MacOsOptions(
                 accessibility: KeychainAccessibility.first_unlock_this_device,
                 synchronizable: false,
+                usesDataProtectionKeychain: false,
               ),
             );
 

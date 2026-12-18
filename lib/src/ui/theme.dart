@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'package:flutter/material.dart';
+import 'design/tokens.dart';
 
 /// 全局配色。亮/暗两套值，`DeckPalette.use(dark)` 切一次，
 /// 之后所有 `DeckPalette.xxx` 都读到当前那一套。
@@ -58,7 +59,7 @@ ThemeData buildDeckTheme({bool dark = true}) {
     ),
     tooltipTheme: TooltipThemeData(
       waitDuration: const Duration(milliseconds: 400),
-      textStyle: TextStyle(fontSize: 11, color: DeckPalette.text),
+      textStyle: TextStyle(fontSize: DeckType.caption, color: DeckPalette.text),
       decoration: BoxDecoration(
         color: DeckPalette.surfaceHi,
         borderRadius: const BorderRadius.all(Radius.circular(6)),

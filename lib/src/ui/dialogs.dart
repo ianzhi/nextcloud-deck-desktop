@@ -3,8 +3,8 @@
 
 import 'package:flutter/material.dart';
 
+import 'design/components.dart';
 import 'theme.dart';
-import 'widgets.dart';
 
 /// 让用户输入一行文本（重命名看板/列、新建列等）。
 Future<String?> promptText(
@@ -18,29 +18,21 @@ Future<String?> promptText(
     context: context,
     builder: (context) => AlertDialog(
       backgroundColor: DeckPalette.surface,
-      title: Text(title, style: TextStyle(fontSize: 14, color: DeckPalette.text)),
-      content: TextField(
+      title: Text(title, style: DeckText.label(color: DeckPalette.text, weight: FontWeight.w600)),
+      content: DeckField(
         controller: controller,
         autofocus: true,
-        style: TextStyle(fontSize: 13, color: DeckPalette.text),
-        decoration: InputDecoration(
-          hintText: hint,
-          hintStyle: TextStyle(fontSize: 12, color: DeckPalette.faint),
-          filled: true,
-          fillColor: DeckPalette.surfaceHi,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(8),
-            borderSide: BorderSide.none,
-          ),
-        ),
+        hint: hint,
         onSubmitted: (value) => Navigator.of(context).pop(value.trim()),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text('取消', style: TextStyle(color: DeckPalette.sub)),
+        DeckButton(
+          label: '取消',
+          kind: DeckButtonKind.ghost,
+          dense: true,
+          onTap: () => Navigator.of(context).pop(),
         ),
-        PrimaryButton(
+        DeckButton(
           label: '确定',
           dense: true,
           onTap: () => Navigator.of(context).pop(controller.text.trim()),
@@ -64,28 +56,57 @@ Future<bool> confirm(
     context: context,
     builder: (context) => AlertDialog(
       backgroundColor: DeckPalette.surface,
-      title: Text(title, style: TextStyle(fontSize: 14, color: DeckPalette.text)),
+      title: Text(title, style: DeckText.label(color: DeckPalette.text, weight: FontWeight.w600)),
       content: detail == null
           ? null
-          : Text(detail, style: TextStyle(fontSize: 12.5, color: DeckPalette.sub)),
+          : Text(detail, style: DeckText.body(color: DeckPalette.sub)),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(false),
-          child: Text('取消', style: TextStyle(color: DeckPalette.sub)),
+        DeckButton(
+          label: '取消',
+          kind: DeckButtonKind.ghost,
+          dense: true,
+          onTap: () => Navigator.of(context).pop(false),
         ),
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop(true),
-          style: FilledButton.styleFrom(
-            backgroundColor: danger ? DeckPalette.danger : DeckPalette.accent,
-            minimumSize: const Size(0, 32),
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-            textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-          ),
-          child: Text(danger ? '删除' : '确定'),
+        _DangerAwareButton(
+          label: danger ? '删除' : '确定',
+          danger: danger,
+          onTap: () => Navigator.of(context).pop(true),
         ),
       ],
     ),
   );
   return result ?? false;
+}
+
+/// 危险操作时把主按钮染红，其余跟 DeckButton 一致。
+class _DangerAwareButton extends StatelessWidget {
+  const _DangerAwareButton({
+    required this.label,
+    required this.danger,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool danger;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!danger) return DeckButton(label: label, dense: true, onTap: onTap);
+    return FilledButton(
+      onPressed: onTap,
+      style: FilledButton.styleFrom(
+        backgroundColor: DeckPalette.danger,
+        foregroundColor: Colors.white,
+        minimumSize: const Size(0, 30),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        shape: RoundedRectangleBorder(borderRadius: DeckRadius.mdAll),
+        textStyle: const TextStyle(
+          fontSize: DeckType.caption,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      child: Text(label),
+    );
+  }
 }

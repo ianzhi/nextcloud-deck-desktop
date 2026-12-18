@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../core/models.dart';
 import 'theme.dart';
+import 'design/components.dart';
 
 /// 顶部横幅：连接失败、冲突提示等。
 class ErrorBanner extends StatelessWidget {
@@ -26,7 +27,7 @@ class ErrorBanner extends StatelessWidget {
           Expanded(
             child: Text(
               message,
-              style: TextStyle(fontSize: 12, color: DeckPalette.text),
+              style: TextStyle(fontSize: DeckType.body, color: DeckPalette.text),
             ),
           ),
           IconButton(
@@ -66,7 +67,7 @@ class IconBtn extends StatelessWidget {
     return Tooltip(
       message: tooltip,
       child: InkWell(
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: DeckRadius.smAll,
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.all(5),
@@ -98,14 +99,14 @@ class DueChip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
       decoration: BoxDecoration(
         color: color.withOpacity(0.14),
-        borderRadius: BorderRadius.circular(4),
+        borderRadius: DeckRadius.xsAll,
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(Icons.schedule, size: 10, color: color),
           const SizedBox(width: 3),
-          Text(label, style: TextStyle(fontSize: 10, color: color)),
+          Text(label, style: TextStyle(fontSize: DeckType.micro, color: color)),
         ],
       ),
     );
@@ -134,12 +135,12 @@ class LabelDots extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
               decoration: BoxDecoration(
                 color: label.uiColor.withOpacity(0.18),
-                borderRadius: BorderRadius.circular(4),
+                borderRadius: DeckRadius.xsAll,
                 border: Border.all(color: label.uiColor.withOpacity(0.55)),
               ),
               child: Text(
                 label.title,
-                style: TextStyle(fontSize: 9.5, color: label.uiColor),
+                style: TextStyle(fontSize: DeckType.micro, color: label.uiColor),
               ),
             ),
           ),
@@ -177,7 +178,7 @@ class EmptyHint extends StatelessWidget {
               title,
               textAlign: TextAlign.center,
               style: TextStyle(
-                fontSize: 13.5,
+                fontSize: DeckType.label,
                 fontWeight: FontWeight.w600,
                 color: DeckPalette.text,
               ),
@@ -187,7 +188,7 @@ class EmptyHint extends StatelessWidget {
               Text(
                 detail!,
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 12, color: DeckPalette.sub),
+                style: TextStyle(fontSize: DeckType.body, color: DeckPalette.sub),
               ),
             ],
             if (action != null) ...[
@@ -202,6 +203,7 @@ class EmptyHint extends StatelessWidget {
 }
 
 /// 小号的实心按钮，用于「新建」「保存」这类主操作。
+/// 现在只是 [DeckButton] 的一层兼容包装，样式统一在组件层里。
 class PrimaryButton extends StatelessWidget {
   const PrimaryButton({
     super.key,
@@ -220,40 +222,12 @@ class PrimaryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final enabled = onTap != null && !busy;
-    return FilledButton(
-      onPressed: enabled ? onTap : null,
-      style: FilledButton.styleFrom(
-        backgroundColor: DeckPalette.accent,
-        foregroundColor: Colors.white,
-        disabledBackgroundColor: DeckPalette.surfaceHi,
-        disabledForegroundColor: DeckPalette.faint,
-        padding: dense
-            ? const EdgeInsets.symmetric(horizontal: 12, vertical: 0)
-            : const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        minimumSize: dense ? const Size(0, 30) : const Size(0, 40),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-        textStyle: TextStyle(
-          fontSize: dense ? 12 : 13,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-      child: busy
-          ? SizedBox(
-              width: 13,
-              height: 13,
-              child: CircularProgressIndicator(strokeWidth: 1.8, color: DeckPalette.sub),
-            )
-          : Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (icon != null) ...[
-                  Icon(icon, size: dense ? 13 : 15),
-                  const SizedBox(width: 5),
-                ],
-                Text(label),
-              ],
-            ),
+    return DeckButton(
+      label: label,
+      onTap: onTap,
+      icon: icon,
+      busy: busy,
+      dense: dense,
     );
   }
 }

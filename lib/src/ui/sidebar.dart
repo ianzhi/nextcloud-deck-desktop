@@ -9,6 +9,7 @@ import '../state/providers.dart';
 import 'avatar.dart';
 import 'theme.dart';
 import 'widgets.dart';
+import 'design/components.dart';
 
 /// 左侧看板列表。Deck 的一级对象就是 Board，这里就是全部看板。
 class Sidebar extends ConsumerStatefulWidget {
@@ -58,7 +59,7 @@ class _SidebarState extends ConsumerState<Sidebar> {
                 Text(
                   '看板',
                   style: TextStyle(
-                    fontSize: 13,
+                    fontSize: DeckType.label,
                     fontWeight: FontWeight.w700,
                     color: DeckPalette.text,
                   ),
@@ -67,7 +68,7 @@ class _SidebarState extends ConsumerState<Sidebar> {
                 boardsAsync.maybeWhen(
                   data: (boards) => Text(
                     '${boards.length}',
-                    style: TextStyle(fontSize: 11, color: DeckPalette.faint),
+                    style: TextStyle(fontSize: DeckType.caption, color: DeckPalette.faint),
                   ),
                   orElse: () => const SizedBox.shrink(),
                 ),
@@ -93,21 +94,12 @@ class _SidebarState extends ConsumerState<Sidebar> {
           if (_creating)
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-              child: TextField(
+              child: DeckField(
                 controller: _controller,
                 autofocus: true,
-                style: TextStyle(fontSize: 12.5, color: DeckPalette.text),
-                decoration: InputDecoration(
-                  isDense: true,
-                  hintText: '新看板名称，回车创建',
-                  hintStyle: TextStyle(fontSize: 12, color: DeckPalette.faint),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-                  filled: true,
-                  fillColor: DeckPalette.surfaceHi,
-                  border: const OutlineInputBorder(borderSide: BorderSide.none),
-                ),
+                dense: true,
+                hint: '新看板名称，回车创建',
                 onSubmitted: (_) => _create(),
-                onTapOutside: (_) => _create(),
               ),
             ),
           Expanded(
@@ -123,7 +115,7 @@ class _SidebarState extends ConsumerState<Sidebar> {
                 padding: const EdgeInsets.all(14),
                 child: Text(
                   '$e',
-                  style: TextStyle(fontSize: 11.5, color: DeckPalette.danger),
+                  style: TextStyle(fontSize: DeckType.caption, color: DeckPalette.danger),
                 ),
               ),
               data: (boards) {
@@ -192,13 +184,13 @@ class AccountSwitcher extends ConsumerWidget {
                       account.label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 12.5, color: DeckPalette.text),
+                      style: TextStyle(fontSize: DeckType.body, color: DeckPalette.text),
                     ),
                     Text(
                       account.host,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 10.5, color: DeckPalette.faint),
+                      style: TextStyle(fontSize: DeckType.micro, color: DeckPalette.faint),
                     ),
                   ],
                 ),
@@ -216,7 +208,7 @@ class AccountSwitcher extends ConsumerWidget {
           children: [
             Icon(Icons.person_add_alt_1_outlined, size: 15, color: DeckPalette.sub),
             const SizedBox(width: 10),
-            Text('添加账号…', style: TextStyle(fontSize: 12.5, color: DeckPalette.text)),
+            Text('添加账号…', style: TextStyle(fontSize: DeckType.body, color: DeckPalette.text)),
           ],
         ),
       ),
@@ -227,7 +219,7 @@ class AccountSwitcher extends ConsumerWidget {
           children: [
             Icon(Icons.manage_accounts_outlined, size: 15, color: DeckPalette.sub),
             const SizedBox(width: 10),
-            Text('管理账号…', style: TextStyle(fontSize: 12.5, color: DeckPalette.text)),
+            Text('管理账号…', style: TextStyle(fontSize: DeckType.body, color: DeckPalette.text)),
           ],
         ),
       ),
@@ -237,7 +229,7 @@ class AccountSwitcher extends ConsumerWidget {
       context: context,
       position: position,
       color: DeckPalette.surfaceHi,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      shape: RoundedRectangleBorder(borderRadius: DeckRadius.lgAll),
       items: items,
     );
     if (choice == null) return;
@@ -267,9 +259,9 @@ class AccountSwitcher extends ConsumerWidget {
       padding: const EdgeInsets.fromLTRB(6, 6, 4, 8),
       child: Material(
         color: Colors.transparent,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: DeckRadius.mdAll,
         child: InkWell(
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: DeckRadius.mdAll,
           onTap: () => _openMenu(context, ref),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
@@ -291,7 +283,7 @@ class AccountSwitcher extends ConsumerWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 12,
+                          fontSize: DeckType.body,
                           fontWeight: FontWeight.w600,
                           color: DeckPalette.text,
                         ),
@@ -301,7 +293,7 @@ class AccountSwitcher extends ConsumerWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 10,
+                          fontSize: DeckType.micro,
                           color: DeckPalette.faint,
                         ),
                       ),
@@ -336,9 +328,9 @@ class _BoardTile extends ConsumerWidget {
       padding: const EdgeInsets.only(bottom: 2),
       child: Material(
         color: selected ? DeckPalette.accent.withOpacity(0.16) : Colors.transparent,
-        borderRadius: BorderRadius.circular(7),
+        borderRadius: DeckRadius.smAll,
         child: InkWell(
-          borderRadius: BorderRadius.circular(7),
+          borderRadius: DeckRadius.smAll,
           onTap: () => ref.read(deckActionsProvider).selectBoard(board.id),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
@@ -349,7 +341,7 @@ class _BoardTile extends ConsumerWidget {
                   height: 16,
                   decoration: BoxDecoration(
                     color: board.uiColor,
-                    borderRadius: BorderRadius.circular(2),
+                    borderRadius: DeckRadius.xsAll,
                   ),
                 ),
                 const SizedBox(width: 9),
@@ -359,7 +351,7 @@ class _BoardTile extends ConsumerWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 12.5,
+                      fontSize: DeckType.body,
                       color: selected ? DeckPalette.text : DeckPalette.sub,
                       fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
                     ),

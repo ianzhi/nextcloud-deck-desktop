@@ -14,6 +14,7 @@ import 'card_detail.dart';
 import 'dialogs.dart';
 import 'theme.dart';
 import 'widgets.dart';
+import 'design/components.dart';
 
 /// 看板主体：一列列 Stack，列里是卡片。
 class BoardView extends ConsumerWidget {
@@ -89,7 +90,7 @@ class _BoardBody extends ConsumerWidget {
                 height: 18,
                 decoration: BoxDecoration(
                   color: board.uiColor,
-                  borderRadius: BorderRadius.circular(2),
+                  borderRadius: DeckRadius.xsAll,
                 ),
               ),
               const SizedBox(width: 10),
@@ -99,7 +100,7 @@ class _BoardBody extends ConsumerWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 15,
+                    fontSize: DeckType.title,
                     fontWeight: FontWeight.w700,
                     color: DeckPalette.text,
                   ),
@@ -108,12 +109,12 @@ class _BoardBody extends ConsumerWidget {
               const SizedBox(width: 8),
               Text(
                 '${stacks.length} 列 · ${board.activeCardCount} 张卡片',
-                style: TextStyle(fontSize: 11, color: DeckPalette.faint),
+                style: TextStyle(fontSize: DeckType.caption, color: DeckPalette.faint),
               ),
               if (board.archived) ...[
                 const SizedBox(width: 8),
                 Text('已归档',
-                    style: TextStyle(fontSize: 11, color: DeckPalette.warn)),
+                    style: TextStyle(fontSize: DeckType.caption, color: DeckPalette.warn)),
               ],
               const Spacer(),
               IconBtn(
@@ -292,13 +293,13 @@ class _InsertLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AnimatedContainer(
-      duration: const Duration(milliseconds: 120),
+      duration: DeckDuration.fast,
       width: visible ? 3 : 0,
       height: 120,
       margin: EdgeInsets.only(right: visible ? 9 : 0, top: 6),
       decoration: BoxDecoration(
         color: visible ? DeckPalette.accent : Colors.transparent,
-        borderRadius: BorderRadius.circular(2),
+        borderRadius: DeckRadius.xsAll,
       ),
     );
   }
@@ -346,7 +347,7 @@ class _SyncBar extends ConsumerWidget {
           Expanded(
             child: Text(
               parts.join(' · '),
-              style: TextStyle(fontSize: 11, color: DeckPalette.sub),
+              style: TextStyle(fontSize: DeckType.caption, color: DeckPalette.sub),
             ),
           ),
           if (sync.flushing)
@@ -367,7 +368,7 @@ class _SyncBar extends ConsumerWidget {
                 minimumSize: const Size(0, 24),
                 padding: const EdgeInsets.symmetric(horizontal: 8),
               ),
-              child: const Text('立即同步', style: TextStyle(fontSize: 11)),
+              child: const Text('立即同步', style: TextStyle(fontSize: DeckType.caption)),
             ),
         ],
       ),
@@ -435,13 +436,13 @@ class _AddStackTile extends StatelessWidget {
           builder: (context, ref, _) => TextButton.icon(
             onPressed: () => _newStack(context, ref, board),
             icon: const Icon(Icons.add, size: 15),
-            label: const Text('新建列', style: TextStyle(fontSize: 12)),
+            label: const Text('新建列', style: TextStyle(fontSize: DeckType.body)),
             style: TextButton.styleFrom(
               foregroundColor: DeckPalette.sub,
               backgroundColor: DeckPalette.surface.withOpacity(0.5),
               padding: const EdgeInsets.symmetric(vertical: 14),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: DeckRadius.lgAll,
                 side: BorderSide(color: DeckPalette.border),
               ),
             ),
@@ -574,7 +575,7 @@ class _StackColumnState extends ConsumerState<_StackColumn> {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontSize: 12.5,
+                fontSize: DeckType.body,
                 fontWeight: FontWeight.w600,
                 color: DeckPalette.text,
               ),
@@ -582,7 +583,7 @@ class _StackColumnState extends ConsumerState<_StackColumn> {
           ),
           Text(
             '${cards.length}',
-            style: TextStyle(fontSize: 10.5, color: DeckPalette.faint),
+            style: TextStyle(fontSize: DeckType.micro, color: DeckPalette.faint),
           ),
           const SizedBox(width: 2),
           _StackMenu(board: widget.board, stack: widget.stack),
@@ -600,16 +601,13 @@ class _StackColumnState extends ConsumerState<_StackColumn> {
         builder: (context, constraints) {
           _size = constraints.biggest;
           return AnimatedOpacity(
-            duration: const Duration(milliseconds: 120),
+            duration: DeckDuration.fast,
             opacity: _dragging ? 0.3 : 1,
-            child: Container(
+            child: DeckSurface(
               key: _columnKey,
               width: 268,
-              decoration: BoxDecoration(
-                color: DeckPalette.surface,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: DeckPalette.border),
-              ),
+              radius: DeckRadius.lg,
+              padding: EdgeInsets.zero,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -653,13 +651,13 @@ class _StackColumnState extends ConsumerState<_StackColumn> {
             color: candidates.isEmpty
                 ? null
                 : DeckPalette.accent.withOpacity(0.06),
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: DeckRadius.mdAll,
           ),
           child: cards.isEmpty && !_composing
               ? Center(
                   child: Text(
                     '暂无卡片',
-                    style: TextStyle(fontSize: 11, color: DeckPalette.faint),
+                    style: TextStyle(fontSize: DeckType.caption, color: DeckPalette.faint),
                   ),
                 )
               : ListView.builder(
@@ -691,28 +689,12 @@ class _StackColumnState extends ConsumerState<_StackColumn> {
                 Expanded(
                   // 单行输入：多行框里回车是插入换行，onSubmitted 不会触发，
                   // 所以这里必须是 maxLines: 1。
-                  child: TextField(
+                  child: DeckField(
                     controller: _controller,
                     autofocus: true,
-                    maxLines: 1,
-                    textInputAction: TextInputAction.done,
-                    style: TextStyle(fontSize: 12, color: DeckPalette.text),
-                    decoration: InputDecoration(
-                      isDense: true,
-                      hintText: '卡片标题，回车添加',
-                      hintStyle:
-                          TextStyle(fontSize: 11.5, color: DeckPalette.faint),
-                      contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 9, vertical: 9),
-                      filled: true,
-                      fillColor: DeckPalette.surfaceHi,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(7),
-                        borderSide: BorderSide.none,
-                      ),
-                    ),
+                    dense: true,
+                    hint: '卡片标题，回车添加',
                     onSubmitted: (_) => _submit(),
-                    onTapOutside: (_) => setState(() => _composing = false),
                   ),
                 ),
                 const SizedBox(width: 4),
@@ -726,7 +708,7 @@ class _StackColumnState extends ConsumerState<_StackColumn> {
           : TextButton.icon(
               onPressed: () => setState(() => _composing = true),
               icon: const Icon(Icons.add, size: 14),
-              label: const Text('添加卡片', style: TextStyle(fontSize: 11.5)),
+              label: const Text('添加卡片', style: TextStyle(fontSize: DeckType.caption)),
               style: TextButton.styleFrom(
                 foregroundColor: DeckPalette.sub,
                 alignment: Alignment.centerLeft,
@@ -758,15 +740,9 @@ class _ColumnGhost extends StatelessWidget {
           height: height,
           decoration: BoxDecoration(
             color: DeckPalette.surface.withOpacity(0.96),
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: DeckRadius.lgAll,
             border: Border.all(color: DeckPalette.accent, width: 1.2),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.32),
-                blurRadius: 22,
-                offset: const Offset(0, 10),
-              ),
-            ],
+            boxShadow: DeckShadow.floating,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -784,7 +760,7 @@ class _ColumnGhost extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 12.5,
+                          fontSize: DeckType.body,
                           fontWeight: FontWeight.w600,
                           color: DeckPalette.text,
                         ),
@@ -793,7 +769,7 @@ class _ColumnGhost extends StatelessWidget {
                     Text(
                       '${cards.length}',
                       style:
-                          TextStyle(fontSize: 10.5, color: DeckPalette.faint),
+                          TextStyle(fontSize: DeckType.micro, color: DeckPalette.faint),
                     ),
                   ],
                 ),
@@ -801,7 +777,7 @@ class _ColumnGhost extends StatelessWidget {
               Expanded(
                 child: ClipRRect(
                   borderRadius: const BorderRadius.vertical(
-                    bottom: Radius.circular(10),
+                    bottom: Radius.circular(DeckRadius.lg),
                   ),
                   child: ListView.builder(
                     physics: const NeverScrollableScrollPhysics(),
@@ -814,14 +790,14 @@ class _ColumnGhost extends StatelessWidget {
                         padding: const EdgeInsets.fromLTRB(10, 9, 10, 9),
                         decoration: BoxDecoration(
                           color: DeckPalette.surfaceHi,
-                          borderRadius: BorderRadius.circular(7),
+                          borderRadius: DeckRadius.smAll,
                         ),
                         child: Text(
                           card.title,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: 12,
+                            fontSize: DeckType.body,
                             color: DeckPalette.sub,
                           ),
                         ),
@@ -906,16 +882,16 @@ class _CardTile extends ConsumerWidget {
       padding: const EdgeInsets.only(bottom: 6),
       child: Material(
         color: DeckPalette.surfaceHi,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: DeckRadius.mdAll,
         child: InkWell(
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: DeckRadius.mdAll,
           onTap: interactive
               ? () => showCardDetail(context, board: board, card: card)
               : null,
           child: Container(
             // Deck 的卡片颜色：左侧一条竖色条，未设置就不画。
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: DeckRadius.mdAll,
               border: card.uiColor == null
                   ? null
                   : Border(
@@ -933,7 +909,7 @@ class _CardTile extends ConsumerWidget {
                     children: [
                       Text(
                         card.title.isEmpty ? '（无标题）' : card.title,
-                        style: TextStyle(fontSize: 12.5, color: DeckPalette.text),
+                        style: TextStyle(fontSize: DeckType.body, color: DeckPalette.text),
                       ),
                       if (card.description.trim().isNotEmpty) ...[
                         const SizedBox(height: 3),
@@ -941,7 +917,7 @@ class _CardTile extends ConsumerWidget {
                           card.description.replaceAll(RegExp(r'\s+'), ' ').trim(),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 11, color: DeckPalette.faint),
+                          style: TextStyle(fontSize: DeckType.caption, color: DeckPalette.faint),
                         ),
                       ],
                       if (card.labels.isNotEmpty || card.dueDate != null) ...[
@@ -966,7 +942,7 @@ class _CardTile extends ConsumerWidget {
                               const SizedBox(width: 2),
                               Text('${card.commentCount}',
                                   style: TextStyle(
-                                      fontSize: 9.5, color: DeckPalette.faint)),
+                                      fontSize: DeckType.micro, color: DeckPalette.faint)),
                               const SizedBox(width: 8),
                             ],
                             if (card.attachmentCount > 0) ...[
@@ -975,7 +951,7 @@ class _CardTile extends ConsumerWidget {
                               const SizedBox(width: 2),
                               Text('${card.attachmentCount}',
                                   style: TextStyle(
-                                      fontSize: 9.5, color: DeckPalette.faint)),
+                                      fontSize: DeckType.micro, color: DeckPalette.faint)),
                             ],
                           ],
                         ),
@@ -1078,14 +1054,8 @@ class _DraggableCard extends StatelessWidget {
           child: Container(
             width: 252,
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(8),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.35),
-                  blurRadius: 14,
-                  offset: const Offset(0, 6),
-                ),
-              ],
+              borderRadius: DeckRadius.mdAll,
+              boxShadow: DeckShadow.floating,
             ),
             child: _CardTile(board: board, card: card, interactive: false),
           ),
@@ -1137,12 +1107,12 @@ class _CardDropSlotState extends State<_CardDropSlot> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           AnimatedContainer(
-            duration: const Duration(milliseconds: 90),
+            duration: DeckDuration.fast,
             height: _hovering ? 3 : 0,
             margin: EdgeInsets.only(bottom: _hovering ? 5 : 0),
             decoration: BoxDecoration(
               color: DeckPalette.accent,
-              borderRadius: BorderRadius.circular(2),
+              borderRadius: DeckRadius.xsAll,
             ),
           ),
           widget.child,
