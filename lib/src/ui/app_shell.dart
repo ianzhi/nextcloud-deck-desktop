@@ -12,6 +12,12 @@ import 'sidebar.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
+/// 关掉横幅：迁移提示是一次性的，关掉后不再出现；运行期错误照旧清掉。
+void _dismiss(WidgetRef ref) {
+  ref.read(dataNoticeProvider.notifier).state = null;
+  ref.read(panelErrorProvider.notifier).state = null;
+}
+
 /// 应用外壳：左边看板列表，右边当前看板；一个账号都没有时整块让给登录页。
 class DeckShell extends ConsumerWidget {
   const DeckShell({super.key});
@@ -21,6 +27,10 @@ class DeckShell extends ConsumerWidget {
     final settingsAsync = ref.watch(settingsProvider);
     final view = ref.watch(panelViewProvider);
     final error = ref.watch(panelErrorProvider);
+    final notice = ref.watch(dataNoticeProvider);
+
+    // 迁移警告优先显示：它关系到「账号还在不在」。
+    final banner = notice ?? error;
 
     return Material(
       color: DeckPalette.bg,
@@ -45,11 +55,10 @@ class DeckShell extends ConsumerWidget {
           if (view == PanelView.settings) {
             return Column(
               children: [
-                if (error != null)
+                if (banner != null)
                   ErrorBanner(
-                    message: error,
-                    onClose: () =>
-                        ref.read(panelErrorProvider.notifier).state = null,
+                    message: banner,
+                    onClose: () => _dismiss(ref),
                   ),
                 const Expanded(child: SettingsView()),
               ],
@@ -57,10 +66,10 @@ class DeckShell extends ConsumerWidget {
           }
           return Column(
             children: [
-              if (error != null)
+              if (banner != null)
                 ErrorBanner(
-                  message: error,
-                  onClose: () => ref.read(panelErrorProvider.notifier).state = null,
+                  message: banner,
+                  onClose: () => _dismiss(ref),
                 ),
               const Expanded(
                 child: Row(

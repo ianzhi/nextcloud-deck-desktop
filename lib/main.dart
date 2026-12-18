@@ -10,6 +10,7 @@ import 'package:window_manager/window_manager.dart';
 import 'src/core/app_identity.dart';
 import 'src/core/config.dart';
 import 'src/core/migration.dart';
+import 'src/core/schema_migrations.dart';
 import 'src/state/providers.dart';
 import 'src/state/updater_state.dart';
 import 'src/ui/app_shell.dart';
@@ -23,9 +24,16 @@ Future<void> main() async {
   // 必须早于任何 SharedPreferences 访问（NSUserDefaults 会缓存）。
   await LegacyDataMigration().run();
 
+  // 再按版本号跑数据结构迁移：老键位统一、密码进钥匙串、旧缓存重建。
+  final migration = await runDataMigrations();
+
   await windowManager.ensureInitialized();
 
   final container = ProviderContainer();
+  if (migration.warnings.isNotEmpty) {
+    container.read(dataNoticeProvider.notifier).state =
+        migration.warnings.join('\n');
+  }
   shell = ShellController(container);
   await shell.setup();
 

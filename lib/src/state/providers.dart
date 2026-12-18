@@ -219,6 +219,10 @@ final syncControllerProvider =
 /// 全局横幅提示（连接失败、冲突等）。
 final panelErrorProvider = StateProvider<String?>((ref) => null);
 
+/// 本地数据在启动时留下的提示（迁移警告、数据版本比应用新等）。
+/// 由 main 在跑完迁移后写入，用户关掉就不再出现。
+final dataNoticeProvider = StateProvider<String?>((ref) => null);
+
 /// 账号切换菜单里点「添加账号…」时置 true，账号页看到后直接把登录表单展开。
 final addAccountRequestProvider = StateProvider<bool>((ref) => false);
 

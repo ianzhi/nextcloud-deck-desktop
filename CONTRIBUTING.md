@@ -38,6 +38,32 @@ flutter test            # 全绿
   不要各自拼 `BoxDecoration` 和 `InputDecoration`。要改全站风格，改这两个文件就够了。
 - 注释只写「为什么」，不写「做了什么」。
 
+## 本地数据与版本迁移
+
+本地数据分三层，能不能丢的等级完全不同：
+
+| 层 | 位置 | 内容 | 丢了会怎样 |
+| --- | --- | --- | --- |
+| 配置 | SharedPreferences（macOS 在 `~/Library/Preferences/com.ianzhi.flutterNcDeck.plist`） | 账号、当前账号、主题、窗口尺寸 | 用户要重新登录，**必须迁移** |
+| 密钥 | 系统钥匙串，条目 `deck.appPassword.<accountId>` | 应用密码 | 用户要重新登录 |
+| 缓存 | `<Application Support>/deck-cache/<account>/` | 看板、卡片、评论副本 + 离线操作队列 | 只是服务器数据的副本，**可以整块重建** |
+
+版本号存在 `nc_deck_data_version`，由 `lib/src/core/schema_migrations.dart` 里的迁移链
+在启动时按顺序执行（`main()` 里跑在配置层读数据之前）。当前 `deckDataVersion = 3`：
+
+1. `0 → 1` 老的单连接配置（`nc_deck_config_v1` / `v2`）转成账号列表 `nc_deck_settings_v3`
+2. `1 → 2` 配置里的明文应用密码搬进钥匙串，成功后从 plist 抹掉
+3. `2 → 3` 旧缓存（没有 `deck-cache/meta.json` 或格式版本更老）整块删除重建，写入格式标记
+
+加新迁移的规矩：
+
+- 版本号只加不减，`deckDataVersion` 加一，新步骤追加在 `_steps` 末尾；
+- 每一步只处理「上一步到这一步」，必须**幂等**，中途崩溃重跑不能改坏数据；
+- 只有「能重建」的缓存允许删，账号和密码永远不许删；
+- 数据版本比应用新时（用户装了旧版覆盖新版），迁移一律不执行，界面顶部提示升级；
+- 步骤抛异常会停下并把版本号留在原处，下次启动重跑该步；
+- 新增步骤要补 `test/data_migrations_test.dart` 的用例（老数据 → 新格式、重复跑、版本超前）。
+
 ## 协议相关的坑
 
 改接口调用前先读 README 末尾「一些实现上的坑」。那里的每一条都是拿真实实例试出来的，
