@@ -329,8 +329,8 @@ class ConfigStore {
       }
     }
     _secretsSecure = allSecure;
-    final hydrated =
-        DeckSettings(accounts: accounts, activeAccountId: settings.activeAccountId);
+    // 只换账号列表，其余偏好（外观等）必须原样带走，否则每次读配置都会把它们重置。
+    final hydrated = settings.copyWith(accounts: accounts);
     if (migrated || !allSecure) {
       // migrated=true 且钥匙串可用时，写回去的就是不带密码的版本。
       await save(hydrated);
