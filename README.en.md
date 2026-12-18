@@ -50,8 +50,7 @@ node tools/mock-nextcloud.mjs  # local fake Nextcloud, no real server needed
 
 ## API gotchas worth knowing
 
-The Deck REST API has several traps that cost real debugging time; all of them are documented in
-[docs/deck-api-notes.md](docs/deck-api-notes.md). The highlights:
+The Deck REST API has several traps that cost real debugging time. The highlights:
 
 - `GET /boards/{id}` does **not** include stacks or cards — those live in `GET /boards/{id}/stacks`.
 - Moving a card: the target stack must be in the **path** of

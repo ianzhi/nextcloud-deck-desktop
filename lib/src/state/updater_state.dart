@@ -1,0 +1,200 @@
+// SPDX-FileCopyrightText: 2026 Ian Zhi
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import 'dart:async';
+import 'dart:io';
+
+import 'package:dio/dio.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../core/app_identity.dart';
+import '../core/updater.dart';
+
+enum UpdateStage {
+  /// 还没查过，或查完没结果。
+  idle,
+  checking,
+  upToDate,
+  available,
+  downloading,
+  installing,
+
+  /// 出错了，[UpdateState.error] 里有原因。
+  failed,
+}
+
+class UpdateState {
+  const UpdateState({
+    this.stage = UpdateStage.idle,
+    this.release,
+    this.progress = 0,
+    this.error,
+    this.lastChecked,
+    this.autoChecked = false,
+  });
+
+  final UpdateStage stage;
+  final UpdateRelease? release;
+
+  /// 0–1；[UpdateState.stage] 为 downloading 时有意义。
+  final double progress;
+  final String? error;
+  final DateTime? lastChecked;
+
+  /// 启动时那次静默检查是否已经做过（避免重建时重复打接口）。
+  final bool autoChecked;
+
+  bool get busy =>
+      stage == UpdateStage.checking ||
+      stage == UpdateStage.downloading ||
+      stage == UpdateStage.installing;
+
+  UpdateState copyWith({
+    UpdateStage? stage,
+    UpdateRelease? release,
+    double? progress,
+    String? error,
+    DateTime? lastChecked,
+    bool? autoChecked,
+    bool clearError = false,
+    bool clearRelease = false,
+  }) =>
+      UpdateState(
+        stage: stage ?? this.stage,
+        release: clearRelease ? null : (release ?? this.release),
+        progress: progress ?? this.progress,
+        error: clearError ? null : (error ?? this.error),
+        lastChecked: lastChecked ?? this.lastChecked,
+        autoChecked: autoChecked ?? this.autoChecked,
+      );
+}
+
+/// 更新的全部状态流转都在这里。界面只管读，不自己发请求。
+class UpdateController extends StateNotifier<UpdateState> {
+  UpdateController(this._service, {this.currentVersion = appVersion})
+      : super(const UpdateState());
+
+  final UpdateService _service;
+  final String currentVersion;
+
+  CancelToken? _cancelToken;
+
+  /// 启动时静默查一次：有新版本就把状态置为 available，让设置页出现红点。
+  ///
+  /// 不弹窗、不下载 —— 换包要退出应用，必须用户自己点。
+  Future<void> checkOnStart() async {
+    if (state.autoChecked) return;
+    state = state.copyWith(autoChecked: true, stage: UpdateStage.checking);
+    try {
+      final release = await _service.check(currentVersion: currentVersion);
+      if (!mounted) return;
+      state = release == null
+          ? state.copyWith(
+              stage: UpdateStage.upToDate, lastChecked: DateTime.now())
+          : state.copyWith(
+              stage: UpdateStage.available,
+              release: release,
+              lastChecked: DateTime.now(),
+            );
+
+      // 端到端测试用：查到就装，不等用户点。
+      if (release != null && Platform.environment['DECK_UPDATE_AUTO_INSTALL'] == '1') {
+        await install();
+      }
+    } catch (e) {
+      _service.log('启动检查失败：$e');
+      if (!mounted) return;
+      state = state.copyWith(
+        stage: UpdateStage.idle,
+        lastChecked: DateTime.now(),
+      );
+      // 启动时查失败不打扰用户：离线、限流都算正常情况
+    }
+  }
+
+  Future<void> checkManually() async {
+    state = state.copyWith(stage: UpdateStage.checking, clearError: true);
+    try {
+      final release = await _service.check(currentVersion: currentVersion);
+      if (!mounted) return;
+      state = release == null
+          ? state.copyWith(
+              stage: UpdateStage.upToDate,
+              lastChecked: DateTime.now(),
+              clearRelease: true,
+            )
+          : state.copyWith(
+              stage: UpdateStage.available,
+              release: release,
+              lastChecked: DateTime.now(),
+            );
+    } catch (e) {
+      if (!mounted) return;
+      state = state.copyWith(
+        stage: UpdateStage.failed,
+        error: e is UpdateException ? e.message : '检查更新失败：$e',
+      );
+    }
+  }
+
+  /// 下载 → 校验 → 解包 → 换包重启。成功的话这个进程会直接退出，不会返回。
+  Future<void> install() async {
+    final release = state.release;
+    if (release == null) return;
+
+    if (!_service.canSelfUpdate) {
+      state = state.copyWith(
+        stage: UpdateStage.failed,
+        error: '当前这个副本没有写权限，无法自动替换。'
+            '把 Deck Desktop 拖进「应用程序」后重试。',
+      );
+      return;
+    }
+
+    state = state.copyWith(
+        stage: UpdateStage.downloading, progress: 0, clearError: true);
+    _cancelToken = CancelToken();
+    try {
+      final dmg = await _service.download(
+        release,
+        cancelToken: _cancelToken,
+        onProgress: (received, total) {
+          if (!mounted) return;
+          final p = total > 0 ? received / total : 0.0;
+          state = state.copyWith(progress: p.clamp(0, 1).toDouble());
+        },
+      );
+      if (!mounted) return;
+
+      state = state.copyWith(stage: UpdateStage.installing);
+      final newApp = await _service.extractApp(dmg);
+      if (!mounted) return;
+
+      // 从这里开始进程会退出；界面上先显示「正在重启」。
+      await _service.installAndRestart(newApp);
+    } catch (e) {
+      if (!mounted) return;
+      if (e is DioException && CancelToken.isCancel(e)) {
+        state = state.copyWith(stage: UpdateStage.available);
+        return;
+      }
+      state = state.copyWith(
+        stage: UpdateStage.failed,
+        error: e is UpdateException ? e.message : '更新失败：$e',
+      );
+    }
+  }
+
+  void cancel() {
+    _cancelToken?.cancel();
+    _cancelToken = null;
+    if (mounted) state = state.copyWith(stage: UpdateStage.available);
+  }
+}
+
+final updateServiceProvider = Provider<UpdateService>((ref) => UpdateService());
+
+final updateControllerProvider =
+    StateNotifierProvider<UpdateController, UpdateState>(
+  (ref) => UpdateController(ref.watch(updateServiceProvider)),
+);

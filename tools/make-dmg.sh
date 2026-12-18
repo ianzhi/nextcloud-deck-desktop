@@ -13,6 +13,10 @@ VERSION="${2:?缺少版本号}"
 OUT_DIR="${3:-.}"
 
 [ -d "$APP_PATH" ] || { echo "找不到应用包: $APP_PATH" >&2; exit 1; }
+case "$APP_PATH" in
+  *.app) ;;
+  *) echo "给的是目录但不以 .app 结尾: $APP_PATH" >&2; exit 1 ;;
+esac
 APP_NAME="$(basename "$APP_PATH" .app)"
 STAGE="$(mktemp -d)/dmg"
 mkdir -p "$STAGE" "$OUT_DIR"

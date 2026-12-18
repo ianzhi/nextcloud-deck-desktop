@@ -9,13 +9,20 @@ import 'package:window_manager/window_manager.dart';
 
 import 'src/core/app_identity.dart';
 import 'src/core/config.dart';
+import 'src/core/migration.dart';
 import 'src/state/providers.dart';
+import 'src/state/updater_state.dart';
 import 'src/ui/app_shell.dart';
 import 'src/ui/theme.dart';
 import 'src/window/shell.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // 去掉 App Sandbox 之后数据目录变了，先把老版本的账号与缓存搬过来。
+  // 必须早于任何 SharedPreferences 访问（NSUserDefaults 会缓存）。
+  await LegacyDataMigration().run();
+
   await windowManager.ensureInitialized();
 
   final container = ProviderContainer();
@@ -41,6 +48,9 @@ Future<void> main() async {
       child: const DeckApp(),
     ),
   );
+
+  // 启动后静默查一次有没有新版本；查到只在设置页标出来，不弹窗、不自动下载。
+  unawaited(container.read(updateControllerProvider.notifier).checkOnStart());
 
   // 上次退出前没发出去的写操作，启动后补发一次（网络不通就留着）。
   if (initial.hasAccounts) {

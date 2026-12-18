@@ -70,7 +70,7 @@ node tools/mock-nextcloud.mjs  # 本地假 Nextcloud，无需真服务器即可�
 
 ## 一些实现上的坑（也是这个项目最有价值的部分）
 
-完整记录见 [docs/deck-api-notes.md](docs/deck-api-notes.md)，先列几条最坑的：
+下面几条都是拿真实实例一条条试出来的（接口对不同错误一律回 405，所以只能靠排除法）：
 
 - `GET /boards/{id}` **不包含列和卡片**，列与卡片在 `GET /boards/{id}/stacks`，必须两个接口合并。
 - 移动卡片的路由是 `PUT /boards/{b}/stacks/{目标列}/cards/{card}/reorder`，
@@ -100,8 +100,8 @@ lib/
     state/providers.dart        Riverpod：设置、client、看板列表/详情、DeckActions、SyncController
     ui/                         看板视图、卡片详情、设置页、侧栏、主题
     window/shell.dart           窗口与托盘的生命周期
-tools/mock-nextcloud.mjs        本地假服务器
-docs/                           接口笔记、博客草稿、站点文案
+tools/                          模拟服务器、打 dmg、生成图标
+tools/mock-nextcloud.mjs        本地假 Nextcloud（两个假账号，无服务器也能开发）
 ```
 
 ## 已知限制

@@ -35,8 +35,13 @@ flutter test            # 全绿
 
 ## 协议相关的坑
 
-改接口调用前先看 [docs/deck-api-notes.md](docs/deck-api-notes.md)，
-里面记了目标列必须在路径里、`order` 0 起、`owner` 必填、老路由等实测结论。
+改接口调用前先读 README 末尾「一些实现上的坑」。那里的每一条都是拿真实实例试出来的，
+照着想当然地改，回来的多半是 405 或者 400：
+
+- 移动卡片：目标列必须在**路径**里，body 里的 `stackId` 会被忽略，`order` 从 0 起
+- 更新卡片：`owner` 是必填参数，漏了就是 400
+- 标签：卡片 PUT 不认 `labels`，要走 `assignLabel` / `removeLabel`
+- 列排序：走不带 `api/v1.0` 前缀的老路由
 
 ## 提 PR
 

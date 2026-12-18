@@ -7,10 +7,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../core/app_identity.dart';
 import '../core/config.dart';
 import '../core/deck_client.dart';
 import '../core/login_flow.dart';
 import '../state/providers.dart';
+import '../state/updater_state.dart';
 import 'avatar.dart';
 import 'dialogs.dart';
 import 'theme.dart';
@@ -474,6 +476,11 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                 onChanged: (mode) =>
                     ref.read(accountActionsProvider).setThemeMode(mode),
               ),
+
+              const SizedBox(height: 26),
+              Divider(color: DeckPalette.border, height: 1),
+              const SizedBox(height: 18),
+              const _UpdateSection(),
             ],
           ),
         ),
@@ -734,5 +741,200 @@ class _ThemeModePicker extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+/// 设置页最下面那块：当前版本、检查更新、下载安装。
+///
+/// 换包要退出应用，所以永远不偷偷下载；查到新版本只把状态标出来。
+class _UpdateSection extends ConsumerWidget {
+  const _UpdateSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(updateControllerProvider);
+    final controller = ref.read(updateControllerProvider.notifier);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Text(
+              '关于',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: DeckPalette.text,
+              ),
+            ),
+            const Spacer(),
+            Text(
+              '$appName $appVersion',
+              style: TextStyle(fontSize: 11.5, color: DeckPalette.faint),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+
+        // —— 状态文案 ——
+        Text(
+          switch (state.stage) {
+            UpdateStage.checking => '正在检查更新…',
+            UpdateStage.upToDate => '已是最新版本。',
+            UpdateStage.available =>
+              '有新版本 ${state.release?.version}（${state.release?.sizeText ?? ''}）。',
+            UpdateStage.downloading =>
+              '正在下载 ${(state.progress * 100).round()}%',
+            UpdateStage.installing => '正在安装，应用会重启…',
+            UpdateStage.failed => state.error ?? '更新失败。',
+            UpdateStage.idle => '上次检查：${_lastCheckedText(state.lastChecked)}',
+          },
+          style: TextStyle(
+            fontSize: 11.5,
+            color: state.stage == UpdateStage.failed
+                ? DeckPalette.danger
+                : DeckPalette.sub,
+            height: 1.5,
+          ),
+        ),
+
+        if (state.stage == UpdateStage.downloading) ...[
+          const SizedBox(height: 8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(3),
+            child: LinearProgressIndicator(
+              value: state.progress,
+              minHeight: 4,
+              backgroundColor: DeckPalette.surface,
+              color: DeckPalette.accent,
+            ),
+          ),
+        ],
+
+        if (state.stage == UpdateStage.installing) ...[
+          const SizedBox(height: 8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(3),
+            child: LinearProgressIndicator(
+              minHeight: 4,
+              backgroundColor: DeckPalette.surface,
+              color: DeckPalette.accent,
+            ),
+          ),
+        ],
+
+        // —— 更新说明 ——
+        if (state.release != null && state.stage == UpdateStage.available) ...[
+          const SizedBox(height: 10),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: DeckPalette.surface,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: DeckPalette.border),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'v${state.release!.version} 的改动',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: DeckPalette.text,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  _excerpt(state.release!.notes),
+                  maxLines: 6,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: DeckPalette.sub,
+                    height: 1.55,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            if (state.stage == UpdateStage.available)
+              PrimaryButton(
+                label: '下载并安装',
+                icon: Icons.system_update_alt,
+                onTap: () => controller.install(),
+              )
+            else if (state.stage == UpdateStage.downloading)
+              TextButton(
+                onPressed: controller.cancel,
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(0, 32),
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  foregroundColor: DeckPalette.sub,
+                  textStyle: const TextStyle(fontSize: 12),
+                ),
+                child: const Text('取消'),
+              )
+            else
+              TextButton.icon(
+                onPressed: state.busy ? null : () => controller.checkManually(),
+                icon: const Icon(Icons.refresh, size: 15),
+                label: const Text('检查更新', style: TextStyle(fontSize: 12)),
+                style: TextButton.styleFrom(
+                  foregroundColor: DeckPalette.accent,
+                  minimumSize: const Size(0, 32),
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                ),
+              ),
+            const Spacer(),
+            TextButton(
+              onPressed: () => launchUrl(
+                Uri.parse(
+                    'https://github.com/ianzhi/nextcloud-deck-desktop/releases'),
+                mode: LaunchMode.externalApplication,
+              ),
+              style: TextButton.styleFrom(
+                minimumSize: const Size(0, 32),
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                foregroundColor: DeckPalette.faint,
+                textStyle: const TextStyle(fontSize: 11.5),
+              ),
+              child: const Text('所有版本'),
+            ),
+          ],
+        ),
+        Text(
+          '自动更新会从 GitHub Releases 下载 dmg，核对 sha256 后替换当前应用并重启。',
+          style: TextStyle(fontSize: 10.5, color: DeckPalette.faint, height: 1.5),
+        ),
+      ],
+    );
+  }
+
+  static String _lastCheckedText(DateTime? at) {
+    if (at == null) return '还没检查过';
+    final diff = DateTime.now().difference(at);
+    if (diff.inMinutes < 1) return '刚刚';
+    if (diff.inHours < 1) return '${diff.inMinutes} 分钟前';
+    if (diff.inDays < 1) return '${diff.inHours} 小时前';
+    return '${diff.inDays} 天前';
+  }
+
+  /// Release 正文是 Markdown，这里只取纯文本的前几行，不引一个 Markdown 渲染器。
+  static String _excerpt(String notes) {
+    final lines = notes
+        .split('\n')
+        .map((l) => l.replaceAll(RegExp(r'^[#>*\-+\s]+'), '').trim())
+        .where((l) => l.isNotEmpty && !l.startsWith('**Deck Desktop'))
+        .take(8)
+        .toList();
+    return lines.isEmpty ? '（这个版本没有写更新说明）' : lines.join('\n');
   }
 }
