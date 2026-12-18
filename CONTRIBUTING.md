@@ -36,6 +36,10 @@ flutter test            # 全绿
 - 卡片表面、输入框、按钮、分区、列表行用 `lib/src/ui/design/components.dart` 里的
   `DeckSurface` / `DeckField` / `DeckButton` / `DeckSection` / `DeckListTile`，
   不要各自拼 `BoxDecoration` 和 `InputDecoration`。要改全站风格，改这两个文件就够了。
+- 界面文案一律走 `lib/src/i18n`：widget 里用 `context.s.xxx`，core/state 层用
+  `DeckStrings.current.xxx`。新增文案先在 `DeckStrings` 加 getter，再补 `strings_en.dart`
+  与 `strings_zh.dart` 两处实现；不要在界面里写中文字面量。
+- 语言按系统语言选：中文走中文，其余一律英语（`DeckStrings.resolve`），没有构建步骤。
 - 注释只写「为什么」，不写「做了什么」。
 
 ## 依赖装配：服务容器内核

@@ -100,6 +100,7 @@ lib/
       secret_store.dart         Keychain（不可用时回退）
     state/providers.dart        Riverpod：设置、client、看板列表/详情、DeckActions、SyncController
                                 （从内核容器取 core 层服务，自己只管状态与副作用）
+    i18n/                       文案表（DeckStrings + 中英实现 + context.s）
     ui/                         看板视图、卡片详情、设置页、侧栏、主题
     window/shell.dart           窗口与托盘的生命周期
 packages/app_kernel/            可复用的服务容器内核（纯 Dart，也能给别的应用当基底）
