@@ -623,7 +623,7 @@ class _WaitingCard extends StatelessWidget {
                   color: DeckPalette.accent,
                 ),
               ),
-              SizedBox(width: 8),
+              const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   '等你在浏览器里点「授权」…',

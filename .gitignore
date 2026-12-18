@@ -46,6 +46,7 @@ app.*.map.json
 *.iml
 build/
 *.zip
+*.dmg
 *.sha256
 local.properties
 

@@ -20,8 +20,8 @@ It is simply faster, works offline, and does not need a browser tab.
 
 ## Install
 
-Download `Deck-Desktop-<version>-macos.zip` from [Releases](../../releases), unzip, drop
-`Deck Desktop.app` into `/Applications`.
+Download `Deck-Desktop-<version>-macos.dmg` from [Releases](../../releases), open it and drag
+`Deck Desktop.app` onto the `Applications` shortcut.
 
 The build is signed locally but not notarized, so the first launch needs a right-click → Open, or:
 
@@ -34,7 +34,7 @@ Requires macOS 11+, Nextcloud 16+ with Deck 1.x installed.
 ## Build from source
 
 ```bash
-git clone https://github.com/<you>/nextcloud-deck-desktop.git
+git clone https://github.com/ianzhi/nextcloud-deck-desktop.git
 cd deck-desktop
 flutter pub get
 flutter build macos --release

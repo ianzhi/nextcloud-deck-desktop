@@ -3,7 +3,7 @@
 代码侧的东西已经在仓库里了：`LICENSE`、README、CI、Release 流水线、issue 模板。
 下面这些只能在网页上设置，照着填一遍就行。
 
-## 1. 建仓库
+## 1. 建仓库（已完成）
 
 - 名字：`nextcloud-deck-desktop`
 - 描述（About 那一栏，用英文，更容易被搜到）：
@@ -25,8 +25,7 @@ nextcloud nextcloud-deck deck kanban flutter macos desktop-client self-hosted
 ## 3. 首次推送
 
 ```bash
-cd /Users/ianzhi/Code/flutter-nc-deck
-git remote add origin git@github.com:<you>/nextcloud-deck-desktop.git
+git remote add origin git@github.com:ianzhi/nextcloud-deck-desktop.git
 git push -u origin main
 ```
 
@@ -41,8 +40,9 @@ git tag v0.1.0 && git push origin v0.1.0     # 直接打标签
 # 或者：把 pubspec.yaml 的 version 改成 0.1.1 再提交推送
 ```
 
-`.github/workflows/release.yml` 会构建 Release、打 zip、出 sha256，并创建 GitHub Release
-（`Deck-Desktop-0.1.0-macos.zip`）。
+`.github/workflows/release.yml` 会构建 Release、用 `tools/make-dmg.sh` 打 dmg、出 sha256，
+并创建 GitHub Release（`Deck-Desktop-0.1.0-macos.dmg`，盘内含应用、Applications 快捷方式、
+一份「打开前先读我」）。
 
 ## 5. 顺手的几项设置
 

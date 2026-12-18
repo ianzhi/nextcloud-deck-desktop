@@ -81,7 +81,7 @@ jobs:
       - name: 构建（Release, Universal）
         run: flutter build macos --release
 
-      - name: 打包 zip + 校验和
+      - name: 打包 DMG + 校验和
         id: pack
         env:
           VERSION: ${{ needs.prepare.outputs.version }}
@@ -95,11 +95,9 @@ jobs:
           echo "pubspec=$VERSION plist=$BUILT"
           [ "$VERSION" = "$BUILT" ] || { echo "版本号不一致，停止发版"; exit 1; }
 
-          OUT="Deck-Desktop-${VERSION}-macos.zip"
-          # ditto 会保留 .app 内的符号链接与扩展属性，zip -r 会把应用包弄坏
-          ditto -c -k --sequesterRsrc --keepParent "$APP" "$OUT"
-          shasum -a 256 "$OUT" | tee "$OUT.sha256"
-          echo "zip=$OUT" >> "$GITHUB_OUTPUT"
+          # 同一个脚本本地也能跑：tools/make-dmg.sh <App.app> <version> <out-dir>
+          bash tools/make-dmg.sh "$APP" "$VERSION" build
+          echo "dmg=build/Deck-Desktop-${VERSION}-macos.dmg" >> "$GITHUB_OUTPUT"
 
       - name: 发布 Release
         uses: softprops/action-gh-release@v2
@@ -110,9 +108,9 @@ jobs:
           generate_release_notes: true
           fail_on_unmatched_files: true
           body: |
-            **Deck Desktop ${{ needs.prepare.outputs.version }}** · macOS
+            **Deck Desktop ${{ needs.prepare.outputs.version }}** · macOS（Apple Silicon + Intel）
 
-            解压后把 `Deck Desktop.app` 拖进「应用程序」。
+            下载 `.dmg`，打开后把 `Deck Desktop.app` 拖进「应用程序」。
 
             包为本地签名、未做 Apple 公证，首次打开请右键 →「打开」，或执行：
 
@@ -120,7 +118,7 @@ jobs:
             xattr -dr com.apple.quarantine "/Applications/Deck Desktop.app"
             ```
 
-            校验：`shasum -a 256 -c Deck-Desktop-${{ needs.prepare.outputs.version }}-macos.zip.sha256`
+            校验：`shasum -a 256 -c Deck-Desktop-${{ needs.prepare.outputs.version }}-macos.dmg.sha256`
           files: |
-            ${{ steps.pack.outputs.zip }}
-            ${{ steps.pack.outputs.zip }}.sha256
+            ${{ steps.pack.outputs.dmg }}
+            ${{ steps.pack.outputs.dmg }}.sha256

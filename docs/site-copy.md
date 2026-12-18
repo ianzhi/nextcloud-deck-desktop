@@ -1,7 +1,7 @@
 # 站点文案（博客页 / 小玩意儿 / Nextcloud 配套服务）
 
 三处发布用。每块给一份 Markdown（可直接粘进 Wordpress 区块编辑器的「Markdown」块）
-和一份 HTML（经典编辑器 / 自己写模板时用）。把 `<you>` 换成你的 GitHub 用户名，
+和一份 HTML（经典编辑器 / 自己写模板时用）。仓库地址已填成 `ianzhi/nextcloud-deck-desktop`，
 `<版本>` 换成实际版本号。
 
 ---
@@ -43,13 +43,13 @@ macOS 桌面客户端：独立窗口、能离线、拖卡片改状态，登录�
 
 ## 下载
 
-- [最新版本（Releases）](https://github.com/<you>/nextcloud-deck-desktop/releases/latest)
+- [最新版本（Releases）](https://github.com/ianzhi/nextcloud-deck-desktop/releases/latest)
 - 解压后把 `Deck Desktop.app` 拖进「应用程序」。未做 Apple 公证，首次打开右键 →「打开」，
   或执行 `xattr -dr com.apple.quarantine "/Applications/Deck Desktop.app"`。
 
 ## 开源
 
-- 仓库：<https://github.com/<you>/nextcloud-deck-desktop>
+- 仓库：<https://github.com/ianzhi/nextcloud-deck-desktop>
 - 许可证：AGPL-3.0
 - 接口笔记：开发中踩的 Deck API 坑都在 `docs/deck-api-notes.md` 里
 
@@ -73,13 +73,13 @@ macOS 桌面客户端：独立窗口、能离线、拖卡片改状态，登录�
 </ul>
 
 <h2>下载</h2>
-<p><a class="button" href="https://github.com/<you>/nextcloud-deck-desktop/releases/latest">下载最新版本</a></p>
+<p><a class="button" href="https://github.com/ianzhi/nextcloud-deck-desktop/releases/latest">下载最新版本</a></p>
 <p>解压后把 <code>Deck Desktop.app</code> 拖进「应用程序」。未做 Apple 公证，首次打开请右键 →「打开」，或执行：</p>
 <pre><code>xattr -dr com.apple.quarantine "/Applications/Deck Desktop.app"</code></pre>
 
 <h2>开源</h2>
 <ul>
-  <li>仓库：<a href="https://github.com/<you>/nextcloud-deck-desktop">github.com/<you>/nextcloud-deck-desktop</a></li>
+  <li>仓库：<a href="https://github.com/ianzhi/nextcloud-deck-desktop">github.com/ianzhi/nextcloud-deck-desktop</a></li>
   <li>许可证：AGPL-3.0</li>
   <li>开发中踩的 Deck API 坑：<code>docs/deck-api-notes.md</code></li>
 </ul>
@@ -96,7 +96,7 @@ macOS 桌面客户端：独立窗口、能离线、拖卡片改状态，登录�
 
 ```markdown
 - **Deck Desktop** — 自用的 Nextcloud Deck 桌面客户端（macOS，Flutter）。能离线、能拖卡片，
-  登录点一下浏览器授权。→ [了解详情](/deck-desktop) · [源码](https://github.com/<you>/nextcloud-deck-desktop)
+  登录点一下浏览器授权。→ [了解详情](/deck-desktop) · [源码](https://github.com/ianzhi/nextcloud-deck-desktop)
 ```
 
 ### 简短版（列表已经很密的时候）
@@ -112,7 +112,7 @@ macOS 桌面客户端：独立窗口、能离线、拖卡片改状态，登录�
   <strong>Deck Desktop</strong> —— 自用的 Nextcloud Deck 桌面客户端（macOS，Flutter）。
   能离线、能拖卡片，登录点一下浏览器授权。
   <a href="/deck-desktop">了解详情</a> ·
-  <a href="https://github.com/<you>/nextcloud-deck-desktop">源码</a>
+  <a href="https://github.com/ianzhi/nextcloud-deck-desktop">源码</a>
 </li>
 ```
 
@@ -138,8 +138,8 @@ macOS 桌面客户端：独立窗口、能离线、拖卡片改状态，登录�
 
 **要求**：macOS 11+；服务端 Nextcloud 16+ 并装有 Deck 1.x。
 
-**获取**：[下载最新版本](https://github.com/<you>/nextcloud-deck-desktop/releases/latest) ·
-[源码与文档](https://github.com/<you>/nextcloud-deck-desktop)
+**获取**：[下载最新版本](https://github.com/ianzhi/nextcloud-deck-desktop/releases/latest) ·
+[源码与文档](https://github.com/ianzhi/nextcloud-deck-desktop)
 ```
 
 ### HTML 版
@@ -155,8 +155,8 @@ macOS 桌面客户端：独立窗口、能离线、拖卡片改状态，登录�
 </ul>
 <p><strong>要求</strong>：macOS 11+；服务端 Nextcloud 16+ 并装有 Deck 1.x。</p>
 <p>
-  <a class="button" href="https://github.com/<you>/nextcloud-deck-desktop/releases/latest">下载最新版本</a>
-  <a href="https://github.com/<you>/nextcloud-deck-desktop">源码与文档</a>
+  <a class="button" href="https://github.com/ianzhi/nextcloud-deck-desktop/releases/latest">下载最新版本</a>
+  <a href="https://github.com/ianzhi/nextcloud-deck-desktop">源码与文档</a>
 </p>
 ```
 
@@ -189,7 +189,7 @@ macOS 桌面客户端：独立窗口、能离线、拖卡片改状态，登录�
 `.github/workflows/release.yml` 有这么几种触发：
 
 - **推一个改了 `pubspec.yaml` 里 `version:` 的提交到 main** → 自动读版本号，打包 macOS 版，
-  建 `v<版本>` 标签与 Release，附 `Deck-Desktop-<版本>-macos.zip` 与 sha256；
+  建 `v<版本>` 标签与 Release，附 `Deck-Desktop-<版本>-macos.dmg` 与 sha256；
 - 手动打标签 `git tag v0.2.0 && git push origin v0.2.0`；
 - Actions 页面点 `Run workflow` 手动跑。
 
@@ -204,7 +204,7 @@ Release 里就会多一版，下载链接始终指向最新的那个。
 把下面这段整段粘进 Wordpress 的「自定义 HTML」块，仓库名换成你自己的：
 
 - 文件：[`docs/site/latest-release-block.html`](site/latest-release-block.html)
-- 效果：按钮文字变成「下载 v0.1.1（macOS）」，点一下**直接下载 zip**（不是跳到 Release 页），
+- 效果：按钮文字变成「下载 v0.1.1（macOS）」，点一下**直接下载 dmg**（不是跳到 Release 页），
   旁边显示发布日期、文件大小、下载次数；
 - 缓存：`localStorage` 存 1 小时，正常访问不会每次都打 GitHub API；
 - 兜底：接口限流或断网时保留「查看全部版本」静态链接，页面不会空着。
@@ -214,8 +214,8 @@ Release 里就会多一版，下载链接始终指向最新的那个。
 README 或页面顶部可以放 shields.io 徽章，同样自动跟随：
 
 ```markdown
-[![最新版本](https://img.shields.io/github/v/release/<you>/nextcloud-deck-desktop?label=版本)](https://github.com/<you>/nextcloud-deck-desktop/releases/latest)
-[![下载量](https://img.shields.io/github/downloads/<you>/nextcloud-deck-desktop/total?label=下载)](https://github.com/<you>/nextcloud-deck-desktop/releases)
+[![最新版本](https://img.shields.io/github/v/release/ianzhi/nextcloud-deck-desktop?label=版本)](https://github.com/ianzhi/nextcloud-deck-desktop/releases/latest)
+[![下载量](https://img.shields.io/github/downloads/ianzhi/nextcloud-deck-desktop/total?label=下载)](https://github.com/ianzhi/nextcloud-deck-desktop/releases)
 ```
 
 ### 6.4 为什么不用「发布后自动改博客」

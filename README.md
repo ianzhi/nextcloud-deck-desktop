@@ -25,8 +25,8 @@ Nextcloud Deck 的**第三方客户端**（Flutter 构建）：现在是 macOS �
 
 ## 安装
 
-到 [Releases](../../releases) 下载最新的 `Deck-Desktop-<版本>-macos.zip`，解压后把
-`Deck Desktop.app` 拖进「应用程序」。
+到 [Releases](../../releases) 下载最新的 `Deck-Desktop-<版本>-macos.dmg`，打开后把
+`Deck Desktop.app` 拖到窗口里的「Applications」上就行。
 
 应用是本地签名（未做 Apple notarization），首次打开请右键 →「打开」，
 或执行一次：
@@ -48,7 +48,7 @@ xattr -dr com.apple.quarantine "/Applications/Deck Desktop.app"
 ## 从源码构建
 
 ```bash
-git clone https://github.com/<you>/nextcloud-deck-desktop.git
+git clone https://github.com/ianzhi/nextcloud-deck-desktop.git
 cd deck-desktop
 flutter pub get
 flutter build macos --release

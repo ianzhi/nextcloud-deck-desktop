@@ -243,8 +243,8 @@ class _CardDetailDialogState extends ConsumerState<CardDetailDialog>
                         hintStyle: TextStyle(fontSize: 12, color: DeckPalette.faint),
                         filled: true,
                         fillColor: DeckPalette.surfaceHi,
-                        border: OutlineInputBorder(borderSide: BorderSide.none),
-                        contentPadding: EdgeInsets.all(10),
+                        border: const OutlineInputBorder(borderSide: BorderSide.none),
+                        contentPadding: const EdgeInsets.all(10),
                       ),
                     ),
                     const SizedBox(height: 14),
@@ -673,8 +673,8 @@ class _CommentsSectionState extends ConsumerState<_CommentsSection> {
               hintStyle: TextStyle(fontSize: 12, color: DeckPalette.faint),
               filled: true,
               fillColor: DeckPalette.surfaceHi,
-              border: OutlineInputBorder(borderSide: BorderSide.none),
-              contentPadding: EdgeInsets.all(9),
+              border: const OutlineInputBorder(borderSide: BorderSide.none),
+              contentPadding: const EdgeInsets.all(9),
             ),
           ),
           const SizedBox(height: 6),
@@ -850,7 +850,7 @@ class _ActivitySection extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Padding(
-                      padding: EdgeInsets.only(top: 3),
+                      padding: const EdgeInsets.only(top: 3),
                       child: Icon(Icons.circle,
                           size: 5, color: DeckPalette.faint),
                     ),
@@ -938,7 +938,7 @@ class _AttachmentsSection extends ConsumerWidget {
           const SizedBox(height: 6),
           if (async.isLoading && items.isEmpty)
             Padding(
-              padding: EdgeInsets.symmetric(vertical: 12),
+              padding: const EdgeInsets.symmetric(vertical: 12),
               child: Text('读取中…',
                   style: TextStyle(fontSize: 11.5, color: DeckPalette.faint)),
             )

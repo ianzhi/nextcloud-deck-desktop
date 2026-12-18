@@ -22,7 +22,7 @@ class DeckException implements Exception {
 
 /// 409：卡片在别处被改过，[lastModified] 已过期。
 class DeckConflictException extends DeckException {
-  DeckConflictException(String message) : super(message, statusCode: 409);
+  DeckConflictException(super.message) : super(statusCode: 409);
 }
 
 /// 连不上服务器（断网、服务没起、DNS 失败……）。

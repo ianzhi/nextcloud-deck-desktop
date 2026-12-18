@@ -19,6 +19,11 @@
 - 应用密码写入 Keychain，不可用时回退到本地文件并提示
 - `tools/mock-nextcloud.mjs`：本地假 Nextcloud，无服务器也能开发
 
+### 发布物
+
+- Release 附 `Deck-Desktop-<版本>-macos.dmg`（Universal，含 Applications 快捷方式与首次打开说明）
+  与 sha256；由 `tools/make-dmg.sh` 生成，本地与 CI 走同一条命令
+
 ### 修复
 
 - 卡片拖动后「跳回原位」：Deck 的 reorder 接口要求目标列写在路径里，body 里的 `stackId` 无效
@@ -27,4 +32,4 @@
 - 列排序 405：改走不带 `api/v1.0` 前缀的老路由
 - 连点同一个看板时列表与卡片闪一下：设置写盘导致客户端实例重建，改为值相等 + 实例缓存
 
-[0.1.0]: https://github.com/<you>/nextcloud-deck-desktop/releases/tag/v0.1.0
+[0.1.0]: https://github.com/ianzhi/nextcloud-deck-desktop/releases/tag/v0.1.0

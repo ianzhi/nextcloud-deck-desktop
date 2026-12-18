@@ -101,10 +101,10 @@ class _SidebarState extends ConsumerState<Sidebar> {
                   isDense: true,
                   hintText: '新看板名称，回车创建',
                   hintStyle: TextStyle(fontSize: 12, color: DeckPalette.faint),
-                  contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
                   filled: true,
                   fillColor: DeckPalette.surfaceHi,
-                  border: OutlineInputBorder(borderSide: BorderSide.none),
+                  border: const OutlineInputBorder(borderSide: BorderSide.none),
                 ),
                 onSubmitted: (_) => _create(),
                 onTapOutside: (_) => _create(),
@@ -215,7 +215,7 @@ class AccountSwitcher extends ConsumerWidget {
         child: Row(
           children: [
             Icon(Icons.person_add_alt_1_outlined, size: 15, color: DeckPalette.sub),
-            SizedBox(width: 10),
+            const SizedBox(width: 10),
             Text('添加账号…', style: TextStyle(fontSize: 12.5, color: DeckPalette.text)),
           ],
         ),
@@ -226,7 +226,7 @@ class AccountSwitcher extends ConsumerWidget {
         child: Row(
           children: [
             Icon(Icons.manage_accounts_outlined, size: 15, color: DeckPalette.sub),
-            SizedBox(width: 10),
+            const SizedBox(width: 10),
             Text('管理账号…', style: TextStyle(fontSize: 12.5, color: DeckPalette.text)),
           ],
         ),
