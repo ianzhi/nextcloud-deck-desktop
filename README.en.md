@@ -63,4 +63,5 @@ The Deck REST API has several traps that cost real debugging time; all of them a
 
 ## License
 
-[AGPL-3.0](LICENSE).
+[GNU AGPL v3](LICENSE) (`AGPL-3.0-or-later`) — the same license as Nextcloud Deck itself.
+Redistributing a modified build means keeping the license and publishing your changes.

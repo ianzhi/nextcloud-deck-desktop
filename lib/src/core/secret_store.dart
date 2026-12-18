@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Ian Zhi
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 /// 保存敏感数据（应用密码）的地方。

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Ian Zhi
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 import 'package:flutter/material.dart';
 
 DateTime? _parseDate(dynamic raw) {

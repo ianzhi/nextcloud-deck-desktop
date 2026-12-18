@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Ian Zhi
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 import 'package:flutter/material.dart';
 
 /// 全局配色。亮/暗两套值，`DeckPalette.use(dark)` 切一次，

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Ian Zhi
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /// 应用身份：系统里显示的名字、窗口标题前缀、以及发给 Nextcloud 的 UA。
 ///
 /// Nextcloud 的登录授权页和「设备与会话 / 应用密码」列表，显示的就是

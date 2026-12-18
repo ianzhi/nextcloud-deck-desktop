@@ -177,3 +177,49 @@ macOS 客户端：原生窗口、能离线、拖卡片改状态，登录点一�
 - 关键词：`Nextcloud Deck 客户端`、`Deck 桌面版 macOS`、`Nextcloud 看板 客户端`、
   `self-hosted kanban client`
 - 内链：从「Nextcloud 配套服务」页链到博客页，博客页里链回配套服务页与相关文章。
+
+---
+
+## 6. 让产品页自动跟随最新版本
+
+发版这件事应该是「改个版本号推上去，页面自己就对了」。做法是两步：
+
+### 6.1 自动打包发布（已经配好）
+
+`.github/workflows/release.yml` 有这么几种触发：
+
+- **推一个改了 `pubspec.yaml` 里 `version:` 的提交到 main** → 自动读版本号，打包 macOS 版，
+  建 `v<版本>` 标签与 Release，附 `Deck-Desktop-<版本>-macos.zip` 与 sha256；
+- 手动打标签 `git tag v0.2.0 && git push origin v0.2.0`；
+- Actions 页面点 `Run workflow` 手动跑。
+
+同一个版本重复推不会重复发版（`gh release view` 判断已存在就跳过）。打包时还会核对
+`Info.plist` 里的版本与 `pubspec.yaml` 是否一致，不一致直接失败，不会发出错版本的包。
+
+所以日常发版节奏就是：改代码 → 把 `version:` 从 `0.1.0` 改成 `0.1.1` → 提交推送。
+Release 里就会多一版，下载链接始终指向最新的那个。
+
+### 6.2 产品页显示最新版本（复制这个块）
+
+把下面这段整段粘进 Wordpress 的「自定义 HTML」块，仓库名换成你自己的：
+
+- 文件：[`docs/site/latest-release-block.html`](site/latest-release-block.html)
+- 效果：按钮文字变成「下载 v0.1.1（macOS）」，点一下**直接下载 zip**（不是跳到 Release 页），
+  旁边显示发布日期、文件大小、下载次数；
+- 缓存：`localStorage` 存 1 小时，正常访问不会每次都打 GitHub API；
+- 兜底：接口限流或断网时保留「查看全部版本」静态链接，页面不会空着。
+
+### 6.3 想要徽章的话
+
+README 或页面顶部可以放 shields.io 徽章，同样自动跟随：
+
+```markdown
+[![最新版本](https://img.shields.io/github/v/release/<you>/deck-desktop?label=版本)](https://github.com/<you>/deck-desktop/releases/latest)
+[![下载量](https://img.shields.io/github/downloads/<you>/deck-desktop/total?label=下载)](https://github.com/<you>/deck-desktop/releases)
+```
+
+### 6.4 为什么不用「发布后自动改博客」
+
+Wordpress 一侧要改就得给它一个能写入的凭证（Application Password 或 REST token），
+放在 GitHub Secrets 里等于把博客的写权限交给 CI，收益不明显、风险不成比例。
+让页面主动读 GitHub 的公开 API 更简单：CI 只负责发版，展示端自己跟。

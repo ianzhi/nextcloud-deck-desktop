@@ -1,9 +1,18 @@
 name: Release
 
-# 推一个 v* 标签就打包并挂到 Release：
-#   git tag v0.1.0 && git push origin v0.1.0
+# 什么时候打包发布：
+#   1) 往 main 推一次「改了版本号」的提交（pubspec.yaml 里的 version:）
+#   2) 手动打标签：git tag v0.2.0 && git push origin v0.2.0
+#   3) Actions 页面手动点（workflow_dispatch）
+#
+# 版本号已是线上最新时，流程会跳过打包，不会重复发版。
 on:
   push:
+    branches: [main]
+    paths:
+      - 'pubspec.yaml'
+      - 'lib/**'
+      - '.github/workflows/release.yml'
     tags: ['v*']
   workflow_dispatch:
 
@@ -11,7 +20,46 @@ permissions:
   contents: write
 
 jobs:
+  # ── 1. 读版本号，判断要不要发版 ───────────────────────────────
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      tag: ${{ steps.v.outputs.tag }}
+      should_release: ${{ steps.v.outputs.should_release }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - id: v
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          # tag 触发时以 tag 为准，否则读 pubspec.yaml 的 version
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+          else
+            VERSION="$(grep -m1 '^version:' pubspec.yaml | sed 's/version:[[:space:]]*//' | cut -d'+' -f1 | tr -d '[:space:]')"
+          fi
+          [ -n "$VERSION" ] || { echo "读不到版本号"; exit 1; }
+          TAG="v$VERSION"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+          # 已经发过这个版本就跳过（workflow_dispatch 想重发时手动删掉 release 即可）
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "should_release=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::$TAG 已存在，跳过打包"
+          else
+            echo "should_release=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  # ── 2. 打包 macOS ────────────────────────────────────────────
   macos:
+    needs: prepare
+    if: needs.prepare.outputs.should_release == 'true'
     runs-on: macos-14
     steps:
       - uses: actions/checkout@v4
@@ -24,40 +72,55 @@ jobs:
       - name: 依赖
         run: flutter pub get
 
+      - name: 静态检查
+        run: flutter analyze lib
+
       - name: 测试
         run: flutter test
 
-      - name: 构建（Release，Universal）
+      - name: 构建（Release, Universal）
         run: flutter build macos --release
 
-      - name: 打包 zip
+      - name: 打包 zip + 校验和
         id: pack
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
         run: |
           set -euo pipefail
           APP="build/macos/Build/Products/Release/Deck Desktop.app"
-          VERSION="${GITHUB_REF_NAME#v}"
-          [ -d "$APP" ] || { echo "没找到 $APP"; exit 1; }
-          # ditto 会保留应用包的符号链接与扩展属性，zip -r 会把 .app 弄坏。
-          ditto -c -k --sequesterRsrc --keepParent "$APP" "Deck-Desktop-${VERSION}-macos.zip"
-          shasum -a 256 "Deck-Desktop-${VERSION}-macos.zip" | tee "Deck-Desktop-${VERSION}-macos.zip.sha256"
-          echo "zip=Deck-Desktop-${VERSION}-macos.zip" >> "$GITHUB_OUTPUT"
+          [ -d "$APP" ] || { echo "找不到 $APP"; exit 1; }
 
-      - name: 校验包信息
-        run: |
-          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" \
-            "build/macos/Build/Products/Release/Deck Desktop.app/Contents/Info.plist"
+          # 顺手核对包里的版本号，防止 pubspec 与 Info.plist 不一致发错版本
+          BUILT="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist")"
+          echo "pubspec=$VERSION plist=$BUILT"
+          [ "$VERSION" = "$BUILT" ] || { echo "版本号不一致，停止发版"; exit 1; }
 
-      - uses: softprops/action-gh-release@v2
+          OUT="Deck-Desktop-${VERSION}-macos.zip"
+          # ditto 会保留 .app 内的符号链接与扩展属性，zip -r 会把应用包弄坏
+          ditto -c -k --sequesterRsrc --keepParent "$APP" "$OUT"
+          shasum -a 256 "$OUT" | tee "$OUT.sha256"
+          echo "zip=$OUT" >> "$GITHUB_OUTPUT"
+
+      - name: 发布 Release
+        uses: softprops/action-gh-release@v2
         with:
-          files: |
-            ${{ steps.pack.outputs.zip }}
-            ${{ steps.pack.outputs.zip }}.sha256
+          tag_name: ${{ needs.prepare.outputs.tag }}
+          name: Deck Desktop ${{ needs.prepare.outputs.version }}
+          # tag 是这一步现建的；真实提交记录由 GitHub 自动生成
           generate_release_notes: true
+          fail_on_unmatched_files: true
           body: |
-            macOS 版 Deck Desktop。解压后把 `Deck Desktop.app` 拖进「应用程序」。
+            **Deck Desktop ${{ needs.prepare.outputs.version }}** · macOS
 
-            包是本地签名、未做 Apple 公证，首次打开请右键 →「打开」，或执行：
+            解压后把 `Deck Desktop.app` 拖进「应用程序」。
+
+            包为本地签名、未做 Apple 公证，首次打开请右键 →「打开」，或执行：
 
             ```bash
             xattr -dr com.apple.quarantine "/Applications/Deck Desktop.app"
             ```
+
+            校验：`shasum -a 256 -c Deck-Desktop-${{ needs.prepare.outputs.version }}-macos.zip.sha256`
+          files: |
+            ${{ steps.pack.outputs.zip }}
+            ${{ steps.pack.outputs.zip }}.sha256

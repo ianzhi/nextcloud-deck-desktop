@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// SPDX-FileCopyrightText: 2026 Ian Zhi
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // 本地假 Nextcloud：实现这个客户端用到的接口，方便没有真服务器时跑通
 // 「浏览器授权 → 拿应用密码 → 看板 / 列 / 卡片」整条链路。
 //
