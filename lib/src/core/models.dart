@@ -1,0 +1,608 @@
+import 'package:flutter/material.dart';
+
+DateTime? _parseDate(dynamic raw) {
+  if (raw == null) return null;
+  final text = raw.toString();
+  if (text.isEmpty || text.toLowerCase() == 'null') return null;
+  return DateTime.tryParse(text)?.toLocal();
+}
+
+/// 卡片的 owner 在接口里是 `{primaryKey, uid, displayname}`，老版本直接给 uid。
+String _ownerOf(dynamic raw) {
+  if (raw == null) return '';
+  if (raw is Map) return (raw['uid'] ?? raw['primaryKey'] ?? '').toString();
+  return raw.toString();
+}
+
+String? _formatDate(DateTime? value) => value?.toUtc().toIso8601String();
+
+/// 布尔字段在 Deck 不同版本里可能是 true/false、1/0 或 "1"/"0"。
+bool _asBool(dynamic raw, {bool fallback = false}) {
+  if (raw == null) return fallback;
+  if (raw is bool) return raw;
+  if (raw is num) return raw != 0;
+  final text = raw.toString().toLowerCase();
+  if (text == 'true' || text == '1') return true;
+  if (text == 'false' || text == '0' || text.isEmpty) return false;
+  return fallback;
+}
+
+/// Deck 的标签。颜色是十六进制串（不带 #），例如 "31CC7C"。
+class DeckLabel {
+  const DeckLabel({required this.id, required this.title, required this.color});
+
+  final int id;
+  final String title;
+  final String color;
+
+  factory DeckLabel.fromJson(Map<String, dynamic> json) => DeckLabel(
+        id: (json['id'] as num?)?.toInt() ?? 0,
+        title: json['title'] as String? ?? '',
+        color: json['color'] as String? ?? '',
+      );
+
+  Color get uiColor {
+    final hex = color.replaceAll('#', '');
+    final value = int.tryParse(hex, radix: 16);
+    if (value == null) return const Color(0xFF8E8E93);
+    return Color(hex.length <= 6 ? 0xFF000000 | value : value);
+  }
+
+  Map<String, dynamic> toJson() => {'id': id, 'title': title, 'color': color};
+}
+
+/// Deck 卡片。字段与 Deck 的 card 结构一一对应，不做业务化包装。
+class DeckCard {
+  const DeckCard({
+    required this.id,
+    required this.stackId,
+    required this.title,
+    required this.description,
+    required this.type,
+    required this.order,
+    required this.lastModified,
+    required this.archived,
+    this.owner = '',
+    this.dueDate,
+    this.done,
+    this.labels = const [],
+    this.assignedUsers = const [],
+    this.commentCount = 0,
+    this.attachmentCount = 0,
+    this.color,
+    this.attachments = const [],
+  });
+
+  final int id;
+  final int stackId;
+  final String title;
+  final String description;
+  final String type;
+  final int order;
+
+  /// 乐观锁字段：更新必须原样回传，否则 Deck 返回 409。
+  final int lastModified;
+  final bool archived;
+
+  /// 卡片创建者的 uid。Deck 的更新接口把它当必填参数，缺了直接 400。
+  final String owner;
+  final DateTime? dueDate;
+  final DateTime? done;
+  final List<DeckLabel> labels;
+  final List<String> assignedUsers;
+  final int commentCount;
+  final int attachmentCount;
+
+  /// 卡片上挂的文件（Deck 只把它们当引用，不下载内容）。
+  final List<DeckAttachment> attachments;
+
+  /// Deck 的卡片颜色：6 位十六进制、不带 `#`（例如 "FF0000"），未设置为 null。
+  final String? color;
+
+  factory DeckCard.fromJson(Map<String, dynamic> json, {int? fallbackStackId}) {
+    return DeckCard(
+      id: (json['id'] as num?)?.toInt() ?? 0,
+      stackId: (json['stackId'] as num?)?.toInt() ?? fallbackStackId ?? 0,
+      title: json['title'] as String? ?? '',
+      description: json['description'] as String? ?? '',
+      type: json['type'] as String? ?? 'plain',
+      order: (json['order'] as num?)?.toInt() ?? 0,
+      lastModified: (json['lastModified'] as num?)?.toInt() ?? 0,
+      archived: _asBool(json['archived']),
+      owner: _ownerOf(json['owner']),
+      dueDate: _parseDate(json['duedate']),
+      done: _parseDate(json['done']),
+      labels: (json['labels'] as List?)
+              ?.whereType<Map>()
+              .map((e) => DeckLabel.fromJson(Map<String, dynamic>.from(e)))
+              .toList() ??
+          const [],
+      assignedUsers: (json['assignedUsers'] as List?)
+              ?.map((e) => e is Map ? (e['participant']?['uid'] ?? '').toString() : e.toString())
+              .where((e) => e.isNotEmpty)
+              .toList() ??
+          const [],
+      commentCount: (json['commentsCount'] as num?)?.toInt() ?? 0,
+      attachmentCount: (json['attachmentCount'] as num?)?.toInt() ?? 0,
+      color: (json['color'] as String?)?.trim().isEmpty ?? true
+          ? null
+          : (json['color'] as String).trim(),
+      attachments: (json['attachments'] as List?)
+              ?.whereType<Map>()
+              .map((e) => DeckAttachment.fromJson(Map<String, dynamic>.from(e)))
+              .where((a) => !a.isDeleted)
+              .toList() ??
+          const [],
+    );
+  }
+
+  DeckCard copyWith({
+    int? stackId,
+    String? title,
+    String? description,
+    int? order,
+    bool? archived,
+    DateTime? dueDate,
+    bool clearDueDate = false,
+    DateTime? done,
+    bool clearDone = false,
+    List<DeckLabel>? labels,
+    String? color,
+    bool clearColor = false,
+    List<DeckAttachment>? attachments,
+    int? attachmentCount,
+  }) {
+    return DeckCard(
+      id: id,
+      stackId: stackId ?? this.stackId,
+      title: title ?? this.title,
+      description: description ?? this.description,
+      type: type,
+      order: order ?? this.order,
+      lastModified: lastModified,
+      archived: archived ?? this.archived,
+      owner: owner,
+      dueDate: clearDueDate ? null : (dueDate ?? this.dueDate),
+      done: clearDone ? null : (done ?? this.done),
+      labels: labels ?? this.labels,
+      assignedUsers: assignedUsers,
+      commentCount: commentCount,
+      attachmentCount: attachmentCount ?? this.attachmentCount,
+      attachments: attachments ?? this.attachments,
+      color: clearColor ? null : (color ?? this.color),
+    );
+  }
+
+  bool get isOverdue {
+    final d = dueDate;
+    return d != null && !archived && d.isBefore(DateTime.now());
+  }
+
+  /// Deck 的 PUT 是全量覆盖，所以每次都要把当前字段一起发出去。
+  ///
+  /// `owner` 是必填项（Deck 1.19 的 `card_api#update` 签名里它没有默认值），
+  /// 本地缓存里可能没有这个值，这时用当前登录用户兜底。
+  Map<String, dynamic> toWriteBody({String ownerFallback = ''}) => {
+        'id': id,
+        'stackId': stackId,
+        'title': title,
+        'description': description,
+        'type': type,
+        'order': order,
+        'duedate': _formatDate(dueDate),
+        'archived': archived,
+        'lastModified': lastModified,
+        'owner': owner.isNotEmpty ? owner : ownerFallback,
+        // 标签在 Deck 里不是 PUT 的字段，得单独调 assignLabel / removeLabel。
+        'labels': labels.map((l) => l.id).toList(),
+        'color': color,
+      };
+
+  /// 本地缓存用的序列化，字段名与 [DeckCard.fromJson] 读的保持一致。
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'stackId': stackId,
+        'title': title,
+        'description': description,
+        'type': type,
+        'order': order,
+        'lastModified': lastModified,
+        'archived': archived,
+        'owner': owner,
+        'duedate': _formatDate(dueDate),
+        'done': _formatDate(done),
+        'labels': labels.map((l) => l.toJson()).toList(),
+        'assignedUsers': assignedUsers,
+        'commentsCount': commentCount,
+        'attachmentCount': attachmentCount,
+        'color': color,
+        'attachments': attachments.map((a) => a.toJson()).toList(),
+      };
+
+  /// 卡片左上角色条用的颜色；没有设置时返回 null。
+  Color? get uiColor {
+    final raw = color?.replaceAll('#', '');
+    if (raw == null || raw.isEmpty) return null;
+    final value = int.tryParse(raw, radix: 16);
+    if (value == null) return null;
+    return Color(raw.length <= 6 ? 0xFF000000 | value : value);
+  }
+}
+
+/// Deck 的列（Stack）。列本身也能归档。
+class DeckStack {
+  const DeckStack({
+    required this.id,
+    required this.title,
+    required this.boardId,
+    required this.order,
+    this.archived = false,
+    this.cards = const [],
+  });
+
+  final int id;
+  final String title;
+  final int boardId;
+  final int order;
+  final bool archived;
+  final List<DeckCard> cards;
+
+  /// 新建卡片时用的 order：接在这一列现有卡片后面（Deck 用整数排序）。
+  int get nextCardOrder {
+    var maxOrder = 0;
+    for (final card in cards) {
+      if (card.order > maxOrder) maxOrder = card.order;
+    }
+    return maxOrder + 1;
+  }
+
+  List<DeckCard> get activeCards {
+    final list = cards.where((c) => !c.archived).toList()
+      ..sort((a, b) => a.order.compareTo(b.order));
+    return list;
+  }
+
+  DeckStack copyWith({
+    String? title,
+    int? order,
+    bool? archived,
+    List<DeckCard>? cards,
+  }) =>
+      DeckStack(
+        id: id,
+        title: title ?? this.title,
+        boardId: boardId,
+        order: order ?? this.order,
+        archived: archived ?? this.archived,
+        cards: cards ?? this.cards,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'title': title,
+        'boardId': boardId,
+        'order': order,
+        'archived': archived,
+        'cards': cards.map((c) => c.toJson()).toList(),
+      };
+
+  factory DeckStack.fromJson(Map<String, dynamic> json, {int? boardId}) {    final id = (json['id'] as num?)?.toInt() ?? 0;
+    return DeckStack(
+      id: id,
+      title: json['title'] as String? ?? '',
+      boardId: (json['boardId'] as num?)?.toInt() ?? boardId ?? 0,
+      order: (json['order'] as num?)?.toInt() ?? 0,
+      archived: _asBool(json['archived']),
+      cards: (json['cards'] as List?)
+              ?.whereType<Map>()
+              .map((e) => DeckCard.fromJson(
+                    Map<String, dynamic>.from(e),
+                    fallbackStackId: id,
+                  ))
+              .toList() ??
+          const [],
+    );
+  }
+}
+
+/// Deck 看板。列表接口不返回 stacks，详情接口才带 stacks + cards + labels。
+class DeckBoard {
+  const DeckBoard({
+    required this.id,
+    required this.title,
+    this.color = '',
+    this.archived = false,
+    this.labels = const [],
+    this.stacks = const [],
+  });
+
+  final int id;
+  final String title;
+  final String color;
+  final bool archived;
+  final List<DeckLabel> labels;
+  final List<DeckStack> stacks;
+
+  int get activeCardCount =>
+      stacks.fold(0, (sum, s) => sum + s.activeCards.length);
+
+  List<DeckStack> get activeStacks {
+    final list = stacks.where((s) => !s.archived).toList()
+      ..sort((a, b) => a.order.compareTo(b.order));
+    return list;
+  }
+
+  DeckStack? stackById(int? id) {
+    if (id == null) return null;
+    for (final stack in stacks) {
+      if (stack.id == id) return stack;
+    }
+    return null;
+  }
+
+  Color get uiColor {
+    final hex = color.replaceAll('#', '');
+    final value = int.tryParse(hex, radix: 16);
+    if (value == null) return const Color(0xFF4C8DFF);
+    return Color(hex.length <= 6 ? 0xFF000000 | value : value);
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'title': title,
+        'color': color,
+        'archived': archived,
+        'labels': labels.map((l) => l.toJson()).toList(),
+        'stacks': stacks.map((s) => s.toJson()).toList(),
+      };
+
+  factory DeckBoard.fromJson(Map<String, dynamic> json, {bool withStacks = true}) {
+    final id = (json['id'] as num?)?.toInt() ?? 0;
+    return DeckBoard(
+      id: id,
+      title: json['title'] as String? ?? '',
+      color: json['color'] as String? ?? '',
+      archived: _asBool(json['archived']),
+      labels: (json['labels'] as List?)
+              ?.whereType<Map>()
+              .map((e) => DeckLabel.fromJson(Map<String, dynamic>.from(e)))
+              .toList() ??
+          const [],
+      stacks: !withStacks
+          ? const []
+          : ((json['stacks'] as List?)
+                  ?.whereType<Map>()
+                  .map((e) => DeckStack.fromJson(
+                        Map<String, dynamic>.from(e),
+                        boardId: id,
+                      ))
+                  .toList() ??
+              const []),
+    );
+  }
+}
+
+/// Deck 卡片评论。
+///
+/// 走的是 OCS 路由：`/ocs/v2.php/apps/deck/api/v1.0/cards/{cardId}/comments`。
+/// `parentId` 非 0 表示这是对另一条评论的回复。
+class DeckComment {
+  const DeckComment({
+    required this.id,
+    required this.cardId,
+    required this.message,
+    required this.actorId,
+    required this.actorDisplayName,
+    this.parentId = 0,
+    this.createdAt,
+    this.pending = false,
+  });
+
+  final int id;
+  final int cardId;
+  final String message;
+  final String actorId;
+  final String actorDisplayName;
+  final int parentId;
+  final DateTime? createdAt;
+
+  /// 本地新建、还没推送成功（id 为负数）的评论。
+  final bool pending;
+
+  factory DeckComment.fromJson(Map<String, dynamic> json, {int? cardId}) =>
+      DeckComment(
+        id: (json['id'] as num?)?.toInt() ?? 0,
+        cardId: (json['cardId'] as num?)?.toInt() ?? cardId ?? 0,
+        message: json['message'] as String? ?? '',
+        actorId: (json['actorId'] ?? json['actor'] ?? '').toString(),
+        actorDisplayName: (json['actorDisplayName'] as String?)?.trim().isNotEmpty ?? false
+            ? (json['actorDisplayName'] as String).trim()
+            : (json['actorId'] ?? '').toString(),
+        parentId: (json['parentId'] as num?)?.toInt() ??
+            (json['replyTo'] as num?)?.toInt() ??
+            0,
+        createdAt: _parseDate(json['creationDateTime'] ?? json['createdAt']),
+        pending: ((json['id'] as num?)?.toInt() ?? 0) < 0,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'cardId': cardId,
+        'message': message,
+        'actorId': actorId,
+        'actorDisplayName': actorDisplayName,
+        'parentId': parentId,
+        'creationDateTime': _formatDate(createdAt),
+      };
+}
+
+/// 活动流里的一条（来自 Nextcloud 活动应用的 Deck 流）。
+///
+/// Deck 自己不带 activity 接口，数据在
+/// `/ocs/v2.php/apps/activity/api/v2/activity/deck`。
+class DeckActivity {
+  const DeckActivity({
+    required this.id,
+    required this.subject,
+    required this.user,
+    required this.datetime,
+    this.objects = const {},
+  });
+
+  final int id;
+  final String subject;
+  final String user;
+  final DateTime? datetime;
+
+  /// `subject_rich` 里带的对象：board / stack / card 各自的 id 与链接。
+  final Map<String, DeckActivityObject> objects;
+
+  factory DeckActivity.fromJson(Map<String, dynamic> json) {
+    final objects = <String, DeckActivityObject>{};
+    final rich = json['subject_rich'];
+    if (rich is List && rich.length > 1) {
+      final params = rich[1];
+      if (params is Map) {
+        for (final entry in params.entries) {
+          final value = entry.value;
+          if (value is Map && value['type'] is String) {
+            objects['${entry.key}'] = DeckActivityObject(
+              type: value['type'] as String,
+              id: _looseInt(value['id']),
+              name: value['name'] as String? ?? '',
+              link: value['link'] as String?,
+            );
+          }
+        }
+      }
+    }
+    return DeckActivity(
+      id: (json['activity_id'] as num?)?.toInt() ?? 0,
+      subject: (json['subject'] as String? ?? '').replaceAll('*', ''),
+      user: (json['user'] as String? ?? ''),
+      datetime: _parseDate(json['datetime']),
+      objects: objects,
+    );
+  }
+
+  /// 活动里提到的卡片/看板 id，用来判断这条是不是关于当前卡片。
+  DeckActivityObject? get card => objects['card'];
+  DeckActivityObject? get board => objects['board'];
+  DeckActivityObject? get stack => objects['stack'];
+}
+
+/// 服务器有的接口给数字、有的给字符串（活动里的对象 id 就是字符串），统一成 int。
+int? _looseInt(Object? value) {
+  if (value is int) return value;
+  if (value is num) return value.toInt();
+  if (value is String) return int.tryParse(value);
+  return null;
+}
+
+class DeckActivityObject {
+  const DeckActivityObject({
+    required this.type,
+    required this.name,
+    this.id,
+    this.link,
+  });
+
+  final String type;
+  final int? id;
+  final String name;
+  final String? link;
+}
+
+
+/// 卡片上的附件。`type` 是 `file`（指向网盘里的一个文件）或 `deck_file`（Deck 自己存的）。
+class DeckAttachment {
+  const DeckAttachment({
+    required this.id,
+    required this.cardId,
+    this.type = 'file',
+    this.fileName = '',
+    this.path,
+    this.mimeType,
+    this.size,
+    this.createdAt,
+    this.createdBy,
+    this.deletedAt,
+  });
+
+  final int id;
+  final int cardId;
+  final String type;
+  final String fileName;
+
+  /// 网盘里的路径，`deck_file` 类型没有这个字段。
+  final String? path;
+  final String? mimeType;
+  final int? size;
+  final DateTime? createdAt;
+  final String? createdBy;
+
+  /// Deck 删附件是软删除：记录还在列表里，只是打了时间戳。UI 要过滤掉。
+  final DateTime? deletedAt;
+
+  bool get isDeleted => deletedAt != null;
+
+  factory DeckAttachment.fromJson(Map<String, dynamic> json) {
+    // 服务器返回的形状不统一：
+    //   deck_file 上传的文件 → data 是文件名字符串，大小/类型在 extendedData 里；
+    //   从网盘挑的文件       → data 是 {filename, path, ...} 这样的对象。
+    final data = json['data'];
+    final extended = json['extendedData'];
+    final dataMap = data is Map ? Map<String, dynamic>.from(data) : const <String, dynamic>{};
+    final extMap = extended is Map
+        ? Map<String, dynamic>.from(extended)
+        : const <String, dynamic>{};
+    final info = extMap['info'] is Map
+        ? Map<String, dynamic>.from(extMap['info'] as Map)
+        : const <String, dynamic>{};
+
+    final fileName = switch (data) {
+      String s when s.isNotEmpty => s,
+      _ => (dataMap['filename'] ??
+              extMap['filename'] ??
+              info['basename'] ??
+              json['name'] ??
+              '')
+          .toString(),
+    };
+
+    return DeckAttachment(
+      id: (json['id'] as num?)?.toInt() ?? 0,
+      cardId: _looseInt(json['cardId']) ?? 0,
+      type: json['type'] as String? ?? 'file',
+      fileName: fileName,
+      path: (dataMap['path'] ?? extMap['path'])?.toString(),
+      mimeType: (json['mimetype'] ??
+              extMap['mimetype'] ??
+              dataMap['mimetype'] ??
+              info['mimetype'])
+          ?.toString(),
+      size: _looseInt(json['size'] ?? extMap['filesize'] ?? dataMap['filesize']),
+      createdAt: _parseDate(json['createdAt']),
+      createdBy: (json['createdBy'] ?? info['attachmentCreator']?['id'])
+          ?.toString(),
+      deletedAt: _parseDate(json['deletedAt']),
+    );
+  }
+
+  bool get isImage {
+    final t = mimeType ?? '';
+    return t.startsWith('image/');
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'cardId': cardId,
+        'type': type,
+        'data': {'filename': fileName, if (path != null) 'path': path},
+        'mimetype': mimeType,
+        'size': size,
+        'createdAt': createdAt?.toIso8601String(),
+        'createdBy': createdBy,
+        'deletedAt': deletedAt?.toIso8601String(),
+      };
+}

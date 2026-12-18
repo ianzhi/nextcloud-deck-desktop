@@ -1,0 +1,625 @@
+import 'dart:convert';
+
+import 'package:dio/dio.dart';
+
+import 'app_identity.dart';
+import 'local_store.dart';
+import 'models.dart';
+
+/// Deck API 统一异常。UI 直接展示 [message] 即可。
+class DeckException implements Exception {
+  DeckException(this.message, {this.statusCode});
+
+  final String message;
+  final int? statusCode;
+
+  @override
+  String toString() => message;
+}
+
+/// 409：卡片在别处被改过，[lastModified] 已过期。
+class DeckConflictException extends DeckException {
+  DeckConflictException(String message) : super(message, statusCode: 409);
+}
+
+/// 连不上服务器（断网、服务没起、DNS 失败……）。
+///
+/// 和普通错误区分开：这代表「这次没成功但可以稍后重试」，写操作会被放进
+/// 离线队列，读操作则退回本地缓存。
+class DeckOfflineException extends DeckException {
+  DeckOfflineException(this.op)
+      : super('连不上服务器，已改为使用本地缓存。');
+
+  /// 被拦下来的那次请求，网络恢复后原样重放。
+  final PendingOp op;
+}
+
+/// Nextcloud Deck REST 客户端（API v1.0），覆盖看板 / 列 / 卡片三层增删改查。
+///
+/// 三个必须注意的地方：
+/// 1. 每个请求都要带 `OCS-APIRequest: true`，不带直接 401，很容易被误判成密码错；
+/// 2. 更新卡片必须回传 `lastModified`，不匹配返回 409；
+/// 3. 更新是「全量覆盖」，所以每次把卡片当前字段一起发出去，避免把 description 清空。
+class DeckClient {
+  DeckClient({
+    required String baseUrl,
+    required this.username,
+    required String appPassword,
+    Dio? dio,
+    Duration timeout = const Duration(seconds: 15),
+  })  : baseUrl = normalizeBaseUrl(baseUrl),
+        _dio = dio ?? Dio() {
+    _dio.options
+      ..connectTimeout = timeout
+      ..receiveTimeout = timeout
+      ..sendTimeout = timeout
+      ..followRedirects = true
+      ..headers = {
+        // Nextcloud 的「应用密码 / 设备」列表直接显示这个 UA。
+        'User-Agent': appUserAgent,
+        'OCS-APIRequest': 'true',
+        'Accept': 'application/json',
+        'Content-Type': 'application/json',
+        'Authorization':
+            'Basic ${base64Encode(utf8.encode('$username:$appPassword'))}',
+      };
+    // 401/409 等要由我们自己映射成可读错误，所以只放过 2xx/3xx。
+    _dio.options.validateStatus = (status) => status != null && status < 400;
+  }
+
+  final String baseUrl;
+  final String username;
+  final Dio _dio;
+
+  /// 允许用户直接粘贴 `.../index.php/apps/deck/` 或带结尾斜杠的地址。
+  static String normalizeBaseUrl(String input) {
+    var url = input.trim();
+    if (url.isEmpty) return url;
+    if (!url.startsWith('http://') && !url.startsWith('https://')) {
+      url = 'https://$url';
+    }
+    url = url.split('#').first.split('?').first;
+    while (url.endsWith('/')) {
+      url = url.substring(0, url.length - 1);
+    }
+    const suffixes = ['/index.php/apps/deck', '/apps/deck', '/index.php'];
+    for (final suffix in suffixes) {
+      if (url.endsWith(suffix)) {
+        url = url.substring(0, url.length - suffix.length);
+        break;
+      }
+    }
+    return url;
+  }
+
+  String _api(String path) => '$baseUrl/index.php/apps/deck/api/v1.0$path';
+
+  /// Deck 有一组老的、**不在** `api/v1.0` 下的路由（列的排序就在这里），
+  /// 前缀是 `/index.php/apps/deck`，路径里没有 api 版本段。
+  String _legacy(String path) => '$baseUrl/index.php/apps/deck$path';
+
+  /// 评论、附件（OCS 版）、session 这些在 Deck 的 `ocs` 路由组里，
+  /// 前缀是 `/ocs/v2.php/apps/deck/api/v1.0`，不是 `/index.php/apps/deck/...`。
+  String _ocs(String path) => '$baseUrl/ocs/v2.php/apps/deck/api/v1.0$path';
+
+  /// 活动的提供方是 Nextcloud 的 activity 应用，不在 Deck 里。
+  String _activityApi(String path) =>
+      '$baseUrl/ocs/v2.php/apps/activity/api/v2/activity$path';
+
+  /// OCS 响应外面包着一层 `{"ocs":{"meta":..., "data":...}}`，取里面的 data。
+  dynamic _unwrapOcs(dynamic data) {
+    if (data is Map && data['ocs'] is Map) {
+      final ocs = data['ocs'] as Map;
+      final meta = ocs['meta'];
+      if (meta is Map && meta['statuscode'] is num &&
+          (meta['statuscode'] as num).toInt() >= 400) {
+        throw DeckException(
+          (meta['message'] as String?) ?? '请求失败',
+          statusCode: (meta['statuscode'] as num).toInt(),
+        );
+      }
+      return ocs['data'];
+    }
+    return data;
+  }
+
+  String boardWebUrl(int boardId) => '$baseUrl/index.php/apps/deck/#/board/$boardId';
+
+  String cardWebUrl(int boardId, int cardId) =>
+      '$baseUrl/index.php/apps/deck/#/board/$boardId/card/$cardId';
+
+  /// 用户头像地址。私有实例要求带认证头，请用 [basicAuthHeader]。
+  String avatarUrl({int size = 64}) =>
+      '$baseUrl/index.php/avatar/${Uri.encodeComponent(username)}/$size';
+
+  static String basicAuthHeader(String username, String appPassword) =>
+      'Basic ${base64Encode(utf8.encode('$username:$appPassword'))}';
+
+  /// OCS 里的用户信息：只用来取显示名（账号切换菜单里显示），失败返回 null，
+  /// 不影响任何业务数据。
+  Future<String?> fetchDisplayName() async {
+    try {
+      final resp = await _dio.get(
+        '$baseUrl/ocs/v2.php/cloud/user',
+        queryParameters: {'format': 'json'},
+      );
+      final data = resp.data;
+      final map = data is Map ? Map<String, dynamic>.from(data) : null;
+      final ocs = map?['ocs'];
+      final info = ocs is Map ? ocs['data'] : null;
+      if (info is Map) {
+        final name = info['displayname'] ?? info['display-name'];
+        if (name is String && name.trim().isNotEmpty) return name.trim();
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  // ---------------------------------------------------------------- 看板
+
+  Future<List<DeckBoard>> fetchBoards() async {
+    final data = await _get('/boards');
+    final boards = _asList(data)
+        .map((e) => DeckBoard.fromJson(_asMap(e), withStacks: false))
+        .toList()
+      ..sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+    return boards;
+  }
+
+  /// 看板详情。
+  ///
+  /// 注意：Deck 的 `GET /boards/{id}` **只返回看板元数据**（title / color /
+  /// labels / permissions），列和卡片是另一个接口 `GET /boards/{id}/stacks`。
+  /// 只调前者会得到一块没有任何列的空看板，所以这里必须两个都拉再合并。
+  Future<DeckBoard> fetchBoard(int boardId) async {
+    final results = await Future.wait([
+      _get('/boards/$boardId'),
+      _get('/boards/$boardId/stacks'),
+    ]);
+    final board = DeckBoard.fromJson(_asMap(results[0]), withStacks: false);
+
+    final stacks = <DeckStack>[
+      ...board.stacks,
+      for (final item in _asList(results[1]))
+        if (item is Map)
+          DeckStack.fromJson(Map<String, dynamic>.from(item), boardId: boardId),
+    ];
+    // 极少数版本详情里也带 stacks，按 id 去重。
+    final byId = <int, DeckStack>{};
+    for (final stack in stacks) {
+      byId.putIfAbsent(stack.id, () => stack);
+    }
+
+    return DeckBoard(
+      id: board.id,
+      title: board.title,
+      color: board.color,
+      archived: board.archived,
+      labels: board.labels,
+      stacks: byId.values.toList(),
+    );
+  }
+
+  Future<DeckBoard> createBoard(String title, {String color = '0082C9'}) async {
+    final data = await _post('/boards', body: {'title': title, 'color': color});
+    return DeckBoard.fromJson(_asMap(data), withStacks: false);
+  }
+
+  Future<DeckBoard> updateBoard({
+    required int boardId,
+    required String title,
+    required String color,
+    bool archived = false,
+  }) async {
+    final data = await _put('/boards/$boardId',
+        body: {'title': title, 'color': color, 'archived': archived});
+    return DeckBoard.fromJson(_asMap(data), withStacks: false);
+  }
+
+  Future<void> deleteBoard(int boardId) async {
+    await _delete('/boards/$boardId');
+  }
+
+  // ---------------------------------------------------------------- 列
+
+  Future<DeckStack> createStack({
+    required int boardId,
+    required String title,
+    int order = 999,
+  }) async {
+    final data = await _post('/boards/$boardId/stacks',
+        body: {'title': title, 'order': order});
+    return DeckStack.fromJson(_asMap(data), boardId: boardId);
+  }
+
+  /// 调整列的顺序。走 Deck 的老路由（不带 api/v1.0），`order` 是 0 起的序号。
+  Future<void> reorderStack({
+    required int boardId,
+    required int stackId,
+    required int order,
+  }) async {
+    await _put('/stacks/$stackId/reorder',
+        body: {'order': order}, legacy: true);
+  }
+
+  Future<DeckStack> updateStack({
+    required int boardId,
+    required DeckStack stack,
+    String? title,
+    int? order,
+    bool? archived,
+  }) async {
+    final data = await _put('/boards/$boardId/stacks/${stack.id}', body: {
+      'title': title ?? stack.title,
+      'order': order ?? stack.order,
+      'archived': archived ?? stack.archived,
+    });
+    return DeckStack.fromJson(_asMap(data), boardId: boardId);
+  }
+
+  Future<void> deleteStack({required int boardId, required int stackId}) async {
+    await _delete('/boards/$boardId/stacks/$stackId');
+  }
+
+  /// 把一列里所有卡片归档（Deck 的「归档这一列」）。
+  Future<void> archiveStack({required int boardId, required int stackId}) async {
+    await _post('/boards/$boardId/stacks/$stackId/archive');
+  }
+
+  // ---------------------------------------------------------------- 卡片
+
+  Future<DeckCard> createCard({
+    required int boardId,
+    required int stackId,
+    required String title,
+    String description = '',
+    DateTime? dueDate,
+    int order = 999,
+  }) async {
+    // Deck 要求 title / type / order 三个必填；description 空串没问题，
+    // duedate 不传（传 null 也行，部分版本对 null 处理不一致）。
+    final data = await _post(
+      '/boards/$boardId/stacks/$stackId/cards',
+      body: {
+        'title': title,
+        'type': 'plain',
+        'order': order,
+        if (description.isNotEmpty) 'description': description,
+        if (dueDate != null) 'duedate': dueDate.toUtc().toIso8601String(),
+      },
+    );
+    return DeckCard.fromJson(_asMap(data), fallbackStackId: stackId);
+  }
+
+  /// 只发变化字段，其余用卡片现状补齐（Deck 的 PUT 是全量覆盖）。
+  Future<DeckCard> updateCard(
+    DeckCard card, {
+    required int boardId,
+    String? title,
+    String? description,
+    DateTime? dueDate,
+    bool clearDueDate = false,
+    bool? archived,
+    int? order,
+    List<DeckLabel>? labels,
+    String? color,
+    bool clearColor = false,
+  }) async {
+    final target = card.copyWith(
+      title: title,
+      description: description,
+      dueDate: dueDate,
+      clearDueDate: clearDueDate,
+      archived: archived,
+      order: order,
+      labels: labels,
+      color: color,
+      clearColor: clearColor,
+    );
+    final data = await _put(
+      '/boards/$boardId/stacks/${card.stackId}/cards/${card.id}',
+      body: target.toWriteBody(ownerFallback: username),
+    );
+    // Deck 的 PUT 不认 `labels`，标签要单独增删。
+    if (labels != null) {
+      final before = card.labels.map((l) => l.id).toSet();
+      final after = labels.map((l) => l.id).toSet();
+      for (final id in after.difference(before)) {
+        await _put(
+          '/boards/$boardId/stacks/${card.stackId}/cards/${card.id}/assignLabel',
+          body: {'labelId': id},
+        );
+      }
+      for (final id in before.difference(after)) {
+        await _put(
+          '/boards/$boardId/stacks/${card.stackId}/cards/${card.id}/removeLabel',
+          body: {'labelId': id},
+        );
+      }
+    }
+    return DeckCard.fromJson(_asMap(data), fallbackStackId: card.stackId);
+  }
+
+  /// 换列 / 改顺序。目标列必须放在路径里：Deck 的路由带 `{stackId}`，
+  /// 框架会用 URL 参数覆盖 body 里的同名值，body 里写 stackId 是不生效的。
+  /// `order` 是列内 0 起的序号。
+  Future<DeckCard> moveCard(
+    DeckCard card, {
+    required int boardId,
+    required int toStackId,
+    required int order,
+  }) async {
+    await _put(
+      '/boards/$boardId/stacks/$toStackId/cards/${card.id}/reorder',
+      body: {'order': order, 'stackId': toStackId},
+    );
+    return card.copyWith(stackId: toStackId, order: order);
+  }
+
+  Future<void> deleteCard(DeckCard card, {required int boardId}) async {
+    await _delete('/boards/$boardId/stacks/${card.stackId}/cards/${card.id}');
+  }
+
+  // ---------------------------------------------------------------- 评论
+  //
+  // 注意前缀：评论走 OCS 组，`{baseUrl}/ocs/v2.php/apps/deck/api/v1.0/cards/{id}/comments`。
+  // 写成 `/index.php/apps/deck/api/v1.0/boards/{b}/stacks/{s}/cards/{c}/comments`
+  // 会得到 405。
+
+  Future<List<DeckComment>> fetchComments(int cardId, {int limit = 50}) async {
+    final data = _unwrapOcs(await _get('/cards/$cardId/comments',
+        ocs: true, query: {'limit': limit}));
+    return _asList(data)
+        .map((e) => DeckComment.fromJson(_asMap(e), cardId: cardId))
+        .toList();
+  }
+
+  Future<DeckComment> createComment(
+    int cardId,
+    String message, {
+    int parentId = 0,
+  }) async {
+    final body = <String, dynamic>{'message': message};
+    if (parentId != 0) body['parentId'] = parentId;
+    final data = _unwrapOcs(
+        await _post('/cards/$cardId/comments', body: body, ocs: true));
+    return DeckComment.fromJson(_asMap(data), cardId: cardId);
+  }
+
+  Future<void> deleteComment(int cardId, int commentId) async {
+    await _delete('/cards/$cardId/comments/$commentId', ocs: true);
+  }
+
+  // ---------------------------------------------------------------- 活动
+
+  /// 卡片附件列表。列表读的是 OCS 组的 `/cards/{id}/attachments`，
+  /// 删除却在 REST 组（`/boards/{b}/stacks/{s}/cards/{c}/attachments/{id}`），
+  /// 这是 Deck 自己 routes.php 里的分组，别改成"顺手统一"。
+  Future<List<DeckAttachment>> fetchAttachments(int cardId) async {
+    final data = _unwrapOcs(
+      await _get('/cards/$cardId/attachments', ocs: true),
+    );
+    // 软删除的附件还留在列表里，只是 deletedAt 有值，这里直接滤掉。
+    return _asList(data)
+        .map((e) => DeckAttachment.fromJson(_asMap(e)))
+        .where((a) => !a.isDeleted)
+        .toList();
+  }
+
+  Future<void> deleteAttachment({
+    required int boardId,
+    required int stackId,
+    required int cardId,
+    required int attachmentId,
+  }) {
+    return _delete(
+      '/boards/$boardId/stacks/$stackId/cards/$cardId/attachments/$attachmentId',
+    );
+  }
+
+  /// Deck 的活动流（只读）。`since` 传 0 表示取最近的。
+  Future<List<DeckActivity>> fetchActivity({
+    int since = 0,
+    int limit = 50,
+  }) async {
+    final res = await _guard(
+      () => _dio.get<dynamic>(
+        _activityApi('/deck'),
+        queryParameters: {'format': 'json', 'since': since, 'limit': limit},
+      ),
+      path: '/deck',
+    );
+    final data = _unwrapOcs(res.data);
+    final list = _asList(data)
+        .map((e) => DeckActivity.fromJson(_asMap(e)))
+        .toList()
+      ..sort((a, b) => (b.datetime ?? DateTime(0))
+          .compareTo(a.datetime ?? DateTime(0)));
+    return list;
+  }
+
+  // ---------------------------------------------------------------- 底层
+
+  String _url(String path, {bool ocs = false, bool legacy = false}) =>
+      ocs ? _ocs(path) : (legacy ? _legacy(path) : _api(path));
+
+  Future<dynamic> _get(
+    String path, {
+    bool ocs = false,
+    Map<String, dynamic>? query,
+  }) async {
+    final res = await _guard(
+      () => _dio.get<dynamic>(_url(path, ocs: ocs),
+          queryParameters: query == null || query.isEmpty ? null : query),
+      path: path,
+      ocs: ocs,
+    );
+    return res.data;
+  }
+
+  Future<dynamic> _post(String path, {Object? body, bool ocs = false}) async {
+    final res = await _guard(
+        () => _dio.post<dynamic>(_url(path, ocs: ocs), data: body),
+        path: path,
+        method: 'POST',
+        body: body,
+        ocs: ocs);
+    return res.data;
+  }
+
+  Future<dynamic> _put(
+    String path, {
+    Object? body,
+    bool ocs = false,
+    bool legacy = false,
+  }) async {
+    final res = await _guard(
+        () => _dio.put<dynamic>(_url(path, ocs: ocs, legacy: legacy), data: body),
+        path: path,
+        method: 'PUT',
+        body: body,
+        ocs: ocs,
+        legacy: legacy);
+    return res.data;
+  }
+
+  Future<void> _delete(String path, {bool ocs = false}) async {
+    await _guard(() => _dio.delete<dynamic>(_url(path, ocs: ocs)),
+        path: path, method: 'DELETE', ocs: ocs);
+  }
+
+  Future<Response<dynamic>> _guard(
+    Future<Response<dynamic>> Function() call, {
+    String path = '',
+    String method = 'GET',
+    Object? body,
+    bool ocs = false,
+    bool legacy = false,
+  }) async {
+    try {
+      return await call();
+    } on DioException catch (e) {
+      // 连不上服务器时不要当成「请求失败」——上层要把这条写操作排队，
+      // 等网络回来再补发，所以这里必须带上原始请求。
+      if (_isOffline(e)) {
+        throw DeckOfflineException(
+          PendingOp(
+            method: method,
+            path: path,
+            body: body is Map ? Map<String, dynamic>.from(body) : null,
+            createdAt: DateTime.now(),
+            ocs: ocs,
+            legacy: legacy,
+          ),
+        );
+      }
+      throw _mapError(e);
+    }
+  }
+
+  /// 没有响应、或者连接层的错误，才算「离线」。
+  static bool _isOffline(DioException e) {
+    if (e.response != null) return false;
+    switch (e.type) {
+      case DioExceptionType.connectionTimeout:
+      case DioExceptionType.sendTimeout:
+      case DioExceptionType.receiveTimeout:
+      case DioExceptionType.transformTimeout:
+      case DioExceptionType.connectionError:
+      case DioExceptionType.unknown:
+        return true;
+      case DioExceptionType.badCertificate:
+      case DioExceptionType.badResponse:
+      case DioExceptionType.cancel:
+        return false;
+    }
+  }
+
+  /// 重放一条排队中的操作（离线期间攒下的写请求）。
+  ///
+  /// 409 直接抛 [DeckConflictException]：说明这条操作基于的版本已经过期，
+  /// 继续重试也没意义，交给上层提示用户。
+  Future<void> replay(PendingOp op) async {
+    switch (op.method) {
+      case 'POST':
+        await _post(op.path, body: op.body, ocs: op.ocs);
+      case 'PUT':
+        await _put(op.path, body: op.body, ocs: op.ocs, legacy: op.legacy);
+      case 'DELETE':
+        await _delete(op.path, ocs: op.ocs);
+      default:
+        await _get(op.path, ocs: op.ocs);
+    }
+  }
+
+  DeckException _mapError(DioException e) {
+    final status = e.response?.statusCode;
+    // 尽量把服务器给的说明带出来（Deck 的 400 会写清哪个字段不合法），
+    // 比拼一个「请求失败」有用得多。
+    String? serverDetail;
+    final data = e.response?.data;
+    if (data is Map) {
+      final message = data['message'] ?? data['error'];
+      if (message is String && message.trim().isNotEmpty) {
+        serverDetail = message.trim();
+      }
+    } else if (data is String && data.trim().isNotEmpty && data.length < 300) {
+      serverDetail = data.trim();
+    }
+
+    switch (status) {
+      case 400:
+        return DeckException(
+          serverDetail == null ? '请求参数不合法（400）。' : '服务器拒绝：$serverDetail',
+          statusCode: 400,
+        );
+      case 401:
+        return DeckException('认证失败，登录可能已失效，去设置里重新登录。', statusCode: 401);
+      case 403:
+        return DeckException(
+          serverDetail == null ? '没有权限执行这个操作。' : '没有权限：$serverDetail',
+          statusCode: 403,
+        );
+      case 404:
+        return DeckException('对象不存在或已被删除（404）。', statusCode: 404);
+      case 409:
+        return DeckConflictException('卡片在别处被改过，已重新拉取最新版本，请再试一次。');
+      case 412:
+        return DeckConflictException('卡片版本冲突（412），请刷新后重试。');
+    }
+
+    switch (e.type) {
+      case DioExceptionType.connectionTimeout:
+      case DioExceptionType.sendTimeout:
+      case DioExceptionType.receiveTimeout:
+        return DeckException('连接超时：$baseUrl');
+      case DioExceptionType.connectionError:
+        return DeckException('连不上 $baseUrl，检查地址、网络或反向代理。');
+      case DioExceptionType.badCertificate:
+        return DeckException('HTTPS 证书校验失败。');
+      default:
+        final detail = e.response?.statusMessage ?? e.message ?? '未知错误';
+        return DeckException('请求失败：$detail', statusCode: status);
+    }
+  }
+
+  static Map<String, dynamic> _asMap(dynamic value) {
+    if (value is Map) return Map<String, dynamic>.from(value);
+    if (value is List && value.length == 1 && value.first is Map) {
+      return Map<String, dynamic>.from(value.first as Map);
+    }
+    throw DeckException('返回数据格式不符合预期（期望对象）。');
+  }
+
+  static List<dynamic> _asList(dynamic value) {
+    if (value is List) return value;
+    if (value is Map) {
+      final ocs = value['ocs'];
+      if (ocs is Map && ocs['data'] is List) return ocs['data'] as List;
+      if (value['data'] is List) return value['data'] as List;
+    }
+    throw DeckException('返回数据格式不符合预期（期望列表）。');
+  }
+}

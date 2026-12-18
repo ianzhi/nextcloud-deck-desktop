@@ -1,0 +1,1246 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../core/config.dart';
+import '../core/deck_client.dart';
+import '../core/local_store.dart';
+import '../core/login_flow.dart';
+import '../core/models.dart';
+
+final configStoreProvider = Provider<ConfigStore>((ref) => ConfigStore());
+
+/// 所有账号 + 当前账号。空列表 = 没登录过。
+final settingsProvider =
+    FutureProvider<DeckSettings>((ref) => ref.watch(configStoreProvider).load());
+
+/// 当前账号；切换账号只改这一个状态，下游 client / 看板全部跟着重建。
+final activeAccountProvider = Provider<DeckAccount?>(
+  (ref) => ref.watch(settingsProvider).valueOrNull?.active,
+);
+
+/// 客户端与本地库都按「连接信息」缓存，只有地址/账号/密码变了才换实例。
+///
+/// 换看板、改显示名、写 lastBoardId 都会产生新的 [DeckAccount] 对象；
+/// 如果每次都 new 一个客户端，下游的看板流会被整体重建，界面就会闪。
+DeckClient? _clientCache;
+String? _clientCacheKey;
+
+final deckClientProvider = Provider<DeckClient?>((ref) {
+  final account = ref.watch(activeAccountProvider);
+  if (account == null || !account.hasCredentials) return null;
+  final key = '${account.baseUrl}\u0000${account.username}\u0000${account.appPassword}';
+  if (_clientCache == null || _clientCacheKey != key) {
+    _clientCacheKey = key;
+    _clientCache = DeckClient(
+      baseUrl: account.baseUrl,
+      username: account.username,
+      appPassword: account.appPassword,
+    );
+  }
+  return _clientCache;
+});
+
+LocalStore? _storeCache;
+String? _storeCacheKey;
+
+/// 当前账号的本地副本（看板缓存 + 离线队列）。切账号自动换目录。
+final localStoreProvider = Provider<LocalStore?>((ref) {
+  final account = ref.watch(activeAccountProvider);
+  if (account == null) return null;
+  if (_storeCache == null || _storeCacheKey != account.id) {
+    _storeCacheKey = account.id;
+    _storeCache = LocalStore(accountId: account.id);
+  }
+  return _storeCache;
+});
+
+/// 同步状态：离线与否、上次同步时间、还有几条写操作没发出去。
+class SyncState {
+  const SyncState({
+    this.offline = false,
+    this.lastSyncedAt,
+    this.pending = 0,
+    this.flushing = false,
+  });
+
+  final bool offline;
+  final DateTime? lastSyncedAt;
+  final int pending;
+  final bool flushing;
+
+  bool get needsAttention => offline || pending > 0;
+
+  SyncState copyWith({
+    bool? offline,
+    DateTime? lastSyncedAt,
+    int? pending,
+    bool? flushing,
+  }) =>
+      SyncState(
+        offline: offline ?? this.offline,
+        lastSyncedAt: lastSyncedAt ?? this.lastSyncedAt,
+        pending: pending ?? this.pending,
+        flushing: flushing ?? this.flushing,
+      );
+}
+
+class SyncController extends StateNotifier<SyncState> {
+  SyncController(this._ref) : super(const SyncState()) {
+    unawaited(_loadPending());
+  }
+
+  final Ref _ref;
+  bool _flushing = false;
+  Timer? _retry;
+
+  LocalStore? get _store => _ref.read(localStoreProvider);
+  DeckClient? get _client => _ref.read(deckClientProvider);
+
+  @override
+  void dispose() {
+    _retry?.cancel();
+    super.dispose();
+  }
+
+  /// 离线期间每隔一段时间自己试一次，网络一回来就能自动补发。
+  void _scheduleRetry() {
+    _retry ??= Timer.periodic(const Duration(seconds: 30), (_) async {
+      if (!mounted) return;
+      if (state.pending == 0) {
+        _retry?.cancel();
+        _retry = null;
+        return;
+      }
+      await flush();
+    });
+  }
+
+  Future<void> _loadPending() async {
+    final store = _store;
+    if (store == null) return;
+    final ops = await store.readQueue();
+    if (mounted) state = state.copyWith(pending: ops.length);
+  }
+
+  /// 切账号后重新数一下新账号的队列。
+  Future<void> reload() async {
+    if (!mounted) return;
+    state = const SyncState();
+    await _loadPending();
+  }
+
+  void markOnline() {
+    if (!state.offline) return;
+    state = state.copyWith(offline: false);
+  }
+
+  void markOffline() {
+    if (!state.offline) state = state.copyWith(offline: true);
+    if (state.pending > 0) _scheduleRetry();
+  }
+
+  Future<void> setPending(int count) async {
+    if (mounted) state = state.copyWith(pending: count);
+  }
+
+  /// 把排队中的写操作按顺序补发。
+  ///
+  /// 碰到第一条发不出去的就停下（网络还是不通，后面不用试了），
+  /// 但把已经成功的丢掉，避免下次重复创建。
+  Future<void> flush() async {
+    if (_flushing) return;
+    final store = _store;
+    final client = _client;
+    if (store == null || client == null) return;
+    final ops = await store.readQueue();
+    if (ops.isEmpty) {
+      if (state.pending != 0) state = state.copyWith(pending: 0);
+      return;
+    }
+    _flushing = true;
+    if (mounted) state = state.copyWith(flushing: true);
+
+    var done = 0;
+    var offline = false;
+    String? conflictNote;
+    for (final op in ops) {
+      try {
+        await client.replay(op);
+        done++;
+      } on DeckOfflineException {
+        offline = true;
+        break;
+      } on DeckException catch (e) {
+        // 服务器明确拒绝（冲突、已被删除……）：这条不可能再成功，丢掉，
+        // 但把原因告诉用户，别默默消失。
+        conflictNote = '${op.describe}：${e.message}';
+        done++;
+      }
+    }
+
+    final remaining = ops.sublist(done);
+    if (remaining.isEmpty) {
+      await store.clearQueue();
+    } else {
+      await store.writeQueue(remaining);
+    }
+
+    _flushing = false;
+    if (!mounted) return;
+    state = state.copyWith(
+      flushing: false,
+      pending: remaining.length,
+      offline: offline,
+      lastSyncedAt: offline ? state.lastSyncedAt : DateTime.now(),
+    );
+    if (conflictNote != null) {
+      _ref.read(panelErrorProvider.notifier).state = conflictNote;
+    }
+    if (remaining.isEmpty) {
+      _retry?.cancel();
+      _retry = null;
+    } else if (offline) {
+      _scheduleRetry();
+    }
+    if (done > 0) {
+      _ref.invalidate(boardsProvider);
+      _ref.invalidate(boardProvider);
+    }
+  }
+}
+
+final syncControllerProvider =
+    StateNotifierProvider<SyncController, SyncState>((ref) => SyncController(ref));
+
+/// 全局横幅提示（连接失败、冲突等）。
+final panelErrorProvider = StateProvider<String?>((ref) => null);
+
+/// 账号切换菜单里点「添加账号…」时置 true，账号页看到后直接把登录表单展开。
+final addAccountRequestProvider = StateProvider<bool>((ref) => false);
+
+enum PanelView { board, settings }
+
+final panelViewProvider = StateProvider<PanelView>((ref) => PanelView.board);
+
+/// 当前打开的看板。null 时回落到账号记忆的 lastBoardId。
+final selectedBoardIdProvider = StateProvider<int?>((ref) => null);
+
+/// 真正要展示的看板 id：显式选中的优先，否则回落到当前账号记住的那块。
+final currentBoardIdProvider = Provider<int?>(
+  (ref) =>
+      ref.watch(selectedBoardIdProvider) ??
+      ref.watch(activeAccountProvider)?.lastBoardId,
+);
+
+/// 看板清单：先出本地缓存（秒开、离线也能看），再出服务器结果。
+final boardsProvider = StreamProvider<List<DeckBoard>>((ref) async* {
+  final client = ref.watch(deckClientProvider);
+  final store = ref.watch(localStoreProvider);
+  final sync = ref.read(syncControllerProvider.notifier);
+  if (client == null) {
+    yield const [];
+    return;
+  }
+
+  final cached = await store?.readBoards();
+  if (cached != null && cached.boards.isNotEmpty) {
+    yield cached.boards;
+  }
+
+  try {
+    final fresh = await client.fetchBoards();
+    await store?.writeBoards(fresh);
+    sync.markOnline();
+    yield fresh;
+  } on DeckOfflineException {
+    sync.markOffline();
+    if (cached == null || cached.boards.isEmpty) rethrow;
+    // 有缓存就继续用缓存的，不要给用户一个红色错误页。
+  } on DeckException {
+    rethrow;
+  }
+});
+
+/// 当前看板详情（带列与卡片）。同样是「缓存先出、网络后到」。
+final boardProvider = StreamProvider<DeckBoard?>((ref) async* {
+  final boardId = ref.watch(currentBoardIdProvider);
+  final client = ref.watch(deckClientProvider);
+  final store = ref.watch(localStoreProvider);
+  final sync = ref.read(syncControllerProvider.notifier);
+  if (client == null || boardId == null) {
+    yield null;
+    return;
+  }
+
+  final cached = await store?.readBoard(boardId);
+  if (cached != null) {
+    yield cached.board;
+  }
+
+  // 有没发出去的本地改动时，先把它们推上去再拉，否则服务器那份会盖掉本地。
+  final queued = await store?.readQueue() ?? const <PendingOp>[];
+  if (queued.isNotEmpty) {
+    await sync.flush();
+    final left = await store?.readQueue() ?? const <PendingOp>[];
+    if (left.isNotEmpty) {
+      sync.markOffline();
+      if (cached != null) return;
+    }
+  }
+
+  try {
+    final fresh = await client.fetchBoard(boardId);
+    await store?.writeBoard(fresh);
+    sync.markOnline();
+    yield fresh;
+  } on DeckOfflineException {
+    sync.markOffline();
+    if (cached == null) rethrow;
+  }
+});
+
+/// 排队里还没推上去的本地评论（离线写的），按卡片过滤出来。
+Future<List<DeckComment>> _pendingComments(LocalStore? store, int cardId) async {
+  final ops = await store?.readQueue() ?? const <PendingOp>[];
+  final result = <DeckComment>[];
+  for (final op in ops) {
+    if (op.method != 'POST' || !op.ocs) continue;
+    if (op.path != '/cards/$cardId/comments') continue;
+    result.add(DeckComment(
+      id: op.localId ?? -1,
+      cardId: cardId,
+      message: (op.body?['message'] ?? '').toString(),
+      actorId: '',
+      actorDisplayName: '我',
+      parentId: (op.body?['parentId'] as num?)?.toInt() ?? 0,
+      createdAt: op.createdAt,
+      pending: true,
+    ));
+  }
+  return result;
+}
+
+/// 某张卡片的评论：本地缓存 + 未同步的本地评论先出，再拉服务器。
+final commentsProvider =
+    StreamProvider.family<List<DeckComment>, int>((ref, cardId) async* {
+  final client = ref.watch(deckClientProvider);
+  final store = ref.watch(localStoreProvider);
+  final sync = ref.read(syncControllerProvider.notifier);
+  if (client == null) {
+    yield const [];
+    return;
+  }
+
+  final cached = await store?.readComments(cardId);
+  final queuedLocally = await _pendingComments(store, cardId);
+  final initial = <DeckComment>[...?cached?.comments, ...queuedLocally];
+  if (initial.isNotEmpty) yield initial;
+
+  // 有本地评论没推上去就先推一把，否则一会儿拉回来的列表里没有它。
+  if (queuedLocally.isNotEmpty) {
+    await sync.flush();
+  }
+
+  try {
+    final fresh = await client.fetchComments(cardId);
+    await store?.writeComments(cardId, fresh);
+    sync.markOnline();
+    final left = await _pendingComments(store, cardId);
+    yield [...fresh, ...left];
+  } on DeckOfflineException {
+    sync.markOffline();
+    if (initial.isEmpty) yield const [];
+  }
+});
+
+/// Deck 活动流（只读，来自 Nextcloud 活动应用）。离线时只能报错，本地不存。
+/// 卡片附件：直接读服务器，不做本地缓存（附件的真相在服务器上）。
+final attachmentsProvider =
+    FutureProvider.family<List<DeckAttachment>, int>((ref, cardId) async {
+  final client = ref.watch(deckClientProvider);
+  if (client == null) return const [];
+  try {
+    final items = await client.fetchAttachments(cardId);
+    ref.read(syncControllerProvider.notifier).markOnline();
+    return items;
+  } on DeckOfflineException {
+    ref.read(syncControllerProvider.notifier).markOffline();
+    rethrow;
+  }
+});
+
+final activityProvider = FutureProvider<List<DeckActivity>>((ref) async {
+  final client = ref.watch(deckClientProvider);
+  if (client == null) return const [];
+  try {
+    final items = await client.fetchActivity(limit: 60);
+    ref.read(syncControllerProvider.notifier).markOnline();
+    return items;
+  } on DeckOfflineException {
+    ref.read(syncControllerProvider.notifier).markOffline();
+    rethrow;
+  }
+});
+
+/// 账号层面的操作：添加、切换、删除、补显示名。
+class AccountActions {
+  AccountActions(this._ref);
+
+  final Ref _ref;
+
+  Future<DeckSettings> _load() => _ref.read(configStoreProvider).load();
+
+  static DeckAccount? _find(List<DeckAccount> accounts, String id) {
+    for (final a in accounts) {
+      if (a.id == id) return a;
+    }
+    return null;
+  }
+
+  Future<void> _save(DeckSettings settings) async {
+    await _ref.read(configStoreProvider).save(settings);
+    _ref.invalidate(settingsProvider);
+    await _ref.read(settingsProvider.future);
+  }
+
+  /// 登录成功（Login Flow 或手动填）后落库。同服务器同用户则覆盖旧凭证。
+  Future<DeckAccount> addAccount({
+    required String baseUrl,
+    required String username,
+    required String appPassword,
+    String? displayName,
+  }) async {
+    final account = DeckAccount(
+      id: DeckAccount.makeId(baseUrl, username),
+      baseUrl: baseUrl,
+      username: username,
+      appPassword: appPassword,
+      displayName: displayName,
+    );
+    final settings = await _load();
+    await _save(settings.withAccount(account, activate: true));
+    _resetBoardSelection();
+    // 显示名取不到也无所谓，别挡住登录。
+    unawaited(_refreshDisplayName(account.id));
+    return account;
+  }
+
+  /// 从 Login Flow 的结果直接建账号。
+  Future<DeckAccount> addFromLogin(LoginFlowCredentials creds) => addAccount(
+        baseUrl: DeckClient.normalizeBaseUrl(creds.serverUrl),
+        username: creds.loginName,
+        appPassword: creds.appPassword,
+      );
+
+  Future<void> switchAccount(String accountId) async {
+    final settings = await _load();
+    if (settings.active?.id == accountId) return;
+    await _save(settings.copyWith(activeAccountId: accountId));
+    _ref.read(panelViewProvider.notifier).state = PanelView.board;
+    _ref.read(panelErrorProvider.notifier).state = null;
+    _resetBoardSelection();
+    unawaited(_ref.read(syncControllerProvider.notifier).reload());
+  }
+
+  Future<void> removeAccount(String accountId) async {
+    final settings = await _load();
+    await _save(settings.withoutAccount(accountId));
+    // 钥匙串里的密码和本地副本一起清掉，别把已移除账号的东西留在磁盘上。
+    await _ref.read(configStoreProvider).forgetAccount(accountId);
+    unawaited(LocalStore(accountId: accountId).wipe());
+    _resetBoardSelection();
+    unawaited(_ref.read(syncControllerProvider.notifier).reload());
+    if (!(await _load()).hasAccounts) {
+      _ref.read(panelViewProvider.notifier).state = PanelView.settings;
+    }
+  }
+
+  /// 账号密码变了（重新登录同一账号）时覆盖。
+  Future<void> updateCredentials(
+    String accountId, {
+    required String baseUrl,
+    required String username,
+    required String appPassword,
+  }) async {
+    final settings = await _load();
+    final old = _find(settings.accounts, accountId);
+    if (old == null) {
+      await addAccount(
+          baseUrl: baseUrl, username: username, appPassword: appPassword);
+      return;
+    }
+    await _save(settings.withAccount(old.copyWith(
+      baseUrl: baseUrl,
+      username: username,
+      appPassword: appPassword,
+    )));
+  }
+
+  Future<void> renameDisplayName(String accountId, String displayName) async {
+    final settings = await _load();
+    final old = _find(settings.accounts, accountId);
+    if (old == null) return;
+    await _save(settings.withAccount(old.copyWith(displayName: displayName)));
+  }
+
+  /// 外观偏好（跟随系统 / 亮色 / 暗色）。全局生效，跟账号无关。
+  Future<void> setThemeMode(DeckThemeMode mode) async {
+    final settings = await _load();
+    if (settings.themeMode == mode) return;
+    await _save(settings.copyWith(themeMode: mode));
+  }
+
+  /// 记下这个账号最后看的看板，下次切换回来直接回到同一块。
+  Future<void> rememberBoard(String accountId, int? boardId) async {
+    final settings = await _load();
+    final old = _find(settings.accounts, accountId);
+    if (old == null) return;
+    await _save(settings.withAccount(
+      boardId == null
+          ? old.copyWith(clearLastBoard: true)
+          : old.copyWith(lastBoardId: boardId),
+    ));
+  }
+
+  Future<void> _refreshDisplayName(String accountId) async {
+    final settings = await _load();
+    final account = _find(settings.accounts, accountId);
+    if (account == null || !account.hasCredentials) return;
+    if (account.displayName != null && account.displayName!.isNotEmpty) return;
+    final client = DeckClient(
+      baseUrl: account.baseUrl,
+      username: account.username,
+      appPassword: account.appPassword,
+    );
+    final name = await client.fetchDisplayName();
+    if (name != null) await renameDisplayName(accountId, name);
+  }
+
+  void _resetBoardSelection() {
+    _ref.read(selectedBoardIdProvider.notifier).state = null;
+    _ref.invalidate(boardsProvider);
+    _ref.invalidate(boardProvider);
+  }
+}
+
+final accountActionsProvider =
+    Provider<AccountActions>((ref) => AccountActions(ref));
+
+/// 写操作：**本地优先**。
+///
+/// 卡片和列的增删改都先把结果写进本地副本并立刻刷新界面（断网也照常可用），
+/// 同时把等价的一次 REST 请求排进「待同步」队列，然后马上尝试推给服务器：
+///
+/// - 在线：推送成功后重新拉服务器数据，临时 id 换成真实 id；
+/// - 断网：本地改动保留，队列留着，网络回来（重试定时器 / 手动刷新）时补发；
+/// - 服务器明确拒绝（冲突、已被删）：丢掉这条操作，回落到服务器版本并提示。
+///
+/// 看板级的建/改名/删除需要联网才有意义（服务器要分配 id），断网时直接提示。
+class DeckActions {
+  DeckActions(this._ref);
+
+  final Ref _ref;
+
+  DeckClient? get _client => _ref.read(deckClientProvider);
+  LocalStore? get _store => _ref.read(localStoreProvider);
+
+  void _banner(String message) =>
+      _ref.read(panelErrorProvider.notifier).state = message;
+
+  void _refresh() {
+    _ref.invalidate(boardProvider);
+    _ref.invalidate(boardsProvider);
+  }
+
+  /// 当前看板的可写副本：优先内存里那份，其次磁盘缓存。
+  Future<DeckBoard?> _board(int boardId) async {
+    final live = _ref.read(boardProvider).valueOrNull;
+    if (live != null && live.id == boardId) return live;
+    return (await _store?.readBoard(boardId))?.board;
+  }
+
+  /// 本地应用 + 排队 + 立刻尝试推送。
+  Future<bool> _apply({
+    required DeckBoard board,
+    required DeckBoard Function(DeckBoard board) mutate,
+    required PendingOp op,
+  }) async {
+    final store = _store;
+    if (store == null) {
+      _banner('还没有登录，改不了。');
+      return false;
+    }
+
+    await store.writeBoard(mutate(board));
+    final pending = await store.enqueue(op);
+    final sync = _ref.read(syncControllerProvider.notifier);
+    await sync.setPending(pending);
+    _refresh();
+
+    if (!_ref.read(syncControllerProvider).offline) {
+      await sync.flush();
+    }
+    if (_ref.read(syncControllerProvider).offline) {
+      _banner('已保存在本地，联网后自动同步。');
+    }
+    return true;
+  }
+
+  /// 看板级操作：必须联网，失败直接报错。
+  Future<bool> _remote(Future<void> Function(DeckClient client) body) async {
+    final client = _client;
+    if (client == null) return false;
+    _ref.read(panelErrorProvider.notifier).state = null;
+    try {
+      await body(client);
+      _refresh();
+      _ref.read(syncControllerProvider.notifier).markOnline();
+      return true;
+    } on DeckOfflineException {
+      _banner('这个操作需要联网（看板本身要先在服务器上存在）。');
+      return false;
+    } on DeckConflictException catch (e) {
+      _refresh();
+      _banner(e.message);
+      return false;
+    } on DeckException catch (e) {
+      _banner(e.message);
+      return false;
+    }
+  }
+
+  Future<void> selectBoard(int boardId) async {
+    final account = _ref.read(activeAccountProvider);
+    // 点的还是当前这块：什么都不用做（写设置会让下游 provider 全部重建）。
+    final current = _ref.read(currentBoardIdProvider);
+    if (current == boardId) return;
+    _ref.read(selectedBoardIdProvider.notifier).state = boardId;
+    if (account == null) return;
+    await _ref.read(accountActionsProvider).rememberBoard(account.id, boardId);
+  }
+
+  // --- 看板（需要联网） ---
+
+  Future<bool> createBoard(String title) async {
+    final ok = await _remote((c) => c.createBoard(title));
+    if (ok) {
+      final client = _client!;
+      final boards = await client.fetchBoards();
+      await _store?.writeBoards(boards);
+      final created = boards.where((b) => b.title == title).toList();
+      if (created.isNotEmpty) await selectBoard(created.first.id);
+    }
+    return ok;
+  }
+
+  Future<bool> renameBoard(DeckBoard board, String title) => _remote(
+        (c) => c.updateBoard(
+          boardId: board.id,
+          title: title,
+          color: board.color,
+          archived: board.archived,
+        ),
+      );
+
+  Future<bool> deleteBoard(DeckBoard board) async {
+    final ok = await _remote((c) => c.deleteBoard(board.id));
+    if (ok) {
+      await _store?.deleteBoard(board.id);
+      if (_ref.read(selectedBoardIdProvider) == board.id) {
+        _ref.read(selectedBoardIdProvider.notifier).state = null;
+      }
+    }
+    return ok;
+  }
+
+  // --- 列（本地优先） ---
+
+  Future<bool> createStack(DeckBoard board, String title) async {
+    // order 0 起，新列排在最后。
+    final order = board.stacks.length;
+    final localId = -DateTime.now().microsecondsSinceEpoch;
+    final stack =
+        DeckStack(id: localId, title: title, boardId: board.id, order: order);
+    return _apply(
+      board: board,
+      mutate: (b) => _withStacks(b, [...b.stacks, stack]),
+      op: PendingOp(
+        method: 'POST',
+        path: '/boards/${board.id}/stacks',
+        body: {'title': title, 'order': order},
+        createdAt: DateTime.now(),
+        localId: localId,
+      ),
+    );
+  }
+
+  Future<bool> renameStack(DeckBoard board, DeckStack stack, String title) async {
+    final next = stack.copyWith(title: title);
+    DeckBoard mutate(DeckBoard b) => _replaceStack(b, stack.id, (_) => next);
+    if (stack.id < 0) {
+      return _rewriteQueued(
+        board: board,
+        localId: stack.id,
+        mutate: mutate,
+        body: {'title': title, 'order': stack.order},
+      );
+    }
+    return _apply(
+      board: board,
+      mutate: mutate,
+      op: PendingOp(
+        method: 'PUT',
+        path: '/boards/${board.id}/stacks/${stack.id}',
+        body: {
+          'title': title,
+          'order': stack.order,
+          'archived': stack.archived,
+        },
+        createdAt: DateTime.now(),
+      ),
+    );
+  }
+
+  /// 把列拖到第 [toIndex] 位（0 起）。Deck 里列顺序就是 stack.order，0 起的序号。
+  Future<bool> moveStack(DeckBoard board, DeckStack stack, int toIndex) {
+    final others = board.stacks.where((s) => s.id != stack.id).toList();
+    final at = toIndex.clamp(0, others.length);
+    // 位置没变就别发请求。
+    final from = board.activeStacks.indexWhere((s) => s.id == stack.id);
+    if (from == at) return Future.value(true);
+    final ordered = [...others]..insert(at, stack);
+    DeckBoard mutate(DeckBoard b) {
+      final byId = <int, int>{
+        for (var i = 0; i < ordered.length; i++) ordered[i].id: i,
+      };
+      return _withStacks(b, [
+        for (final s in b.stacks) s.copyWith(order: byId[s.id] ?? s.order),
+      ]);
+    }
+
+    if (stack.id < 0) {
+      return _rewriteQueued(
+        board: board,
+        localId: stack.id,
+        mutate: mutate,
+        body: {'title': stack.title, 'order': at},
+      );
+    }
+    return _apply(
+      board: board,
+      mutate: mutate,
+      op: PendingOp(
+        method: 'PUT',
+        // 列的顺序接口没有 board 前缀，走的是不带 api/v1.0 的老路由。
+        path: '/stacks/${stack.id}/reorder',
+        body: {'order': at},
+        legacy: true,
+        createdAt: DateTime.now(),
+      ),
+    );
+  }
+
+  Future<bool> deleteStack(DeckBoard board, DeckStack stack) async {    final store = _store;
+    if (store == null) return false;
+    DeckBoard mutate(DeckBoard b) =>
+        _withStacks(b, b.stacks.where((s) => s.id != stack.id).toList());
+
+    if (stack.id < 0) {
+      await store.dropQueuedCreate(stack.id);
+      await store.writeBoard(mutate(board));
+      await _ref.read(syncControllerProvider.notifier).reload();
+      _refresh();
+      return true;
+    }
+
+    return _apply(
+      board: board,
+      mutate: mutate,
+      op: PendingOp(
+        method: 'DELETE',
+        path: '/boards/${board.id}/stacks/${stack.id}',
+        createdAt: DateTime.now(),
+      ),
+    );
+  }
+
+  /// Deck 的「归档这一列」= 把列里所有卡片归档，列本身保留。
+  Future<bool> archiveStackCards(DeckBoard board, DeckStack stack) {
+    DeckBoard mutate(DeckBoard b) => _replaceStack(
+          b,
+          stack.id,
+          (s) => s.copyWith(
+            cards: [for (final c in s.cards) c.copyWith(archived: true)],
+          ),
+        );
+    if (stack.id < 0) {
+      // 列还没上服务器，归档先只落本地。
+      return _localOnly(board: board, mutate: mutate);
+    }
+    return _apply(
+      board: board,
+      mutate: mutate,
+      op: PendingOp(
+        method: 'POST',
+        path: '/boards/${board.id}/stacks/${stack.id}/archive',
+        createdAt: DateTime.now(),
+      ),
+    );
+  }
+
+  // --- 卡片（本地优先） ---
+
+  Future<bool> createCard(DeckStack stack, String title) async {
+    final board = await _board(stack.boardId);
+    if (board == null) return false;
+    final order = stack.nextCardOrder;
+    final localId = -DateTime.now().microsecondsSinceEpoch;
+    final card = DeckCard(
+      id: localId,
+      stackId: stack.id,
+      title: title,
+      description: '',
+      type: 'plain',
+      order: order,
+      lastModified: 0,
+      archived: false,
+    );
+    return _apply(
+      board: board,
+      mutate: (b) => _replaceStack(
+        b,
+        stack.id,
+        (s) => s.copyWith(cards: [...s.cards, card]),
+      ),
+      op: PendingOp(
+        method: 'POST',
+        path: '/boards/${board.id}/stacks/${stack.id}/cards',
+        body: {'title': title, 'type': 'plain', 'order': order},
+        createdAt: DateTime.now(),
+        localId: localId,
+      ),
+    );
+  }
+
+  Future<bool> updateCard(
+    DeckBoard board,
+    DeckCard card, {
+    String? title,
+    String? description,
+    DateTime? dueDate,
+    bool clearDueDate = false,
+    List<DeckLabel>? labels,
+    String? color,
+    bool clearColor = false,
+  }) async {
+    final target = card.copyWith(
+      title: title,
+      description: description,
+      dueDate: dueDate,
+      clearDueDate: clearDueDate,
+      labels: labels,
+      color: color,
+      clearColor: clearColor,
+    );
+    DeckBoard mutate(DeckBoard b) => _replaceCard(
+          b,
+          card.stackId,
+          card.id,
+          (c) => c.copyWith(
+            title: title,
+            description: description,
+            dueDate: dueDate,
+            clearDueDate: clearDueDate,
+            labels: labels,
+            color: color,
+            clearColor: clearColor,
+          ),
+        );
+
+    if (card.id < 0) {
+      return _rewriteQueued(
+        board: board,
+        localId: card.id,
+        mutate: mutate,
+        body: {
+          'title': target.title,
+          'type': target.type,
+          'order': target.order,
+          if (target.description.isNotEmpty) 'description': target.description,
+          if (target.dueDate != null)
+            'duedate': target.dueDate!.toUtc().toIso8601String(),
+          if (target.color != null) 'color': target.color,
+        },
+      );
+    }
+
+    final ok = await _apply(
+      board: board,
+      mutate: mutate,
+      op: PendingOp(
+        method: 'PUT',
+        path: '/boards/${board.id}/stacks/${card.stackId}/cards/${card.id}',
+        body: target.toWriteBody(ownerFallback: _ownerFallback),
+        createdAt: DateTime.now(),
+      ),
+    );
+    if (ok && labels != null) {
+      await _syncLabels(board, card, labels);
+    }
+    return ok;
+  }
+
+  /// Deck 的卡片 PUT 不认 `labels` 字段，标签只能走 assignLabel / removeLabel。
+  Future<void> _syncLabels(
+    DeckBoard board,
+    DeckCard card,
+    List<DeckLabel> next,
+  ) async {
+    if (card.id < 0) return;
+    final before = card.labels.map((l) => l.id).toSet();
+    final after = next.map((l) => l.id).toSet();
+    for (final id in after.difference(before)) {
+      await _apply(
+        board: board,
+        mutate: (b) => b,
+        op: PendingOp(
+          method: 'PUT',
+          path:
+              '/boards/${board.id}/stacks/${card.stackId}/cards/${card.id}/assignLabel',
+          body: {'labelId': id},
+          createdAt: DateTime.now(),
+        ),
+      );
+    }
+    for (final id in before.difference(after)) {
+      await _apply(
+        board: board,
+        mutate: (b) => b,
+        op: PendingOp(
+          method: 'PUT',
+          path:
+              '/boards/${board.id}/stacks/${card.stackId}/cards/${card.id}/removeLabel',
+          body: {'labelId': id},
+          createdAt: DateTime.now(),
+        ),
+      );
+    }
+  }
+
+  /// 卡片更新接口要求带 owner；老的本地缓存里可能没有，用当前账号兜底。
+  String get _ownerFallback => _ref.read(activeAccountProvider)?.username ?? '';
+
+  /// 把卡片移到 [toStack] 的第 [index] 个位置（不传就是末尾）。
+  /// 拖拽和详情页里的「所属列」都走这里。
+  Future<bool> moveCard(
+    DeckBoard board,
+    DeckCard card,
+    DeckStack toStack, {
+    int? index,
+  }) async {
+    // 先算出「不含这张卡的目标列」，插入位置才对得上（同列内拖动也适用）。
+    final siblings =
+        toStack.cards.where((c) => c.id != card.id).toList(growable: false);
+    final at = (index ?? siblings.length).clamp(0, siblings.length);
+    // Deck 的 order 是列内 0 起的序号。
+    final order = at;
+    DeckBoard mutate(DeckBoard b) {
+      final moved = card.copyWith(stackId: toStack.id, order: order);
+      final withoutCard = _replaceCard(b, card.stackId, card.id, (_) => null);
+      final target = withoutCard.stackById(toStack.id);
+      final rest = (target?.cards ?? const <DeckCard>[])
+          .where((c) => c.id != card.id)
+          .toList();
+      final insertAt = at.clamp(0, rest.length);
+      rest.insert(insertAt, moved);
+      // 整列重排成 0..n-1，否则同列插入时序号会撞在一起、排序结果不稳定。
+      for (var i = 0; i < rest.length; i++) {
+        rest[i] = rest[i].copyWith(order: i);
+      }
+      return _replaceStack(
+        withoutCard,
+        toStack.id,
+        (s) => s.copyWith(cards: rest),
+      );
+    }
+
+    if (card.id < 0) {
+      final queued = await _store?.findQueuedCreate(card.id);
+      final body = Map<String, dynamic>.from(queued?.body ?? const {});
+      body['order'] = order;
+      return _rewriteQueued(
+        board: board,
+        localId: card.id,
+        mutate: mutate,
+        path: '/boards/${board.id}/stacks/${toStack.id}/cards',
+        body: body,
+      );
+    }
+
+    return _apply(
+      board: board,
+      mutate: mutate,
+      op: PendingOp(
+        method: 'PUT',
+        // 注意：目标列只能在**路径**里给。Deck 的 reorder 路由带 {stackId}，
+        // 框架会拿 URL 上的值去掉 body 里的同名参数，body 里写 stackId 没用。
+        path:
+            '/boards/${board.id}/stacks/${toStack.id}/cards/${card.id}/reorder',
+        body: {'order': order, 'stackId': toStack.id},
+        createdAt: DateTime.now(),
+      ),
+    );
+  }
+
+  Future<bool> archiveCard(DeckBoard board, DeckCard card,
+      {bool archived = true}) {
+    final target = card.copyWith(archived: archived);
+    DeckBoard mutate(DeckBoard b) => _replaceCard(
+          b,
+          card.stackId,
+          card.id,
+          (c) => c.copyWith(archived: archived),
+        );
+    if (card.id < 0) {
+      return _localOnly(board: board, mutate: mutate);
+    }
+    return _apply(
+      board: board,
+      mutate: mutate,
+      op: PendingOp(
+        method: 'PUT',
+        path: '/boards/${board.id}/stacks/${card.stackId}/cards/${card.id}',
+        body: target.toWriteBody(ownerFallback: _ownerFallback),
+        createdAt: DateTime.now(),
+      ),
+    );
+  }
+
+  Future<bool> deleteCard(DeckBoard board, DeckCard card) async {
+    final store = _store;
+    if (store == null) return false;
+    DeckBoard mutate(DeckBoard b) =>
+        _replaceCard(b, card.stackId, card.id, (_) => null);
+
+    if (card.id < 0) {
+      await store.dropQueuedCreate(card.id);
+      await store.writeBoard(mutate(board));
+      await _ref.read(syncControllerProvider.notifier).reload();
+      _refresh();
+      return true;
+    }
+
+    return _apply(
+      board: board,
+      mutate: mutate,
+      op: PendingOp(
+        method: 'DELETE',
+        path: '/boards/${board.id}/stacks/${card.stackId}/cards/${card.id}',
+        createdAt: DateTime.now(),
+      ),
+    );
+  }
+
+  // --- 评论（本地优先，走 OCS 前缀） ---
+
+  Future<bool> addComment(int cardId, String message, {int parentId = 0}) async {
+    final store = _store;
+    if (store == null) {
+      _banner('还没有登录，改不了。');
+      return false;
+    }
+    final account = _ref.read(activeAccountProvider);
+    final localId = -DateTime.now().microsecondsSinceEpoch;
+    final local = DeckComment(
+      id: localId,
+      cardId: cardId,
+      message: message,
+      actorId: account?.username ?? '',
+      actorDisplayName: account?.label ?? '我',
+      parentId: parentId,
+      createdAt: DateTime.now(),
+      pending: true,
+    );
+    final cached = await store.readComments(cardId);
+    await store.writeComments(cardId, [...?cached?.comments, local]);
+
+    final pending = await store.enqueue(PendingOp(
+      method: 'POST',
+      path: '/cards/$cardId/comments',
+      body: {
+        'message': message,
+        if (parentId != 0) 'parentId': parentId,
+      },
+      createdAt: DateTime.now(),
+      localId: localId,
+      ocs: true,
+    ));
+    final sync = _ref.read(syncControllerProvider.notifier);
+    await sync.setPending(pending);
+    _ref.invalidate(commentsProvider(cardId));
+
+    if (!_ref.read(syncControllerProvider).offline) {
+      await sync.flush();
+      _ref.invalidate(commentsProvider(cardId));
+    }
+    if (_ref.read(syncControllerProvider).offline) {
+      _banner('评论已保存在本地，联网后自动发出。');
+    }
+    return true;
+  }
+
+  /// 删附件。附件不走离线队列——文件在服务器上，离线删没意义。
+  Future<bool> deleteAttachment(
+    DeckBoard board,
+    DeckCard card,
+    DeckAttachment attachment,
+  ) async {
+    final client = _client;
+    final store = _store;
+    if (client == null || store == null) return false;
+    try {
+      await client.deleteAttachment(
+        boardId: board.id,
+        stackId: card.stackId,
+        cardId: card.id,
+        attachmentId: attachment.id,
+      );
+    } on DeckOfflineException {
+      _ref.read(syncControllerProvider.notifier).markOffline();
+      _banner('删除附件需要联网。');
+      return false;
+    } catch (e) {
+      _banner('删除附件失败：$e');
+      return false;
+    }
+    // 本地缓存里的卡片同步减掉这一条，别等下次整板刷新。
+    final cached = await store.readBoard(board.id);
+    if (cached != null) {
+      await store.writeBoard(
+        _replaceCard(cached.board, card.stackId, card.id, (c) {
+          return c.copyWith(
+            attachments:
+                c.attachments.where((a) => a.id != attachment.id).toList(),
+            attachmentCount: (c.attachmentCount - 1).clamp(0, 1 << 30),
+          );
+        }),
+      );
+    }
+    _ref.invalidate(attachmentsProvider(card.id));
+    _ref.invalidate(boardProvider);
+    _ref.invalidate(boardsProvider);
+    return true;
+  }
+
+  Future<bool> deleteComment(int cardId, DeckComment comment) async {
+    final store = _store;
+    if (store == null) return false;
+
+    Future<void> dropFromCache() async {
+      final cached = await store.readComments(cardId);
+      if (cached == null) return;
+      await store.writeComments(
+        cardId,
+        cached.comments.where((c) => c.id != comment.id).toList(),
+      );
+    }
+
+    if (comment.id < 0) {
+      // 还没发出去的评论：撤掉那条 POST 就行。
+      await store.dropQueuedCreate(comment.id);
+      await dropFromCache();
+      await _ref.read(syncControllerProvider.notifier).reload();
+      _ref.invalidate(commentsProvider(cardId));
+      return true;
+    }
+
+    await dropFromCache();
+    final pending = await store.enqueue(PendingOp(
+      method: 'DELETE',
+      path: '/cards/$cardId/comments/${comment.id}',
+      createdAt: DateTime.now(),
+      ocs: true,
+    ));
+    final sync = _ref.read(syncControllerProvider.notifier);
+    await sync.setPending(pending);
+    _ref.invalidate(commentsProvider(cardId));
+    if (!_ref.read(syncControllerProvider).offline) {
+      await sync.flush();
+      _ref.invalidate(commentsProvider(cardId));
+    }
+    return true;
+  }
+
+  // --- 内部 ---
+
+  /// 对象还没同步过：只改本地 + 改排队中的 POST，不新增请求。
+  Future<bool> _rewriteQueued({
+    required DeckBoard board,
+    required int localId,
+    required DeckBoard Function(DeckBoard) mutate,
+    Map<String, dynamic>? body,
+    String? path,
+  }) async {
+    final store = _store;
+    if (store == null) return false;
+    await store.writeBoard(mutate(board));
+    await store.updateQueuedCreate(localId, path: path, body: body);
+    await _ref.read(syncControllerProvider.notifier).reload();
+    _refresh();
+    return true;
+  }
+
+  /// 只在本地生效（服务器上还没有这个对象，没什么可发的）。
+  Future<bool> _localOnly({
+    required DeckBoard board,
+    required DeckBoard Function(DeckBoard) mutate,
+  }) async {
+    final store = _store;
+    if (store == null) return false;
+    await store.writeBoard(mutate(board));
+    _refresh();
+    return true;
+  }
+}
+
+DeckBoard _withStacks(DeckBoard board, List<DeckStack> stacks) => DeckBoard(
+      id: board.id,
+      title: board.title,
+      color: board.color,
+      archived: board.archived,
+      labels: board.labels,
+      stacks: stacks,
+    );
+
+DeckBoard _replaceStack(
+  DeckBoard board,
+  int stackId,
+  DeckStack Function(DeckStack stack) fn,
+) =>
+    _withStacks(board, [
+      for (final stack in board.stacks)
+        if (stack.id == stackId) fn(stack) else stack,
+    ]);
+
+/// [fn] 返回 null 表示把这张卡片从列里去掉。
+DeckBoard _replaceCard(
+  DeckBoard board,
+  int stackId,
+  int cardId,
+  DeckCard? Function(DeckCard card) fn,
+) =>
+    _replaceStack(board, stackId, (stack) {
+      final cards = <DeckCard>[];
+      for (final card in stack.cards) {
+        if (card.id == cardId) {
+          final next = fn(card);
+          if (next != null) cards.add(next);
+        } else {
+          cards.add(card);
+        }
+      }
+      return stack.copyWith(cards: cards);
+    });
+
+final deckActionsProvider = Provider<DeckActions>((ref) => DeckActions(ref));

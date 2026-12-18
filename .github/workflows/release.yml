@@ -1,0 +1,63 @@
+name: Release
+
+# 推一个 v* 标签就打包并挂到 Release：
+#   git tag v0.1.0 && git push origin v0.1.0
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  macos:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: 依赖
+        run: flutter pub get
+
+      - name: 测试
+        run: flutter test
+
+      - name: 构建（Release，Universal）
+        run: flutter build macos --release
+
+      - name: 打包 zip
+        id: pack
+        run: |
+          set -euo pipefail
+          APP="build/macos/Build/Products/Release/Deck Desktop.app"
+          VERSION="${GITHUB_REF_NAME#v}"
+          [ -d "$APP" ] || { echo "没找到 $APP"; exit 1; }
+          # ditto 会保留应用包的符号链接与扩展属性，zip -r 会把 .app 弄坏。
+          ditto -c -k --sequesterRsrc --keepParent "$APP" "Deck-Desktop-${VERSION}-macos.zip"
+          shasum -a 256 "Deck-Desktop-${VERSION}-macos.zip" | tee "Deck-Desktop-${VERSION}-macos.zip.sha256"
+          echo "zip=Deck-Desktop-${VERSION}-macos.zip" >> "$GITHUB_OUTPUT"
+
+      - name: 校验包信息
+        run: |
+          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" \
+            "build/macos/Build/Products/Release/Deck Desktop.app/Contents/Info.plist"
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            ${{ steps.pack.outputs.zip }}
+            ${{ steps.pack.outputs.zip }}.sha256
+          generate_release_notes: true
+          body: |
+            macOS 版 Deck Desktop。解压后把 `Deck Desktop.app` 拖进「应用程序」。
+
+            包是本地签名、未做 Apple 公证，首次打开请右键 →「打开」，或执行：
+
+            ```bash
+            xattr -dr com.apple.quarantine "/Applications/Deck Desktop.app"
+            ```

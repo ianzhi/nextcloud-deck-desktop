@@ -1,0 +1,1150 @@
+import 'dart:async';
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../core/models.dart';
+import '../state/providers.dart';
+import 'card_detail.dart';
+import 'dialogs.dart';
+import 'theme.dart';
+import 'widgets.dart';
+
+/// 看板主体：一列列 Stack，列里是卡片。
+class BoardView extends ConsumerWidget {
+  const BoardView({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final boardId = ref.watch(currentBoardIdProvider);
+    if (boardId == null) {
+      return const EmptyHint(
+        icon: Icons.dashboard_customize_outlined,
+        title: '选择一个看板',
+        detail: '左侧是你在 Nextcloud Deck 里的看板。',
+      );
+    }
+
+    final boardAsync = ref.watch(boardProvider);
+    return boardAsync.when(
+      // 重新拉同一块看板时保留旧数据，否则列和卡片会先被 loading 清空再出现。
+      skipLoadingOnRefresh: true,
+      skipLoadingOnReload: true,
+      loading: () => const Center(
+        child: SizedBox(
+          width: 18,
+          height: 18,
+          child: CircularProgressIndicator(strokeWidth: 2),
+        ),
+      ),
+      error: (e, _) => EmptyHint(
+        icon: Icons.cloud_off_outlined,
+        title: '打开看板失败',
+        detail: '$e',
+        action: PrimaryButton(
+          label: '重试',
+          dense: true,
+          onTap: () {
+            ref.read(panelErrorProvider.notifier).state = null;
+            ref.invalidate(boardProvider);
+          },
+        ),
+      ),
+      data: (board) {
+        if (board == null) {
+          return const EmptyHint(
+            icon: Icons.dashboard_customize_outlined,
+            title: '选择一个看板',
+          );
+        }
+        return _BoardBody(board: board);
+      },
+    );
+  }
+}
+
+class _BoardBody extends ConsumerWidget {
+  const _BoardBody({required this.board});
+
+  final DeckBoard board;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final client = ref.watch(deckClientProvider);
+    final stacks = board.activeStacks;
+
+    return Column(
+      children: [
+        Container(
+          padding: const EdgeInsets.fromLTRB(16, 10, 10, 10),
+          child: Row(
+            children: [
+              Container(
+                width: 4,
+                height: 18,
+                decoration: BoxDecoration(
+                  color: board.uiColor,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Flexible(
+                child: Text(
+                  board.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: DeckPalette.text,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                '${stacks.length} 列 · ${board.activeCardCount} 张卡片',
+                style: TextStyle(fontSize: 11, color: DeckPalette.faint),
+              ),
+              if (board.archived) ...[
+                const SizedBox(width: 8),
+                Text('已归档',
+                    style: TextStyle(fontSize: 11, color: DeckPalette.warn)),
+              ],
+              const Spacer(),
+              IconBtn(
+                icon: Icons.refresh,
+                tooltip: '刷新',
+                onTap: () async {
+                  ref.read(panelErrorProvider.notifier).state = null;
+                  // 先补发离线操作，再拉最新数据，顺序反了会把旧数据盖回去。
+                  await ref.read(syncControllerProvider.notifier).flush();
+                  if (!context.mounted) return;
+                  ref.invalidate(boardProvider);
+                  ref.invalidate(boardsProvider);
+                },
+              ),
+              IconBtn(
+                icon: Icons.open_in_new,
+                tooltip: '在网页中打开看板',
+                onTap: () async {
+                  if (client == null) return;
+                  final uri = Uri.parse(client.boardWebUrl(board.id));
+                  await launchUrl(uri, mode: LaunchMode.externalApplication);
+                },
+              ),
+              _BoardMenu(board: board),
+            ],
+          ),
+        ),
+        const Divider(height: 1),
+        const _SyncBar(),
+        Expanded(
+          child: stacks.isEmpty
+              ? EmptyHint(
+                  icon: Icons.view_column_outlined,
+                  title: '这个看板还没有列',
+                  detail: 'Deck 里的一列就是一个 Stack。',
+                  action: PrimaryButton(
+                    label: '新建列',
+                    dense: true,
+                    onTap: () => _newStack(context, ref, board),
+                  ),
+                )
+              : _StackRail(board: board),
+        ),
+      ],
+    );
+  }
+}
+
+/// 横向的列区域。
+///
+/// 两件桌面端必须做对的事：列多了要能横向滚（普通鼠标滚轮也能滚），
+/// 并且要有一条看得见的滚动条，否则用户不知道右边还有列。
+class _StackRail extends StatefulWidget {
+  const _StackRail({required this.board});
+
+  final DeckBoard board;
+
+  @override
+  State<_StackRail> createState() => _StackRailState();
+}
+
+class _StackRailState extends State<_StackRail> {
+  final ScrollController _controller = ScrollController();
+
+  /// 鼠标当前落在哪些列里。落在列里时竖向滚轮归列（滚卡片的纵向列表），
+  /// 否则整列的卡片会被一起带着横滚，是桌面端最难忍受的那种「两个方向一起动」。
+  final Set<int> _hovered = <int>{};
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  /// 触控板横向滑动（dx）交给 ListView 自己处理，这里只管竖向滚轮。
+  void _onPointerSignal(PointerSignalEvent event) {
+    if (event is! PointerScrollEvent) return;
+    if (event.scrollDelta.dx != 0) return;
+    if (_hovered.isNotEmpty) return;
+    scrollBy(event.scrollDelta.dy);
+  }
+
+  void scrollBy(double delta) {
+    if (delta == 0 || !_controller.hasClients) return;
+    final position = _controller.position;
+    final next = (position.pixels + delta)
+        .clamp(position.minScrollExtent, position.maxScrollExtent);
+    if (next != position.pixels) _controller.jumpTo(next);
+  }
+
+  void _setHovered(int stackId, bool inside) {
+    if (inside) {
+      _hovered.add(stackId);
+    } else {
+      _hovered.remove(stackId);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final stacks = widget.board.activeStacks;
+    return Listener(
+      onPointerSignal: _onPointerSignal,
+      child: Scrollbar(
+        controller: _controller,
+        thumbVisibility: true,
+        scrollbarOrientation: ScrollbarOrientation.bottom,
+        child: ListView.separated(
+          controller: _controller,
+          scrollDirection: Axis.horizontal,
+          // 底部留出滚动条的位置，避免最后一张卡片被压住。
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 22),
+          itemCount: stacks.length + 1,
+          separatorBuilder: (_, __) => const SizedBox(width: 12),
+          itemBuilder: (context, index) {
+            if (index == stacks.length) {
+              // 拖到「新建列」这块 = 放到最右边。
+              return DragTarget<_DraggedStack>(
+                onWillAcceptWithDetails: (_) => true,
+                onAcceptWithDetails: (details) =>
+                    _moveStack(stacks, details.data, stacks.length),
+                builder: (context, candidates, _) => Row(
+                  children: [
+                    _InsertLine(visible: candidates.isNotEmpty),
+                    _AddStackTile(board: widget.board),
+                  ],
+                ),
+              );
+            }
+            final stack = stacks[index];
+            return DragTarget<_DraggedStack>(
+              onWillAcceptWithDetails: (_) => true,
+              onAcceptWithDetails: (details) =>
+                  _moveStack(stacks, details.data, index),
+              builder: (context, candidates, _) => Row(
+                children: [
+                  _InsertLine(visible: candidates.isNotEmpty),
+                  MouseRegion(
+                    onEnter: (_) => _setHovered(stack.id, true),
+                    onExit: (_) => _setHovered(stack.id, false),
+                    child: _StackColumn(
+                      board: widget.board,
+                      stack: stack,
+                      railScrollBy: scrollBy,
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  /// 把 [data] 这列拖到第 [index] 位。往前拖时先摘掉自己会让后面的位置前移一位。
+  void _moveStack(List<DeckStack> stacks, _DraggedStack data, int index) {
+    final from = stacks.indexWhere((s) => s.id == data.stack.id);
+    if (from < 0) return;
+    if (index > from) index -= 1;
+    if (from == index) return;
+    unawaited(
+      ProviderScope.containerOf(context, listen: false)
+          .read(deckActionsProvider)
+          .moveStack(widget.board, data.stack, index),
+    );
+  }
+}
+
+/// 列间插入位置的提示线。
+class _InsertLine extends StatelessWidget {
+  const _InsertLine({required this.visible});
+
+  final bool visible;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 120),
+      width: visible ? 3 : 0,
+      height: 120,
+      margin: EdgeInsets.only(right: visible ? 9 : 0, top: 6),
+      decoration: BoxDecoration(
+        color: visible ? DeckPalette.accent : Colors.transparent,
+        borderRadius: BorderRadius.circular(2),
+      ),
+    );
+  }
+}
+
+/// 顶部同步状态条：离线、待同步条数、上次同步时间。
+///
+/// 只在「缓存副本可能和服务端不一致」时才出来，平时不占地方。
+class _SyncBar extends ConsumerWidget {
+  const _SyncBar();
+
+  static String _ago(DateTime time) {
+    final diff = DateTime.now().difference(time);
+    if (diff.inMinutes < 1) return '刚刚';
+    if (diff.inMinutes < 60) return '${diff.inMinutes} 分钟前';
+    if (diff.inHours < 24) return '${diff.inHours} 小时前';
+    return '${diff.inDays} 天前';
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final sync = ref.watch(syncControllerProvider);
+    if (!sync.needsAttention) return const SizedBox.shrink();
+
+    final last = sync.lastSyncedAt;
+    final parts = <String>[
+      if (sync.offline) '离线 · 显示本地缓存',
+      if (last != null) '上次同步 ${_ago(last)}',
+      if (sync.pending > 0) '${sync.pending} 项待同步',
+    ];
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(14, 5, 8, 5),
+      color: (sync.offline ? DeckPalette.warn : DeckPalette.sub)
+          .withOpacity(0.10),
+      child: Row(
+        children: [
+          Icon(
+            sync.offline ? Icons.cloud_off_outlined : Icons.sync_problem_outlined,
+            size: 13,
+            color: sync.offline ? DeckPalette.warn : DeckPalette.sub,
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              parts.join(' · '),
+              style: TextStyle(fontSize: 11, color: DeckPalette.sub),
+            ),
+          ),
+          if (sync.flushing)
+            const Padding(
+              padding: EdgeInsets.only(right: 10),
+              child: SizedBox(
+                width: 11,
+                height: 11,
+                child: CircularProgressIndicator(strokeWidth: 1.5),
+              ),
+            )
+          else
+            TextButton(
+              onPressed: () =>
+                  ref.read(syncControllerProvider.notifier).flush(),
+              style: TextButton.styleFrom(
+                foregroundColor: DeckPalette.sub,
+                minimumSize: const Size(0, 24),
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+              ),
+              child: const Text('立即同步', style: TextStyle(fontSize: 11)),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _BoardMenu extends ConsumerWidget {
+  const _BoardMenu({required this.board});
+
+  final DeckBoard board;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return PopupMenuButton<String>(
+      tooltip: '看板操作',
+      color: DeckPalette.surfaceHi,
+      icon: Icon(Icons.more_horiz, size: 16, color: DeckPalette.sub),
+      onSelected: (value) async {
+        final actions = ref.read(deckActionsProvider);
+        switch (value) {
+          case 'stack':
+            await _newStack(context, ref, board);
+          case 'rename':
+            final name = await promptText(context, title: '重命名看板', initial: board.title);
+            if (name != null) await actions.renameBoard(board, name);
+          case 'delete':
+            final ok = await confirm(
+              context,
+              title: '删除看板「${board.title}」？',
+              detail: '看板里的所有列和卡片都会一起删除，无法撤销。',
+              danger: true,
+            );
+            if (ok) await actions.deleteBoard(board);
+        }
+      },
+      itemBuilder: (context) => const [
+        PopupMenuItem(value: 'stack', height: 34, child: Text('新建列…')),
+        PopupMenuItem(value: 'rename', height: 34, child: Text('重命名看板…')),
+        PopupMenuDivider(),
+        PopupMenuItem(value: 'delete', height: 34, child: Text('删除看板…')),
+      ],
+    );
+  }
+}
+
+Future<void> _newStack(BuildContext context, WidgetRef ref, DeckBoard board) async {
+  final name = await promptText(context, title: '新建列', hint: '列名，例如「待办」「进行中」');
+  if (name == null) return;
+  await ref.read(deckActionsProvider).createStack(board, name);
+}
+
+class _AddStackTile extends StatelessWidget {
+  const _AddStackTile({required this.board});
+
+  final DeckBoard board;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 180,
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: Consumer(
+          builder: (context, ref, _) => TextButton.icon(
+            onPressed: () => _newStack(context, ref, board),
+            icon: const Icon(Icons.add, size: 15),
+            label: const Text('新建列', style: TextStyle(fontSize: 12)),
+            style: TextButton.styleFrom(
+              foregroundColor: DeckPalette.sub,
+              backgroundColor: DeckPalette.surface.withOpacity(0.5),
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+                side: BorderSide(color: DeckPalette.border),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 一列：标题 + 卡片 + 内联添加。
+class _StackColumn extends ConsumerStatefulWidget {
+  const _StackColumn({
+    required this.board,
+    required this.stack,
+    this.railScrollBy,
+  });
+
+  final DeckBoard board;
+  final DeckStack stack;
+
+  /// 卡片列表已经滚到底时，把剩下的竖向滚轮让给整列（横向滚列）。
+  final void Function(double delta)? railScrollBy;
+
+  @override
+  ConsumerState<_StackColumn> createState() => _StackColumnState();
+}
+
+class _StackColumnState extends ConsumerState<_StackColumn> {
+  bool _composing = false;
+  bool _busy = false;
+  bool _dragging = false;
+  final TextEditingController _controller = TextEditingController();
+  final ScrollController _cardsController = ScrollController();
+  final GlobalKey _columnKey = GlobalKey();
+  final GlobalKey _listKey = GlobalKey();
+  Size _size = const Size(268, 320);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    _cardsController.dispose();
+    super.dispose();
+  }
+
+  /// 竖向滚轮：先滚卡片，滚到头再横移整列；落在卡片列表上时由 ListView 自己滚。
+  void _onWheel(PointerSignalEvent event) {
+    if (event is! PointerScrollEvent) return;
+    final dy = event.scrollDelta.dy;
+    // 触控板的横向滑动交给外层 ListView。
+    if (dy == 0 || event.scrollDelta.dx != 0) return;
+
+    final position = _cardsController.hasClients ? _cardsController.position : null;
+    final canScroll = position != null &&
+        position.maxScrollExtent > 0 &&
+        (dy > 0
+            ? position.pixels < position.maxScrollExtent - 0.5
+            : position.pixels > 0.5);
+
+    final listBox = _listKey.currentContext?.findRenderObject() as RenderBox?;
+    final overList = listBox != null &&
+        listBox.attached &&
+        listBox.size.height > 0 &&
+        (listBox.localToGlobal(Offset.zero) & listBox.size).contains(event.position);
+
+    if (overList) {
+      // 指针在列表上：能滚就是 ListView 的活儿，别重复滚。
+      if (!canScroll) widget.railScrollBy?.call(dy);
+      return;
+    }
+    // 列头 / 空白 / 底栏：这里帮卡片滚一把，滚不动就把整列往旁边挪。
+    if (canScroll) {
+      _cardsController.jumpTo((position.pixels + dy)
+          .clamp(position.minScrollExtent, position.maxScrollExtent));
+      return;
+    }
+    widget.railScrollBy?.call(dy);
+  }
+
+  /// 让整列的虚影跟着光标走：锚点取光标相对整列左上角的位置。
+  Offset _columnAnchor(
+    Draggable<Object> draggable,
+    BuildContext context,
+    Offset position,
+  ) {
+    final box = _columnKey.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null || !box.attached) return const Offset(32, 22);
+    return box.globalToLocal(position);
+  }
+
+  Future<void> _submit() async {
+    final title = _controller.text.trim();
+    if (title.isEmpty || _busy) return;
+    setState(() => _busy = true);
+    final ok = await ref.read(deckActionsProvider).createCard(widget.stack, title);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (ok) {
+      _controller.clear();
+    }
+  }
+
+  /// [index] 是插到当前（不含被拖卡片）列表的第几个位置。
+  Future<void> _dropCard(_DraggedCard data, int index) async {
+    final card = data.card;
+    // 同列内前后拖动时，源卡片先被摘掉会让后面的位置前移一位。
+    if (card.stackId == widget.stack.id) {
+      final current = widget.stack.activeCards;
+      final from = current.indexWhere((c) => c.id == card.id);
+      if (from >= 0 && index > from) index -= 1;
+      if (from == index) return;
+    }
+    await ref.read(deckActionsProvider).moveCard(
+          widget.board,
+          card,
+          widget.stack,
+          index: index,
+        );
+  }
+
+  /// 列头：标题 + 张数 + 菜单。它是列的拖动把手。
+  Widget _header(List<DeckCard> cards) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 9, 4, 4),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              widget.stack.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: DeckPalette.text,
+              ),
+            ),
+          ),
+          Text(
+            '${cards.length}',
+            style: TextStyle(fontSize: 10.5, color: DeckPalette.faint),
+          ),
+          const SizedBox(width: 2),
+          _StackMenu(board: widget.board, stack: widget.stack),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cards = widget.stack.activeCards;
+    return Listener(
+      onPointerSignal: _onWheel,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          _size = constraints.biggest;
+          return AnimatedOpacity(
+            duration: const Duration(milliseconds: 120),
+            opacity: _dragging ? 0.3 : 1,
+            child: Container(
+              key: _columnKey,
+              width: 268,
+              decoration: BoxDecoration(
+                color: DeckPalette.surface,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: DeckPalette.border),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _buildHeaderDrag(cards),
+                  _buildCards(cards),
+                  _buildComposer(),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  /// 列头是拖动把手；拖起来时跟着走的虚影是整列，不是一个标题块。
+  Widget _buildHeaderDrag(List<DeckCard> cards) {
+    return Draggable<_DraggedStack>(
+      data: _DraggedStack(board: widget.board, stack: widget.stack),
+      dragAnchorStrategy: _columnAnchor,
+      onDragStarted: () => setState(() => _dragging = true),
+      onDragEnd: (_) => setState(() => _dragging = false),
+      onDragCompleted: () => setState(() => _dragging = false),
+      onDraggableCanceled: (_, __) => setState(() => _dragging = false),
+      feedback: _ColumnGhost(stack: widget.stack, size: _size),
+      child: MouseRegion(
+        cursor: SystemMouseCursors.grab,
+        child: _header(cards),
+      ),
+    );
+  }
+
+  Widget _buildCards(List<DeckCard> cards) {
+    return Expanded(
+      child: DragTarget<_DraggedCard>(
+        // 整列都能接：落在列空白处 = 放到末尾。
+        onWillAcceptWithDetails: (details) => true,
+        onAcceptWithDetails: (details) => _dropCard(details.data, cards.length),
+        builder: (context, candidates, rejected) => Container(
+          decoration: BoxDecoration(
+            color: candidates.isEmpty
+                ? null
+                : DeckPalette.accent.withOpacity(0.06),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: cards.isEmpty && !_composing
+              ? Center(
+                  child: Text(
+                    '暂无卡片',
+                    style: TextStyle(fontSize: 11, color: DeckPalette.faint),
+                  ),
+                )
+              : ListView.builder(
+                  key: _listKey,
+                  controller: _cardsController,
+                  padding: const EdgeInsets.fromLTRB(8, 2, 8, 4),
+                  itemCount: cards.length,
+                  itemBuilder: (context, index) => _CardDropSlot(
+                    index: index,
+                    onDrop: (data) => _dropCard(data, index),
+                    child: _DraggableCard(
+                      board: widget.board,
+                      card: cards[index],
+                    ),
+                  ),
+                ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildComposer() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(6, 0, 6, 6),
+      child: _composing
+          ? Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  // 单行输入：多行框里回车是插入换行，onSubmitted 不会触发，
+                  // 所以这里必须是 maxLines: 1。
+                  child: TextField(
+                    controller: _controller,
+                    autofocus: true,
+                    maxLines: 1,
+                    textInputAction: TextInputAction.done,
+                    style: TextStyle(fontSize: 12, color: DeckPalette.text),
+                    decoration: InputDecoration(
+                      isDense: true,
+                      hintText: '卡片标题，回车添加',
+                      hintStyle:
+                          TextStyle(fontSize: 11.5, color: DeckPalette.faint),
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 9, vertical: 9),
+                      filled: true,
+                      fillColor: DeckPalette.surfaceHi,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(7),
+                        borderSide: BorderSide.none,
+                      ),
+                    ),
+                    onSubmitted: (_) => _submit(),
+                    onTapOutside: (_) => setState(() => _composing = false),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                IconBtn(
+                  icon: Icons.check,
+                  tooltip: '添加',
+                  onTap: _busy ? null : _submit,
+                ),
+              ],
+            )
+          : TextButton.icon(
+              onPressed: () => setState(() => _composing = true),
+              icon: const Icon(Icons.add, size: 14),
+              label: const Text('添加卡片', style: TextStyle(fontSize: 11.5)),
+              style: TextButton.styleFrom(
+                foregroundColor: DeckPalette.sub,
+                alignment: Alignment.centerLeft,
+                minimumSize: const Size(0, 30),
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+              ),
+            ),
+    );
+  }
+}
+
+/// 拖列时跟着光标走的那层「整列虚影」：和真实列同尺寸，卡片压成灰色块。
+class _ColumnGhost extends StatelessWidget {
+  const _ColumnGhost({required this.stack, required this.size});
+
+  final DeckStack stack;
+  final Size size;
+
+  @override
+  Widget build(BuildContext context) {
+    final cards = stack.activeCards;
+    final height = size.height.isFinite && size.height > 80 ? size.height : 320.0;
+    return Material(
+      color: Colors.transparent,
+      child: Opacity(
+        opacity: 0.94,
+        child: Container(
+          width: 268,
+          height: height,
+          decoration: BoxDecoration(
+            color: DeckPalette.surface.withOpacity(0.96),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: DeckPalette.accent, width: 1.2),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.32),
+                blurRadius: 22,
+                offset: const Offset(0, 10),
+              ),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 9, 12, 6),
+                child: Row(
+                  children: [
+                    Icon(Icons.drag_indicator,
+                        size: 14, color: DeckPalette.accent),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        stack.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: DeckPalette.text,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      '${cards.length}',
+                      style:
+                          TextStyle(fontSize: 10.5, color: DeckPalette.faint),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: ClipRRect(
+                  borderRadius: const BorderRadius.vertical(
+                    bottom: Radius.circular(10),
+                  ),
+                  child: ListView.builder(
+                    physics: const NeverScrollableScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(8, 2, 8, 4),
+                    itemCount: cards.length,
+                    itemBuilder: (context, index) {
+                      final card = cards[index];
+                      return Container(
+                        margin: const EdgeInsets.only(bottom: 6),
+                        padding: const EdgeInsets.fromLTRB(10, 9, 10, 9),
+                        decoration: BoxDecoration(
+                          color: DeckPalette.surfaceHi,
+                          borderRadius: BorderRadius.circular(7),
+                        ),
+                        child: Text(
+                          card.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: DeckPalette.sub,
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _StackMenu extends ConsumerWidget {
+  const _StackMenu({required this.board, required this.stack});
+
+  final DeckBoard board;
+  final DeckStack stack;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return PopupMenuButton<String>(
+      tooltip: '列操作',
+      color: DeckPalette.surfaceHi,
+      padding: EdgeInsets.zero,
+      icon: Icon(Icons.more_horiz, size: 15, color: DeckPalette.faint),
+      onSelected: (value) async {
+        final actions = ref.read(deckActionsProvider);
+        switch (value) {
+          case 'rename':
+            final name = await promptText(context,
+                title: '重命名列', initial: stack.title);
+            if (name != null) await actions.renameStack(board, stack, name);
+          case 'archive':
+            final ok = await confirm(
+              context,
+              title: '归档「${stack.title}」里的所有卡片？',
+              detail: '列本身保留，卡片会从看板上消失（可在网页里查看归档）。',
+            );
+            if (ok) await actions.archiveStackCards(board, stack);
+          case 'delete':
+            final ok = await confirm(
+              context,
+              title: '删除列「${stack.title}」？',
+              detail: '列里的卡片会一起删除，无法撤销。',
+              danger: true,
+            );
+            if (ok) await actions.deleteStack(board, stack);
+        }
+      },
+      itemBuilder: (context) => const [
+        PopupMenuItem(value: 'rename', height: 34, child: Text('重命名列…')),
+        PopupMenuItem(value: 'archive', height: 34, child: Text('归档列内卡片')),
+        PopupMenuDivider(),
+        PopupMenuItem(value: 'delete', height: 34, child: Text('删除列…')),
+      ],
+    );
+  }
+}
+
+/// 卡片条目。
+class _CardTile extends ConsumerWidget {
+  const _CardTile({
+    required this.board,
+    required this.card,
+    this.interactive = true,
+  });
+
+  final DeckBoard board;
+  final DeckCard card;
+
+  /// 拖动时跟手的那块只是视觉，不要带点击/菜单。
+  final bool interactive;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final actions = ref.read(deckActionsProvider);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Material(
+        color: DeckPalette.surfaceHi,
+        borderRadius: BorderRadius.circular(8),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(8),
+          onTap: interactive
+              ? () => showCardDetail(context, board: board, card: card)
+              : null,
+          child: Container(
+            // Deck 的卡片颜色：左侧一条竖色条，未设置就不画。
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(8),
+              border: card.uiColor == null
+                  ? null
+                  : Border(
+                      left: BorderSide(color: card.uiColor!, width: 3),
+                    ),
+            ),
+            child: Padding(
+            padding: const EdgeInsets.fromLTRB(10, 8, 4, 8),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        card.title.isEmpty ? '（无标题）' : card.title,
+                        style: TextStyle(fontSize: 12.5, color: DeckPalette.text),
+                      ),
+                      if (card.description.trim().isNotEmpty) ...[
+                        const SizedBox(height: 3),
+                        Text(
+                          card.description.replaceAll(RegExp(r'\s+'), ' ').trim(),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 11, color: DeckPalette.faint),
+                        ),
+                      ],
+                      if (card.labels.isNotEmpty || card.dueDate != null) ...[
+                        const SizedBox(height: 6),
+                        Wrap(
+                          spacing: 5,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            if (card.dueDate != null) DueChip(due: card.dueDate!),
+                            LabelDots(labels: card.labels),
+                          ],
+                        ),
+                      ],
+                      if (card.commentCount > 0 || card.attachmentCount > 0) ...[
+                        const SizedBox(height: 5),
+                        Row(
+                          children: [
+                            if (card.commentCount > 0) ...[
+                              Icon(Icons.mode_comment_outlined,
+                                  size: 10, color: DeckPalette.faint),
+                              const SizedBox(width: 2),
+                              Text('${card.commentCount}',
+                                  style: TextStyle(
+                                      fontSize: 9.5, color: DeckPalette.faint)),
+                              const SizedBox(width: 8),
+                            ],
+                            if (card.attachmentCount > 0) ...[
+                              Icon(Icons.attach_file,
+                                  size: 10, color: DeckPalette.faint),
+                              const SizedBox(width: 2),
+                              Text('${card.attachmentCount}',
+                                  style: TextStyle(
+                                      fontSize: 9.5, color: DeckPalette.faint)),
+                            ],
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                PopupMenuButton<String>(
+                  tooltip: '卡片操作',
+                  color: DeckPalette.surfaceHi,
+                  padding: EdgeInsets.zero,
+                  icon: Icon(Icons.more_vert, size: 14, color: DeckPalette.faint),
+                  onSelected: (value) async {
+                    switch (value) {
+                      case 'edit':
+                        await showCardDetail(context, board: board, card: card);
+                      case 'archive':
+                        await actions.archiveCard(board, card);
+                      case 'delete':
+                        final ok = await confirm(
+                          context,
+                          title: '删除卡片「${card.title}」？',
+                          detail: '删除后无法恢复。若只是想收起来，用「归档」。',
+                          danger: true,
+                        );
+                        if (ok) await actions.deleteCard(board, card);
+                      default:
+                        if (value.startsWith('move:')) {
+                          final stackId = int.parse(value.substring(5));
+                          final target = board.stackById(stackId);
+                          if (target != null) {
+                            await actions.moveCard(board, card, target);
+                          }
+                        }
+                    }
+                  },
+                  itemBuilder: (context) => [
+                    const PopupMenuItem(
+                        value: 'edit', height: 34, child: Text('编辑卡片')),
+                    for (final stack in board.activeStacks)
+                      PopupMenuItem(
+                        value: 'move:${stack.id}',
+                        height: 34,
+                        enabled: stack.id != card.stackId,
+                        child: Text('移动到「${stack.title}」'),
+                      ),
+                    const PopupMenuDivider(),
+                    const PopupMenuItem(
+                        value: 'archive', height: 34, child: Text('归档')),
+                    const PopupMenuItem(
+                        value: 'delete', height: 34, child: Text('删除')),
+                  ],
+                ),
+              ],
+            ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 拖拽时在 widget 之间传的负载：知道是从哪块看板拖出来的哪张卡。
+class _DraggedCard {
+  const _DraggedCard({required this.board, required this.card});
+
+  final DeckBoard board;
+  final DeckCard card;
+}
+
+/// 拖动一整列时的负载。
+class _DraggedStack {
+  const _DraggedStack({required this.board, required this.stack});
+
+  final DeckBoard board;
+  final DeckStack stack;
+}
+
+/// 可拖动的卡片磁贴。点击仍然是打开详情，按住拖动才是移动。
+class _DraggableCard extends StatelessWidget {
+  const _DraggableCard({required this.board, required this.card});
+
+  final DeckBoard board;
+  final DeckCard card;
+
+  @override
+  Widget build(BuildContext context) {
+    final tile = _CardTile(board: board, card: card);
+    // 用立即拖：ImmediateMultiDrag 在第一次移动就表态，比列表的
+    // VerticalDrag（要过 18px slop 才认）先拿到手势，所以按住就能拖。
+    // 换成 LongPressDraggable 等于要求用户先按住停顿，鼠标操作很难受。
+    return Draggable<_DraggedCard>(
+      data: _DraggedCard(board: board, card: card),
+      // 拖动时跟手的是整块磁贴的缩略版，不是系统截图，跨列时显示更干净。
+      feedback: Material(
+        color: Colors.transparent,
+        child: Opacity(
+          opacity: 0.92,
+          child: Container(
+            width: 252,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(8),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.35),
+                  blurRadius: 14,
+                  offset: const Offset(0, 6),
+                ),
+              ],
+            ),
+            child: _CardTile(board: board, card: card, interactive: false),
+          ),
+        ),
+      ),
+      childWhenDragging: Opacity(opacity: 0.3, child: tile),
+      child: MouseRegion(
+        cursor: SystemMouseCursors.grab,
+        child: tile,
+      ),
+    );
+  }
+}
+
+/// 卡片之间的落点槽：拖到这张卡的上沿就插在它前面，同时画一条提示线。
+class _CardDropSlot extends StatefulWidget {
+  const _CardDropSlot({
+    required this.index,
+    required this.onDrop,
+    required this.child,
+  });
+
+  final int index;
+  final ValueChanged<_DraggedCard> onDrop;
+  final Widget child;
+
+  @override
+  State<_CardDropSlot> createState() => _CardDropSlotState();
+}
+
+class _CardDropSlotState extends State<_CardDropSlot> {
+  bool _hovering = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return DragTarget<_DraggedCard>(
+      onWillAcceptWithDetails: (details) => true,
+      onMove: (_) {
+        if (!_hovering) setState(() => _hovering = true);
+      },
+      onLeave: (_) {
+        if (_hovering) setState(() => _hovering = false);
+      },
+      onAcceptWithDetails: (details) {
+        setState(() => _hovering = false);
+        widget.onDrop(details.data);
+      },
+      builder: (context, candidates, rejected) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 90),
+            height: _hovering ? 3 : 0,
+            margin: EdgeInsets.only(bottom: _hovering ? 5 : 0),
+            decoration: BoxDecoration(
+              color: DeckPalette.accent,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+          widget.child,
+        ],
+      ),
+    );
+  }
+}
