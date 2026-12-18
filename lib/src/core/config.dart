@@ -5,6 +5,7 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../i18n/deck_strings.dart';
 import 'secret_store.dart';
 
 /// 一个已登录的 Nextcloud 账号。
@@ -41,10 +42,9 @@ class DeckAccount {
       username.trim().isNotEmpty &&
       appPassword.isNotEmpty;
 
-  String get label =>
-      (displayName != null && displayName!.trim().isNotEmpty)
-          ? displayName!.trim()
-          : username;
+  String get label => (displayName != null && displayName!.trim().isNotEmpty)
+      ? displayName!.trim()
+      : username;
 
   String get host {
     final uri = Uri.tryParse(baseUrl);
@@ -119,14 +119,13 @@ class DeckAccount {
 
 /// 界面外观：跟随系统 / 固定亮色 / 固定暗色。
 enum DeckThemeMode {
-  system('system', '跟随系统'),
-  light('light', '亮色'),
-  dark('dark', '暗色');
+  system('system'),
+  light('light'),
+  dark('dark');
 
-  const DeckThemeMode(this.id, this.label);
+  const DeckThemeMode(this.id);
 
   final String id;
-  final String label;
 
   static DeckThemeMode fromId(String? id) => DeckThemeMode.values.firstWhere(
         (m) => m.id == id,
@@ -170,7 +169,6 @@ class DeckSettings {
   @override
   int get hashCode =>
       Object.hash(activeAccountId, themeMode, Object.hashAll(accounts));
-
 
   /// 当前账号；activeAccountId 失效时退回第一个，避免界面空掉。
   DeckAccount? get active {
@@ -226,8 +224,9 @@ class DeckSettings {
   }
 
   Map<String, dynamic> toJson({bool includeSecrets = true}) => {
-        'accounts':
-            accounts.map((a) => a.toJson(includeSecret: includeSecrets)).toList(),
+        'accounts': accounts
+            .map((a) => a.toJson(includeSecret: includeSecrets))
+            .toList(),
         'activeAccountId': activeAccountId,
         'themeMode': themeMode.id,
       };
@@ -375,8 +374,7 @@ class ConfigStore {
     for (final account in settings.accounts) {
       if (account.appPassword.isEmpty) continue;
       try {
-        await _secrets.write(
-            secretKeyFor(account.id), account.appPassword);
+        await _secrets.write(secretKeyFor(account.id), account.appPassword);
       } catch (e) {
         allSecure = false;
         _secretsError = _describe(e);
@@ -395,7 +393,7 @@ class ConfigStore {
   String _describe(Object e) {
     final text = '$e';
     if (text.contains('-34018')) {
-      return '这个构建没有开发者签名，macOS 拒绝写入钥匙串（-34018）';
+      return DeckStrings.current.keychainUnavailable;
     }
     return text;
   }

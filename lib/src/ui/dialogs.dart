@@ -3,6 +3,7 @@
 
 import 'package:flutter/material.dart';
 
+import '../i18n/strings_scope.dart';
 import 'design/components.dart';
 import 'theme.dart';
 
@@ -18,7 +19,9 @@ Future<String?> promptText(
     context: context,
     builder: (context) => AlertDialog(
       backgroundColor: DeckPalette.surface,
-      title: Text(title, style: DeckText.label(color: DeckPalette.text, weight: FontWeight.w600)),
+      title: Text(title,
+          style:
+              DeckText.label(color: DeckPalette.text, weight: FontWeight.w600)),
       content: DeckField(
         controller: controller,
         autofocus: true,
@@ -27,13 +30,13 @@ Future<String?> promptText(
       ),
       actions: [
         DeckButton(
-          label: '取消',
+          label: context.s.cancel,
           kind: DeckButtonKind.ghost,
           dense: true,
           onTap: () => Navigator.of(context).pop(),
         ),
         DeckButton(
-          label: '确定',
+          label: context.s.ok,
           dense: true,
           onTap: () => Navigator.of(context).pop(controller.text.trim()),
         ),
@@ -56,19 +59,21 @@ Future<bool> confirm(
     context: context,
     builder: (context) => AlertDialog(
       backgroundColor: DeckPalette.surface,
-      title: Text(title, style: DeckText.label(color: DeckPalette.text, weight: FontWeight.w600)),
+      title: Text(title,
+          style:
+              DeckText.label(color: DeckPalette.text, weight: FontWeight.w600)),
       content: detail == null
           ? null
           : Text(detail, style: DeckText.body(color: DeckPalette.sub)),
       actions: [
         DeckButton(
-          label: '取消',
+          label: context.s.cancel,
           kind: DeckButtonKind.ghost,
           dense: true,
           onTap: () => Navigator.of(context).pop(false),
         ),
         _DangerAwareButton(
-          label: danger ? '删除' : '确定',
+          label: danger ? context.s.delete : context.s.ok,
           danger: danger,
           onTap: () => Navigator.of(context).pop(true),
         ),

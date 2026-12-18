@@ -1,0 +1,300 @@
+// SPDX-FileCopyrightText: 2026 Ian Zhi
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import 'dart:ui';
+
+import 'strings_en.dart';
+import 'strings_zh.dart';
+
+/// 应用文案。中英两套实现，界面与 core 层共用同一份。
+///
+/// 为什么不用 gen-l10n：
+/// - core 层（更新器、API 客户端、数据迁移）没有 `BuildContext`，也要说人话；
+///   这里用一个 [current] 全局句柄，界面和 core 走同一套文案，不会一半中文一半英文。
+/// - 文案集中在两个类里，加语言就是再写一个实现，不引入构建步骤。
+///
+/// 约定：新增文案先在 `DeckStrings` 里加 getter（或带参方法），再补 en / zh 两个实现。
+abstract class DeckStrings {
+  const DeckStrings();
+
+  /// 当前生效的文案。启动时由 `main()` 按系统语言设定；
+  /// 界面层用 `context.s`，它优先取 [DeckStringsScope] 里的实例。
+  static DeckStrings current = const ZhStrings();
+
+  /// 按语言选实现：只认中文，其它一律英文（项目约定：缺失时回退英语）。
+  static DeckStrings forLocale(Locale? locale) =>
+      locale?.languageCode == 'zh' ? const ZhStrings() : const EnStrings();
+
+  /// 系统语言 → 应用语言。中文（含 zh_TW/zh_HK）走中文，其余英文。
+  static Locale resolve(Locale system) =>
+      system.languageCode == 'zh' ? const Locale('zh') : const Locale('en');
+
+  // ---------------------------------------------------------------- 通用
+  String get cancel;
+  String get save;
+  String get delete;
+  String get archive;
+  String get edit;
+  String get retry;
+  String get refresh;
+  String get none;
+  String get untitled;
+  String get cardMenu;
+  String get openInWeb;
+
+  // ---------------------------------------------------------------- 登录页
+  String get loginTitle;
+  String get loginSubtitle;
+  String get loginServerHint;
+  String get loginUserHint;
+  String get loginInBrowser;
+  String get loginManualToggle;
+  String get loginWaitingAuth;
+  String get loginBrowserNote;
+  String get loginFooterNote;
+
+  // ---------------------------------------------------------------- 侧栏 / 看板列表
+  String get boards;
+  String get boardsEmpty;
+  String get boardsEmptyHint;
+  String get newBoard;
+  String get newBoardHint;
+  String get refreshBoards;
+  String get notConnected;
+  String get selectBoard;
+  String get selectBoardHint;
+  String get renameBoard;
+  String get openBoardInWeb;
+
+  // ---------------------------------------------------------------- 看板
+  String columnsAndCards(int stacks, int cards);
+  String get offlineShowingCache;
+  String lastSync(String ago);
+  String get syncNow;
+  String pendingSync(int count);
+  String get addCardHint;
+  String get stackNameHint;
+  String get collapseComposer;
+  String moveToStack(String stack);
+  String deleteBoardTitle(String board);
+  String get deleteBoardDetail;
+  String deleteStackTitle(String stack);
+  String get deleteStackDetail;
+  String deleteCardTitle(String card);
+  String get deleteCardDetail;
+  String archiveStackTitle(String stack);
+  String get archiveStackDetail;
+  String get archived;
+
+  // ---------------------------------------------------------------- 卡片磁贴
+  String get chipDone;
+  String get chipToday;
+  String doneAt(String when);
+  String get markDone;
+  String get markUndone;
+
+  // ---------------------------------------------------------------- 卡片详情
+  String get tabDetails;
+  String tabAttachments(int count);
+  String tabComments(int count);
+  String get tabActivity;
+  String get cardTitleHint;
+  String get descriptionHint;
+  String get stackField;
+  String get dueField;
+  String get notSet;
+  String get pickDate;
+  String get clearDate;
+  String get colorField;
+  String get labelsField;
+  String get noLabelsInBoard;
+  String get statusField;
+  String get statusOpen;
+  String get statusDone;
+  String get deleteCardConfirm;
+  String get archiveCardAction;
+  String removeAttachmentTitle(String file);
+  String get removeAttachmentDetail;
+  String get attachmentsEmpty;
+  String get commentsEmpty;
+  String get activityEmpty;
+  String get activityNeedsNetwork;
+  String activityError(Object error);
+  String attachmentsError(Object error);
+  String commentReply(String name);
+  String get commentHint;
+  String get commentSend;
+  String get commentSending;
+  String get deleteCommentTitle;
+  String get deleteCommentDetail;
+  String get deleteCommentPendingDetail;
+  String attachmentLabel(int id);
+  String get uploadNeedsWebHint;
+
+  // ---------------------------------------------------------------- 设置页
+  String get settings;
+  String get accounts;
+  String get settingsIntro;
+  String get backToBoard;
+  String get addAccount;
+  String get newAccount;
+  String get saveAndConnect;
+  String get authorizeInBrowser;
+  String get alreadyHavePassword;
+  String get themeSection;
+  String get themeSystem;
+  String get themeLight;
+  String get themeDark;
+  String get themeHint;
+  String removeAccountTitle(String label);
+  String get removeAccountDetail;
+  String get secretsNotStored;
+  String get secretsFallbackHint;
+  String get secretsFallbackNext;
+  String get keychainUnavailable;
+  String get manuallyInstallHint;
+  String get updateSection;
+  String get updateCheck;
+  String get updateChecking;
+  String get updateLatest;
+  String get updateDownloading;
+  String updateInstallPercent(int percent);
+  String get updateInstalling;
+  String get updateRestarting;
+  String updateAvailable(String version, String size);
+  String updateNotes(String version);
+  String lastCheckedLabel(String ago);
+  String get updateIntro;
+  String get updateDownloadAndInstall;
+
+  // ---------------------------------------------------------------- 时间
+  String get justNow;
+  String minutesAgo(int minutes);
+  String hoursAgo(int hours);
+  String daysAgo(int days);
+
+  // ---------------------------------------------------------------- 窗口 / 托盘
+  String get trayShow;
+  String get trayHide;
+  String get trayRefresh;
+  String get traySettings;
+  String get trayQuit;
+
+  // ---------------------------------------------------------------- 错误与提示
+  String get errorReadAccounts;
+  String get errorOfflineLocalCache;
+  String get errorUnauthorized;
+  String get errorForbidden;
+  String get errorNotFound;
+  String get errorConflict;
+  String get errorBadRequest;
+  String get errorServerRejected;
+  String get errorBadPayload;
+  String get errorCert;
+  String get errorTimeout;
+  String errorNetwork(String baseUrl);
+  String errorRequestFailed(String detail);
+  String errorServerDetail(String detail);
+  String get loginNeedServer;
+  String get loginFieldsRequired;
+  String get loginAuthTimeout;
+  String loginOpenBrowserFailed(String url);
+  String loginSaveFailed(Object error);
+  String loginConnectFailed(Object error);
+  String loginSavedButFailed(Object error);
+  String get loginNotNextcloud;
+  String get loginIncompleteFlow;
+  String get loginAuthFailed;
+  String get loginMissingLoginV2;
+  String get loginNeedsNoAuth;
+  String get updateNotFromApp;
+  String get updateParentNotWritable;
+  String get updateNoMacAsset;
+  String get updateNoAppInPackage;
+  String get updateBadReleaseInfo;
+  String get updateNoRelease;
+  String get updateChecksumMismatch;
+  String get updateDragToApplications;
+  String updateFailed(Object error);
+  String updateCheckFailed(Object error);
+  String get errorNotLoggedIn;
+  String get errorNeedsNetwork;
+  String get errorSavedLocally;
+  String get errorCommentQueued;
+  String errorDeleteAttachment(Object error);
+  String get errorCommentRequiresNetwork;
+  String dataTooNew(String from, int supported);
+  String get close;
+
+  // ---------------------------------------------------------------- 补充
+  String get ok;
+  String get collapse;
+  String get manageAccounts;
+  String get tapToConnect;
+  String get accountAndSettings;
+  String get newStack;
+  String get newStackEllipsis;
+  String get noStacks;
+  String get noStacksHint;
+  String get noCards;
+  String get boardLoadFailed;
+  String get boardMenu;
+  String get stackMenu;
+  String get add;
+  String get addCard;
+  String get editCard;
+  String get archiveStackCards;
+  String get renameStack;
+  String get renameStackEllipsis;
+  String get renameBoardEllipsis;
+  String get deleteBoardEllipsis;
+  String get deleteStackEllipsis;
+  String get loginWaitingTitle;
+  String get loginReopen;
+  String get loginManualTitle;
+  String get loginAppPassword;
+  String get loginConnectWithPassword;
+  String get loginFillServerHint;
+
+  // ---------------------------------------------------------------- 补充 2
+  String get currentTag;
+  String get switchAccount;
+  String get removeAccount;
+  String get aboutSection;
+  String get updateFailedPlain;
+  String get updateAllVersions;
+  String get updateNoNotes;
+  String get updateNothingChecked;
+  String get authWaitingCompact;
+  String get authorizeWithBrowser;
+  String get reopen;
+
+  // ---------------------------------------------------------------- 补充 3
+  String get cardSheetTitle;
+  String commentsHeader(int count);
+  String get pendingBadge;
+  String get reply;
+  String get deleteComment;
+  String get refreshActivity;
+  String get loading;
+  String get me;
+  String get openCardInWeb;
+  String get removeAttachment;
+
+  // ---------------------------------------------------------------- 补充 4
+  String windowTitle(String board, int count);
+
+  // ---------------------------------------------------------------- 补充 5
+  String queueOp(String area, String method);
+  String migratedPrefs(int count);
+  String get migratedBoardCache;
+
+  // ---------------------------------------------------------------- 补充 6
+  String get updateGitHubUnreachable;
+  String updateCheckHttp(int status);
+  String get updateBadFeed;
+  String get updateDownloadFailed;
+  String get updateMountFailed;
+  String get updateUnpackFailed;
+  String get updateReplaceFailed;
+}

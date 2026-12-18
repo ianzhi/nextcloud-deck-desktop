@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../core/models.dart';
+import '../i18n/strings_scope.dart';
 import '../state/providers.dart';
 import 'dialogs.dart';
 import 'theme.dart';
@@ -94,7 +95,8 @@ class _CardDetailDialogState extends ConsumerState<CardDetailDialog>
     final ok = await actions.updateCard(
       widget.board,
       card,
-      title: _title.text.trim().isEmpty ? '（无标题）' : _title.text.trim(),
+      title:
+          _title.text.trim().isEmpty ? context.s.untitled : _title.text.trim(),
       description: _description.text,
       dueDate: _due,
       clearDueDate: _due == null,
@@ -126,8 +128,8 @@ class _CardDetailDialogState extends ConsumerState<CardDetailDialog>
   Future<void> _delete() async {
     final ok = await confirm(
       context,
-      title: '删除卡片「${card.title}」？',
-      detail: '删除后无法恢复。若只是想收起来，用「归档」。',
+      title: context.s.deleteCardTitle(card.title),
+      detail: context.s.deleteCardDetail,
       danger: true,
     );
     if (!ok) return;
@@ -170,7 +172,7 @@ class _CardDetailDialogState extends ConsumerState<CardDetailDialog>
               child: Row(
                 children: [
                   Text(
-                    '卡片',
+                    context.s.cardSheetTitle,
                     style: TextStyle(
                       fontSize: DeckType.body,
                       fontWeight: FontWeight.w600,
@@ -180,12 +182,12 @@ class _CardDetailDialogState extends ConsumerState<CardDetailDialog>
                   const Spacer(),
                   IconBtn(
                     icon: Icons.open_in_new,
-                    tooltip: '在网页中打开',
+                    tooltip: context.s.openInWeb,
                     onTap: _openWeb,
                   ),
                   IconBtn(
                     icon: Icons.close,
-                    tooltip: '关闭',
+                    tooltip: context.s.close,
                     onTap: () => Navigator.of(context).pop(),
                   ),
                 ],
@@ -200,20 +202,20 @@ class _CardDetailDialogState extends ConsumerState<CardDetailDialog>
               unselectedLabelColor: DeckPalette.faint,
               indicatorColor: DeckPalette.accent,
               indicatorSize: TabBarIndicatorSize.label,
-              labelStyle:
-                  const TextStyle(fontSize: DeckType.body, fontWeight: FontWeight.w600),
+              labelStyle: const TextStyle(
+                  fontSize: DeckType.body, fontWeight: FontWeight.w600),
               unselectedLabelStyle: const TextStyle(fontSize: DeckType.body),
               tabs: [
-                const Tab(height: 36, text: '详情'),
+                Tab(height: 36, text: context.s.tabDetails),
                 Tab(
                   height: 36,
-                  text: attachmentCount > 0 ? '附件 $attachmentCount' : '附件',
+                  text: context.s.tabAttachments(attachmentCount),
                 ),
                 Tab(
                   height: 36,
-                  text: commentCount > 0 ? '评论 $commentCount' : '评论',
+                  text: context.s.tabComments(commentCount),
                 ),
-                const Tab(height: 36, text: '活动'),
+                Tab(height: 36, text: context.s.tabActivity),
               ],
             ),
             Expanded(
@@ -221,159 +223,177 @@ class _CardDetailDialogState extends ConsumerState<CardDetailDialog>
                 controller: _tabs,
                 children: [
                   SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(18, 10, 18, 8),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    TextField(
-                      controller: _title,
-                      style: TextStyle(
-                        fontSize: DeckType.title,
-                        fontWeight: FontWeight.w600,
-                        color: DeckPalette.text,
-                      ),
-                      decoration: InputDecoration(
-                        hintText: '卡片标题',
-                        hintStyle: TextStyle(color: DeckPalette.faint),
-                        border: InputBorder.none,
-                        isDense: true,
-                      ),
-                    ),
-                    const Divider(height: 16),
-                    DeckField(
-                      controller: _description,
-                      minLines: 5,
-                      maxLines: 12,
-                      hint: '描述（支持 Markdown，和网页端保持一致）',
-                    ),
-                    const SizedBox(height: 14),
-                    _Row(
-                      label: '所属列',
-                      child: DropdownButton<int>(
-                        value: _stackId,
-                        isDense: true,
-                        underline: const SizedBox.shrink(),
-                        dropdownColor: DeckPalette.surfaceHi,
-                        style: TextStyle(fontSize: DeckType.body, color: DeckPalette.text),
-                        items: [
-                          for (final stack in stacks)
-                            DropdownMenuItem(value: stack.id, child: Text(stack.title)),
-                        ],
-                        onChanged: (value) =>
-                            setState(() => _stackId = value ?? _stackId),
-                      ),
-                    ),
-                    _Row(
-                      label: '到期日',
-                      child: Row(
-                        children: [
-                          Text(
-                            _due == null
-                                ? '未设置'
-                                : '${_due!.year}/${_due!.month}/${_due!.day}',
-                            style: TextStyle(
-                              fontSize: DeckType.body,
-                              color: _due == null ? DeckPalette.faint : DeckPalette.text,
-                            ),
+                    padding: const EdgeInsets.fromLTRB(18, 10, 18, 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        TextField(
+                          controller: _title,
+                          style: TextStyle(
+                            fontSize: DeckType.title,
+                            fontWeight: FontWeight.w600,
+                            color: DeckPalette.text,
                           ),
-                          const SizedBox(width: 8),
-                          TextButton(
-                            onPressed: _pickDue,
-                            style: TextButton.styleFrom(
-                              minimumSize: const Size(0, 26),
-                              padding: const EdgeInsets.symmetric(horizontal: 8),
-                              foregroundColor: DeckPalette.accent,
-                              textStyle: const TextStyle(fontSize: DeckType.body),
-                            ),
-                            child: const Text('选择'),
+                          decoration: InputDecoration(
+                            hintText: context.s.cardTitleHint,
+                            hintStyle: TextStyle(color: DeckPalette.faint),
+                            border: InputBorder.none,
+                            isDense: true,
                           ),
-                          if (_due != null)
-                            TextButton(
-                              onPressed: () => setState(() => _due = null),
-                              style: TextButton.styleFrom(
-                                minimumSize: const Size(0, 26),
-                                padding: const EdgeInsets.symmetric(horizontal: 8),
-                                foregroundColor: DeckPalette.sub,
-                                textStyle: const TextStyle(fontSize: DeckType.body),
-                              ),
-                              child: const Text('清除'),
-                            ),
-                        ],
-                      ),
-                    ),
-                    _Row(
-                      label: '状态',
-                      child: Expanded(
-                        child: Row(
-                          children: [
-                            _isDone
-                                ? DoneChip(at: card.done ?? DateTime.now())
-                                : Text(
-                                    '未完成',
-                                    style: TextStyle(
-                                        fontSize: DeckType.body,
-                                        color: DeckPalette.faint),
-                                  ),
-                            const Spacer(),
-                            TextButton(
-                              onPressed: () =>
-                                  setState(() => _isDone = !_isDone),
-                              style: TextButton.styleFrom(
-                                minimumSize: const Size(0, 26),
-                                padding:
-                                    const EdgeInsets.symmetric(horizontal: 8),
-                                foregroundColor:
-                                    _isDone ? DeckPalette.sub : DeckPalette.ok,
-                                textStyle:
-                                    const TextStyle(fontSize: DeckType.body),
-                              ),
-                              child: Text(_isDone ? '取消完成' : '标记完成'),
-                            ),
-                          ],
                         ),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      '颜色',
-                      style: TextStyle(fontSize: DeckType.caption, color: DeckPalette.faint),
-                    ),
-                    const SizedBox(height: 6),
-                    _ColorPicker(
-                      selected: _color,
-                      onPick: (value) => setState(() => _color = value),
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      '标签',
-                      style: TextStyle(fontSize: DeckType.caption, color: DeckPalette.faint),
-                    ),
-                    const SizedBox(height: 6),
-                    if (widget.board.labels.isEmpty)
-                      Text(
-                        '这个看板还没有标签，可在网页端创建。',
-                        style: TextStyle(fontSize: DeckType.caption, color: DeckPalette.faint),
-                      )
-                    else
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: [
-                          for (final label in widget.board.labels)
-                            _LabelChip(
-                              label: label,
-                              selected: _labelIds.contains(label.id),
-                              onTap: () => setState(() {
-                                if (!_labelIds.remove(label.id)) {
-                                  _labelIds.add(label.id);
-                                }
-                              }),
+                        const Divider(height: 16),
+                        DeckField(
+                          controller: _description,
+                          minLines: 5,
+                          maxLines: 12,
+                          hint: context.s.descriptionHint,
+                        ),
+                        const SizedBox(height: 14),
+                        _Row(
+                          label: context.s.stackField,
+                          child: DropdownButton<int>(
+                            value: _stackId,
+                            isDense: true,
+                            underline: const SizedBox.shrink(),
+                            dropdownColor: DeckPalette.surfaceHi,
+                            style: TextStyle(
+                                fontSize: DeckType.body,
+                                color: DeckPalette.text),
+                            items: [
+                              for (final stack in stacks)
+                                DropdownMenuItem(
+                                    value: stack.id, child: Text(stack.title)),
+                            ],
+                            onChanged: (value) =>
+                                setState(() => _stackId = value ?? _stackId),
+                          ),
+                        ),
+                        _Row(
+                          label: context.s.dueField,
+                          child: Row(
+                            children: [
+                              Text(
+                                _due == null
+                                    ? context.s.notSet
+                                    : '${_due!.year}/${_due!.month}/${_due!.day}',
+                                style: TextStyle(
+                                  fontSize: DeckType.body,
+                                  color: _due == null
+                                      ? DeckPalette.faint
+                                      : DeckPalette.text,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              TextButton(
+                                onPressed: _pickDue,
+                                style: TextButton.styleFrom(
+                                  minimumSize: const Size(0, 26),
+                                  padding:
+                                      const EdgeInsets.symmetric(horizontal: 8),
+                                  foregroundColor: DeckPalette.accent,
+                                  textStyle:
+                                      const TextStyle(fontSize: DeckType.body),
+                                ),
+                                child: Text(context.s.pickDate),
+                              ),
+                              if (_due != null)
+                                TextButton(
+                                  onPressed: () => setState(() => _due = null),
+                                  style: TextButton.styleFrom(
+                                    minimumSize: const Size(0, 26),
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 8),
+                                    foregroundColor: DeckPalette.sub,
+                                    textStyle: const TextStyle(
+                                        fontSize: DeckType.body),
+                                  ),
+                                  child: Text(context.s.clearDate),
+                                ),
+                            ],
+                          ),
+                        ),
+                        _Row(
+                          label: context.s.statusField,
+                          child: Expanded(
+                            child: Row(
+                              children: [
+                                _isDone
+                                    ? DoneChip(at: card.done ?? DateTime.now())
+                                    : Text(
+                                        context.s.statusOpen,
+                                        style: TextStyle(
+                                            fontSize: DeckType.body,
+                                            color: DeckPalette.faint),
+                                      ),
+                                const Spacer(),
+                                TextButton(
+                                  onPressed: () =>
+                                      setState(() => _isDone = !_isDone),
+                                  style: TextButton.styleFrom(
+                                    minimumSize: const Size(0, 26),
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 8),
+                                    foregroundColor: _isDone
+                                        ? DeckPalette.sub
+                                        : DeckPalette.ok,
+                                    textStyle: const TextStyle(
+                                        fontSize: DeckType.body),
+                                  ),
+                                  child: Text(_isDone
+                                      ? context.s.markUndone
+                                      : context.s.markDone),
+                                ),
+                              ],
                             ),
-                        ],
-                      ),
-                  ],
-                ),
-              ),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          context.s.colorField,
+                          style: TextStyle(
+                              fontSize: DeckType.caption,
+                              color: DeckPalette.faint),
+                        ),
+                        const SizedBox(height: 6),
+                        _ColorPicker(
+                          selected: _color,
+                          onPick: (value) => setState(() => _color = value),
+                        ),
+                        const SizedBox(height: 10),
+                        Text(
+                          context.s.labelsField,
+                          style: TextStyle(
+                              fontSize: DeckType.caption,
+                              color: DeckPalette.faint),
+                        ),
+                        const SizedBox(height: 6),
+                        if (widget.board.labels.isEmpty)
+                          Text(
+                            context.s.noLabelsInBoard,
+                            style: TextStyle(
+                                fontSize: DeckType.caption,
+                                color: DeckPalette.faint),
+                          )
+                        else
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: [
+                              for (final label in widget.board.labels)
+                                _LabelChip(
+                                  label: label,
+                                  selected: _labelIds.contains(label.id),
+                                  onTap: () => setState(() {
+                                    if (!_labelIds.remove(label.id)) {
+                                      _labelIds.add(label.id);
+                                    }
+                                  }),
+                                ),
+                            ],
+                          ),
+                      ],
+                    ),
+                  ),
                   _AttachmentsSection(board: widget.board, card: card),
                   _CommentsSection(cardId: card.id),
                   _ActivitySection(cardId: card.id),
@@ -387,23 +407,28 @@ class _CardDetailDialogState extends ConsumerState<CardDetailDialog>
                 children: [
                   IconBtn(
                     icon: Icons.archive_outlined,
-                    tooltip: '归档卡片',
+                    tooltip: context.s.archiveCardAction,
                     onTap: _busy ? null : _archive,
                   ),
                   IconBtn(
                     icon: Icons.delete_outline,
-                    tooltip: '删除卡片',
+                    tooltip: context.s.delete,
                     color: DeckPalette.danger,
                     onTap: _busy ? null : _delete,
                   ),
                   const Spacer(),
                   TextButton(
                     onPressed: () => Navigator.of(context).pop(),
-                    child: Text('取消',
-                        style: TextStyle(fontSize: DeckType.body, color: DeckPalette.sub)),
+                    child: Text(context.s.cancel,
+                        style: TextStyle(
+                            fontSize: DeckType.body, color: DeckPalette.sub)),
                   ),
                   const SizedBox(width: 8),
-                  PrimaryButton(label: '保存', onTap: _save, busy: _busy, dense: true),
+                  PrimaryButton(
+                      label: context.s.save,
+                      onTap: _save,
+                      busy: _busy,
+                      dense: true),
                 ],
               ),
             ),
@@ -430,7 +455,8 @@ class _Row extends StatelessWidget {
             width: 64,
             child: Text(
               label,
-              style: TextStyle(fontSize: DeckType.caption, color: DeckPalette.faint),
+              style: TextStyle(
+                  fontSize: DeckType.caption, color: DeckPalette.faint),
             ),
           ),
           child,
@@ -520,13 +546,12 @@ class _ColorPicker extends StatelessWidget {
             decoration: BoxDecoration(
               borderRadius: DeckRadius.xlAll,
               border: Border.all(
-                color: selected == null
-                    ? DeckPalette.accent
-                    : DeckPalette.border,
+                color:
+                    selected == null ? DeckPalette.accent : DeckPalette.border,
               ),
             ),
             child: Text(
-              '无',
+              context.s.none,
               style: TextStyle(
                 fontSize: DeckType.caption,
                 color: selected == null ? DeckPalette.text : DeckPalette.sub,
@@ -547,9 +572,8 @@ class _ColorPicker extends StatelessWidget {
                   color: _hexColor(hex),
                   shape: BoxShape.circle,
                   border: Border.all(
-                    color: selected == hex
-                        ? DeckPalette.text
-                        : Colors.transparent,
+                    color:
+                        selected == hex ? DeckPalette.text : Colors.transparent,
                     width: 2,
                   ),
                 ),
@@ -609,8 +633,10 @@ class _CommentsSectionState extends ConsumerState<_CommentsSection> {
   Future<void> _delete(DeckComment comment) async {
     final ok = await confirm(
       context,
-      title: '删除这条评论？',
-      detail: comment.pending ? '这条评论还没发出去，删除后不会再同步。' : '删除后无法恢复。',
+      title: context.s.deleteCommentTitle,
+      detail: comment.pending
+          ? context.s.deleteCommentPendingDetail
+          : context.s.deleteCommentDetail,
       danger: true,
     );
     if (!ok) return;
@@ -638,8 +664,11 @@ class _CommentsSectionState extends ConsumerState<_CommentsSection> {
                   size: 13, color: DeckPalette.faint),
               const SizedBox(width: 6),
               Text(
-                comments.isEmpty ? '评论' : '评论（${comments.length}）',
-                style: TextStyle(fontSize: DeckType.caption, color: DeckPalette.faint),
+                comments.isEmpty
+                    ? context.s.tabComments(0)
+                    : context.s.commentsHeader(comments.length),
+                style: TextStyle(
+                    fontSize: DeckType.caption, color: DeckPalette.faint),
               ),
             ],
           ),
@@ -648,7 +677,8 @@ class _CommentsSectionState extends ConsumerState<_CommentsSection> {
               padding: const EdgeInsets.only(top: 6),
               child: Text(
                 async.error.toString(),
-                style: TextStyle(fontSize: DeckType.caption, color: DeckPalette.sub),
+                style: TextStyle(
+                    fontSize: DeckType.caption, color: DeckPalette.sub),
               ),
             ),
           const SizedBox(height: 8),
@@ -676,18 +706,20 @@ class _CommentsSectionState extends ConsumerState<_CommentsSection> {
               padding: const EdgeInsets.only(top: 6),
               child: Row(
                 children: [
-                  Text('回复 @$_replyName',
+                  Text(context.s.commentReply(_replyName!),
                       style: TextStyle(
-                          fontSize: DeckType.caption, color: DeckPalette.accent)),
+                          fontSize: DeckType.caption,
+                          color: DeckPalette.accent)),
                   const SizedBox(width: 6),
                   GestureDetector(
                     onTap: () => setState(() {
                       _replyTo = 0;
                       _replyName = null;
                     }),
-                    child: Text('取消',
+                    child: Text(context.s.cancel,
                         style: TextStyle(
-                            fontSize: DeckType.caption, color: DeckPalette.faint)),
+                            fontSize: DeckType.caption,
+                            color: DeckPalette.faint)),
                   ),
                 ],
               ),
@@ -696,7 +728,7 @@ class _CommentsSectionState extends ConsumerState<_CommentsSection> {
           DeckField(
             controller: _controller,
             maxLines: 4,
-            hint: '写下评论…',
+            hint: context.s.commentHint,
           ),
           const SizedBox(height: 6),
           Align(
@@ -709,7 +741,8 @@ class _CommentsSectionState extends ConsumerState<_CommentsSection> {
                 padding: const EdgeInsets.symmetric(horizontal: 10),
                 textStyle: const TextStyle(fontSize: DeckType.body),
               ),
-              child: Text(_sending ? '发送中…' : '发送'),
+              child: Text(
+                  _sending ? context.s.commentSending : context.s.commentSend),
             ),
           ),
         ],
@@ -731,7 +764,9 @@ class _CommentTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final name = comment.actorDisplayName.isEmpty ? '我' : comment.actorDisplayName;
+    final name = comment.actorDisplayName.isEmpty
+        ? context.s.me
+        : comment.actorDisplayName;
     return Container(
       padding: const EdgeInsets.fromLTRB(8, 7, 4, 7),
       decoration: BoxDecoration(
@@ -746,7 +781,8 @@ class _CommentTile extends StatelessWidget {
             backgroundColor: DeckPalette.accent.withOpacity(0.25),
             child: Text(
               name.characters.first.toUpperCase(),
-              style: TextStyle(fontSize: DeckType.micro, color: DeckPalette.text),
+              style:
+                  TextStyle(fontSize: DeckType.micro, color: DeckPalette.text),
             ),
           ),
           const SizedBox(width: 7),
@@ -769,7 +805,7 @@ class _CommentTile extends StatelessWidget {
                     ),
                     const SizedBox(width: 6),
                     Text(
-                      formatRelative(comment.createdAt),
+                      formatRelative(comment.createdAt, strings: context.s),
                       style: TextStyle(
                           fontSize: DeckType.micro, color: DeckPalette.faint),
                     ),
@@ -783,8 +819,10 @@ class _CommentTile extends StatelessWidget {
                           borderRadius: DeckRadius.xsAll,
                         ),
                         child: Text(
-                          '待同步',
-                          style: TextStyle(fontSize: DeckType.micro, color: DeckPalette.warn),
+                          context.s.pendingBadge,
+                          style: TextStyle(
+                              fontSize: DeckType.micro,
+                              color: DeckPalette.warn),
                         ),
                       ),
                     ],
@@ -794,7 +832,9 @@ class _CommentTile extends StatelessWidget {
                 Text(
                   comment.message,
                   style: TextStyle(
-                      fontSize: DeckType.body, color: DeckPalette.text, height: 1.45),
+                      fontSize: DeckType.body,
+                      color: DeckPalette.text,
+                      height: 1.45),
                 ),
               ],
             ),
@@ -802,13 +842,13 @@ class _CommentTile extends StatelessWidget {
           if (onReply != null)
             IconBtn(
               icon: Icons.reply,
-              tooltip: '回复',
+              tooltip: context.s.reply,
               size: 14,
               onTap: onReply,
             ),
           IconBtn(
             icon: Icons.close,
-            tooltip: '删除评论',
+            tooltip: context.s.deleteComment,
             size: 14,
             onTap: onDelete,
           ),
@@ -839,13 +879,13 @@ class _ActivitySection extends ConsumerWidget {
             children: [
               Icon(Icons.history, size: 13, color: DeckPalette.faint),
               const SizedBox(width: 6),
-              Text('活动',
-                  style:
-                      TextStyle(fontSize: DeckType.caption, color: DeckPalette.faint)),
+              Text(context.s.tabActivity,
+                  style: TextStyle(
+                      fontSize: DeckType.caption, color: DeckPalette.faint)),
               const Spacer(),
               IconBtn(
                 icon: Icons.refresh,
-                tooltip: '刷新活动',
+                tooltip: context.s.refreshActivity,
                 size: 13,
                 onTap: () => ref.invalidate(activityProvider),
               ),
@@ -853,16 +893,19 @@ class _ActivitySection extends ConsumerWidget {
           ),
           const SizedBox(height: 6),
           if (async.isLoading && all.isEmpty)
-            Text('读取中…',
-                style: TextStyle(fontSize: DeckType.caption, color: DeckPalette.faint))
+            Text(context.s.loading,
+                style: TextStyle(
+                    fontSize: DeckType.caption, color: DeckPalette.faint))
           else if (async.hasError)
             Text(
-              '活动需要联网（${async.error}）',
-              style: TextStyle(fontSize: DeckType.caption, color: DeckPalette.faint),
+              context.s.activityNeedsNetwork,
+              style: TextStyle(
+                  fontSize: DeckType.caption, color: DeckPalette.faint),
             )
           else if (mine.isEmpty)
-            Text('这张卡片还没有活动记录。',
-                style: TextStyle(fontSize: DeckType.caption, color: DeckPalette.faint))
+            Text(context.s.activityEmpty,
+                style: TextStyle(
+                    fontSize: DeckType.caption, color: DeckPalette.faint))
           else
             for (final item in mine.take(20))
               Padding(
@@ -872,8 +915,8 @@ class _ActivitySection extends ConsumerWidget {
                   children: [
                     Padding(
                       padding: const EdgeInsets.only(top: 3),
-                      child: Icon(Icons.circle,
-                          size: 5, color: DeckPalette.faint),
+                      child:
+                          Icon(Icons.circle, size: 5, color: DeckPalette.faint),
                     ),
                     const SizedBox(width: 7),
                     Expanded(
@@ -887,7 +930,7 @@ class _ActivitySection extends ConsumerWidget {
                     ),
                     const SizedBox(width: 6),
                     Text(
-                      formatRelative(item.datetime),
+                      formatRelative(item.datetime, strings: context.s),
                       style: TextStyle(
                           fontSize: DeckType.micro, color: DeckPalette.faint),
                     ),
@@ -923,12 +966,14 @@ class _AttachmentsSection extends ConsumerWidget {
   ) async {
     final ok = await confirm(
       context,
-      title: '移除附件「${attachment.fileName}」？',
-      detail: '只是把这个文件从卡片上摘下来，网盘里的文件不会被删除。',
+      title: context.s.removeAttachmentTitle(attachment.fileName),
+      detail: context.s.removeAttachmentDetail,
       danger: true,
     );
     if (!ok) return;
-    await ref.read(deckActionsProvider).deleteAttachment(board, card, attachment);
+    await ref
+        .read(deckActionsProvider)
+        .deleteAttachment(board, card, attachment);
   }
 
   @override
@@ -944,13 +989,14 @@ class _AttachmentsSection extends ConsumerWidget {
           Row(
             children: [
               Text(
-                items.isEmpty ? '附件' : '附件（${items.length}）',
-                style: TextStyle(fontSize: DeckType.caption, color: DeckPalette.faint),
+                context.s.tabAttachments(items.length),
+                style: TextStyle(
+                    fontSize: DeckType.caption, color: DeckPalette.faint),
               ),
               const Spacer(),
               IconBtn(
                 icon: Icons.refresh,
-                tooltip: '刷新附件',
+                tooltip: context.s.refresh,
                 size: 13,
                 onTap: () => ref.invalidate(attachmentsProvider(card.id)),
               ),
@@ -960,8 +1006,9 @@ class _AttachmentsSection extends ConsumerWidget {
           if (async.isLoading && items.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Text('读取中…',
-                  style: TextStyle(fontSize: DeckType.caption, color: DeckPalette.faint)),
+              child: Text(context.s.loading,
+                  style: TextStyle(
+                      fontSize: DeckType.caption, color: DeckPalette.faint)),
             )
           else if (async.hasError)
             Container(
@@ -971,8 +1018,9 @@ class _AttachmentsSection extends ConsumerWidget {
                 borderRadius: DeckRadius.smAll,
               ),
               child: Text(
-                '读不到附件：${async.error}',
-                style: TextStyle(fontSize: DeckType.caption, color: DeckPalette.sub),
+                context.s.attachmentsError(async.error ?? ''),
+                style: TextStyle(
+                    fontSize: DeckType.caption, color: DeckPalette.sub),
               ),
             )
           else if (items.isEmpty)
@@ -986,13 +1034,15 @@ class _AttachmentsSection extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '这张卡片还没有附件。',
-                    style: TextStyle(fontSize: DeckType.body, color: DeckPalette.sub),
+                    context.s.attachmentsEmpty,
+                    style: TextStyle(
+                        fontSize: DeckType.body, color: DeckPalette.sub),
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Deck 的上传要选网盘文件，目前还在网页端添加：',
-                    style: TextStyle(fontSize: DeckType.caption, color: DeckPalette.faint),
+                    context.s.uploadNeedsWebHint,
+                    style: TextStyle(
+                        fontSize: DeckType.caption, color: DeckPalette.faint),
                   ),
                   const SizedBox(height: 6),
                   TextButton(
@@ -1003,7 +1053,7 @@ class _AttachmentsSection extends ConsumerWidget {
                       foregroundColor: DeckPalette.accent,
                       textStyle: const TextStyle(fontSize: DeckType.caption),
                     ),
-                    child: const Text('在网页端打开这张卡片'),
+                    child: Text(context.s.openCardInWeb),
                   ),
                 ],
               ),
@@ -1033,11 +1083,12 @@ class _AttachmentsSection extends ConsumerWidget {
                         children: [
                           Text(
                             attachment.fileName.isEmpty
-                                ? '附件 #${attachment.id}'
+                                ? context.s.attachmentLabel(attachment.id)
                                 : attachment.fileName,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                                fontSize: DeckType.body, color: DeckPalette.text),
+                                fontSize: DeckType.body,
+                                color: DeckPalette.text),
                           ),
                           if (attachment.path != null ||
                               attachment.size != null)
@@ -1049,20 +1100,21 @@ class _AttachmentsSection extends ConsumerWidget {
                               ].join(' · '),
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                  fontSize: DeckType.micro, color: DeckPalette.faint),
+                                  fontSize: DeckType.micro,
+                                  color: DeckPalette.faint),
                             ),
                         ],
                       ),
                     ),
                     IconBtn(
                       icon: Icons.open_in_new,
-                      tooltip: '在网页中打开',
+                      tooltip: context.s.openInWeb,
                       size: 14,
                       onTap: () => _open(context, ref),
                     ),
                     IconBtn(
                       icon: Icons.close,
-                      tooltip: '移除附件',
+                      tooltip: context.s.removeAttachment,
                       size: 14,
                       onTap: () => _delete(context, ref, attachment),
                     ),

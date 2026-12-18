@@ -10,6 +10,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../core/models.dart';
+import '../i18n/deck_strings.dart';
+import '../i18n/strings_scope.dart';
 import '../state/providers.dart';
 import 'card_detail.dart';
 import 'dialogs.dart';
@@ -25,10 +27,10 @@ class BoardView extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final boardId = ref.watch(currentBoardIdProvider);
     if (boardId == null) {
-      return const EmptyHint(
+      return EmptyHint(
         icon: Icons.dashboard_customize_outlined,
-        title: '选择一个看板',
-        detail: '左侧是你在 Nextcloud Deck 里的看板。',
+        title: context.s.selectBoard,
+        detail: context.s.selectBoardHint,
       );
     }
 
@@ -46,10 +48,10 @@ class BoardView extends ConsumerWidget {
       ),
       error: (e, _) => EmptyHint(
         icon: Icons.cloud_off_outlined,
-        title: '打开看板失败',
+        title: context.s.boardLoadFailed,
         detail: '$e',
         action: PrimaryButton(
-          label: '重试',
+          label: context.s.retry,
           dense: true,
           onTap: () {
             ref.read(panelErrorProvider.notifier).state = null;
@@ -59,9 +61,9 @@ class BoardView extends ConsumerWidget {
       ),
       data: (board) {
         if (board == null) {
-          return const EmptyHint(
+          return EmptyHint(
             icon: Icons.dashboard_customize_outlined,
-            title: '选择一个看板',
+            title: context.s.selectBoard,
           );
         }
         return _BoardBody(board: board);
@@ -109,18 +111,20 @@ class _BoardBody extends ConsumerWidget {
               ),
               const SizedBox(width: 8),
               Text(
-                '${stacks.length} 列 · ${board.activeCardCount} 张卡片',
-                style: TextStyle(fontSize: DeckType.caption, color: DeckPalette.faint),
+                context.s.columnsAndCards(stacks.length, board.activeCardCount),
+                style: TextStyle(
+                    fontSize: DeckType.caption, color: DeckPalette.faint),
               ),
               if (board.archived) ...[
                 const SizedBox(width: 8),
-                Text('已归档',
-                    style: TextStyle(fontSize: DeckType.caption, color: DeckPalette.warn)),
+                Text(context.s.archived,
+                    style: TextStyle(
+                        fontSize: DeckType.caption, color: DeckPalette.warn)),
               ],
               const Spacer(),
               IconBtn(
                 icon: Icons.refresh,
-                tooltip: '刷新',
+                tooltip: context.s.refresh,
                 onTap: () async {
                   ref.read(panelErrorProvider.notifier).state = null;
                   // 先补发离线操作，再拉最新数据，顺序反了会把旧数据盖回去。
@@ -132,7 +136,7 @@ class _BoardBody extends ConsumerWidget {
               ),
               IconBtn(
                 icon: Icons.open_in_new,
-                tooltip: '在网页中打开看板',
+                tooltip: context.s.openBoardInWeb,
                 onTap: () async {
                   if (client == null) return;
                   final uri = Uri.parse(client.boardWebUrl(board.id));
@@ -149,10 +153,10 @@ class _BoardBody extends ConsumerWidget {
           child: stacks.isEmpty
               ? EmptyHint(
                   icon: Icons.view_column_outlined,
-                  title: '这个看板还没有列',
-                  detail: 'Deck 里的一列就是一个 Stack。',
+                  title: context.s.noStacks,
+                  detail: context.s.noStacksHint,
                   action: PrimaryButton(
-                    label: '新建列',
+                    label: context.s.newStack,
                     dense: true,
                     onTap: () => _newStack(context, ref, board),
                   ),
@@ -314,10 +318,11 @@ class _SyncBar extends ConsumerWidget {
 
   static String _ago(DateTime time) {
     final diff = DateTime.now().difference(time);
-    if (diff.inMinutes < 1) return '刚刚';
-    if (diff.inMinutes < 60) return '${diff.inMinutes} 分钟前';
-    if (diff.inHours < 24) return '${diff.inHours} 小时前';
-    return '${diff.inDays} 天前';
+    final s = DeckStrings.current;
+    if (diff.inMinutes < 1) return s.justNow;
+    if (diff.inMinutes < 60) return s.minutesAgo(diff.inMinutes);
+    if (diff.inHours < 24) return s.hoursAgo(diff.inHours);
+    return s.daysAgo(diff.inDays);
   }
 
   @override
@@ -327,20 +332,22 @@ class _SyncBar extends ConsumerWidget {
 
     final last = sync.lastSyncedAt;
     final parts = <String>[
-      if (sync.offline) '离线 · 显示本地缓存',
-      if (last != null) '上次同步 ${_ago(last)}',
-      if (sync.pending > 0) '${sync.pending} 项待同步',
+      if (sync.offline) DeckStrings.current.offlineShowingCache,
+      if (last != null) DeckStrings.current.lastSync(_ago(last)),
+      if (sync.pending > 0) DeckStrings.current.pendingSync(sync.pending),
     ];
 
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(14, 5, 8, 5),
-      color: (sync.offline ? DeckPalette.warn : DeckPalette.sub)
-          .withOpacity(0.10),
+      color:
+          (sync.offline ? DeckPalette.warn : DeckPalette.sub).withOpacity(0.10),
       child: Row(
         children: [
           Icon(
-            sync.offline ? Icons.cloud_off_outlined : Icons.sync_problem_outlined,
+            sync.offline
+                ? Icons.cloud_off_outlined
+                : Icons.sync_problem_outlined,
             size: 13,
             color: sync.offline ? DeckPalette.warn : DeckPalette.sub,
           ),
@@ -348,7 +355,8 @@ class _SyncBar extends ConsumerWidget {
           Expanded(
             child: Text(
               parts.join(' · '),
-              style: TextStyle(fontSize: DeckType.caption, color: DeckPalette.sub),
+              style:
+                  TextStyle(fontSize: DeckType.caption, color: DeckPalette.sub),
             ),
           ),
           if (sync.flushing)
@@ -369,7 +377,8 @@ class _SyncBar extends ConsumerWidget {
                 minimumSize: const Size(0, 24),
                 padding: const EdgeInsets.symmetric(horizontal: 8),
               ),
-              child: const Text('立即同步', style: TextStyle(fontSize: DeckType.caption)),
+              child: Text(DeckStrings.current.syncNow,
+                  style: const TextStyle(fontSize: DeckType.caption)),
             ),
         ],
       ),
@@ -385,7 +394,7 @@ class _BoardMenu extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return PopupMenuButton<String>(
-      tooltip: '看板操作',
+      tooltip: context.s.boardMenu,
       color: DeckPalette.surfaceHi,
       icon: Icon(Icons.more_horiz, size: 16, color: DeckPalette.sub),
       onSelected: (value) async {
@@ -394,30 +403,42 @@ class _BoardMenu extends ConsumerWidget {
           case 'stack':
             await _newStack(context, ref, board);
           case 'rename':
-            final name = await promptText(context, title: '重命名看板', initial: board.title);
+            final name = await promptText(context,
+                title: context.s.renameBoard, initial: board.title);
             if (name != null) await actions.renameBoard(board, name);
           case 'delete':
             final ok = await confirm(
               context,
-              title: '删除看板「${board.title}」？',
-              detail: '看板里的所有列和卡片都会一起删除，无法撤销。',
+              title: context.s.deleteBoardTitle(board.title),
+              detail: context.s.deleteBoardDetail,
               danger: true,
             );
             if (ok) await actions.deleteBoard(board);
         }
       },
-      itemBuilder: (context) => const [
-        PopupMenuItem(value: 'stack', height: 34, child: Text('新建列…')),
-        PopupMenuItem(value: 'rename', height: 34, child: Text('重命名看板…')),
-        PopupMenuDivider(),
-        PopupMenuItem(value: 'delete', height: 34, child: Text('删除看板…')),
+      itemBuilder: (context) => [
+        PopupMenuItem(
+            value: 'stack',
+            height: 34,
+            child: Text(context.s.newStackEllipsis)),
+        PopupMenuItem(
+            value: 'rename',
+            height: 34,
+            child: Text(context.s.renameBoardEllipsis)),
+        const PopupMenuDivider(),
+        PopupMenuItem(
+            value: 'delete',
+            height: 34,
+            child: Text(context.s.deleteBoardEllipsis)),
       ],
     );
   }
 }
 
-Future<void> _newStack(BuildContext context, WidgetRef ref, DeckBoard board) async {
-  final name = await promptText(context, title: '新建列', hint: '列名，例如「待办」「进行中」');
+Future<void> _newStack(
+    BuildContext context, WidgetRef ref, DeckBoard board) async {
+  final name = await promptText(context,
+      title: context.s.newStack, hint: context.s.stackNameHint);
   if (name == null) return;
   await ref.read(deckActionsProvider).createStack(board, name);
 }
@@ -437,7 +458,8 @@ class _AddStackTile extends StatelessWidget {
           builder: (context, ref, _) => TextButton.icon(
             onPressed: () => _newStack(context, ref, board),
             icon: const Icon(Icons.add, size: 15),
-            label: const Text('新建列', style: TextStyle(fontSize: DeckType.body)),
+            label: Text(context.s.newStack,
+                style: const TextStyle(fontSize: DeckType.body)),
             style: TextButton.styleFrom(
               foregroundColor: DeckPalette.sub,
               backgroundColor: DeckPalette.surface.withOpacity(0.5),
@@ -489,7 +511,9 @@ class _StackColumnState extends ConsumerState<_StackColumn> {
     _composerFocus.addListener(() {
       // 点走、切到别的列、按 Esc 都会让这里失焦。输入框里没内容就收起，
       // 免得一列一直停在输入状态。
-      if (!_composerFocus.hasFocus && _composing && _controller.text.trim().isEmpty) {
+      if (!_composerFocus.hasFocus &&
+          _composing &&
+          _controller.text.trim().isEmpty) {
         setState(() => _composing = false);
       }
     });
@@ -516,7 +540,8 @@ class _StackColumnState extends ConsumerState<_StackColumn> {
     // 触控板的横向滑动交给外层 ListView。
     if (dy == 0 || event.scrollDelta.dx != 0) return;
 
-    final position = _cardsController.hasClients ? _cardsController.position : null;
+    final position =
+        _cardsController.hasClients ? _cardsController.position : null;
     final canScroll = position != null &&
         position.maxScrollExtent > 0 &&
         (dy > 0
@@ -527,7 +552,8 @@ class _StackColumnState extends ConsumerState<_StackColumn> {
     final overList = listBox != null &&
         listBox.attached &&
         listBox.size.height > 0 &&
-        (listBox.localToGlobal(Offset.zero) & listBox.size).contains(event.position);
+        (listBox.localToGlobal(Offset.zero) & listBox.size)
+            .contains(event.position);
 
     if (overList) {
       // 指针在列表上：能滚就是 ListView 的活儿，别重复滚。
@@ -558,7 +584,8 @@ class _StackColumnState extends ConsumerState<_StackColumn> {
     final title = _controller.text.trim();
     if (title.isEmpty || _busy) return;
     setState(() => _busy = true);
-    final ok = await ref.read(deckActionsProvider).createCard(widget.stack, title);
+    final ok =
+        await ref.read(deckActionsProvider).createCard(widget.stack, title);
     if (!mounted) return;
     setState(() => _busy = false);
     if (ok) {
@@ -604,7 +631,8 @@ class _StackColumnState extends ConsumerState<_StackColumn> {
           ),
           Text(
             '${cards.length}',
-            style: TextStyle(fontSize: DeckType.micro, color: DeckPalette.faint),
+            style:
+                TextStyle(fontSize: DeckType.micro, color: DeckPalette.faint),
           ),
           const SizedBox(width: 2),
           _StackMenu(board: widget.board, stack: widget.stack),
@@ -677,8 +705,9 @@ class _StackColumnState extends ConsumerState<_StackColumn> {
           child: cards.isEmpty && !_composing
               ? Center(
                   child: Text(
-                    '暂无卡片',
-                    style: TextStyle(fontSize: DeckType.caption, color: DeckPalette.faint),
+                    context.s.noCards,
+                    style: TextStyle(
+                        fontSize: DeckType.caption, color: DeckPalette.faint),
                   ),
                 )
               : ListView.builder(
@@ -707,7 +736,8 @@ class _StackColumnState extends ConsumerState<_StackColumn> {
           // Esc 收起：内联输入框里回车是提交，退出只能靠 Esc / 关闭按钮 / 点别处。
           ? CallbackShortcuts(
               bindings: {
-                const SingleActivator(LogicalKeyboardKey.escape): _cancelCompose,
+                const SingleActivator(LogicalKeyboardKey.escape):
+                    _cancelCompose,
               },
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -720,19 +750,19 @@ class _StackColumnState extends ConsumerState<_StackColumn> {
                       focusNode: _composerFocus,
                       autofocus: true,
                       dense: true,
-                      hint: '卡片标题，回车添加',
+                      hint: context.s.addCardHint,
                       onSubmitted: (_) => _submit(),
                     ),
                   ),
                   const SizedBox(width: 4),
                   IconBtn(
                     icon: Icons.check,
-                    tooltip: '添加',
+                    tooltip: context.s.add,
                     onTap: _busy ? null : _submit,
                   ),
                   IconBtn(
                     icon: Icons.close,
-                    tooltip: '收起（Esc）',
+                    tooltip: context.s.collapseComposer,
                     onTap: _cancelCompose,
                   ),
                 ],
@@ -744,7 +774,8 @@ class _StackColumnState extends ConsumerState<_StackColumn> {
                 _composerFocus.requestFocus();
               },
               icon: const Icon(Icons.add, size: 14),
-              label: const Text('添加卡片', style: TextStyle(fontSize: DeckType.caption)),
+              label: Text(context.s.addCard,
+                  style: const TextStyle(fontSize: DeckType.caption)),
               style: TextButton.styleFrom(
                 foregroundColor: DeckPalette.sub,
                 alignment: Alignment.centerLeft,
@@ -766,7 +797,8 @@ class _ColumnGhost extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cards = stack.activeCards;
-    final height = size.height.isFinite && size.height > 80 ? size.height : 320.0;
+    final height =
+        size.height.isFinite && size.height > 80 ? size.height : 320.0;
     return Material(
       color: Colors.transparent,
       child: Opacity(
@@ -804,8 +836,8 @@ class _ColumnGhost extends StatelessWidget {
                     ),
                     Text(
                       '${cards.length}',
-                      style:
-                          TextStyle(fontSize: DeckType.micro, color: DeckPalette.faint),
+                      style: TextStyle(
+                          fontSize: DeckType.micro, color: DeckPalette.faint),
                     ),
                   ],
                 ),
@@ -859,7 +891,7 @@ class _StackMenu extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return PopupMenuButton<String>(
-      tooltip: '列操作',
+      tooltip: context.s.stackMenu,
       color: DeckPalette.surfaceHi,
       padding: EdgeInsets.zero,
       icon: Icon(Icons.more_horiz, size: 15, color: DeckPalette.faint),
@@ -868,30 +900,39 @@ class _StackMenu extends ConsumerWidget {
         switch (value) {
           case 'rename':
             final name = await promptText(context,
-                title: '重命名列', initial: stack.title);
+                title: context.s.renameStack, initial: stack.title);
             if (name != null) await actions.renameStack(board, stack, name);
           case 'archive':
             final ok = await confirm(
               context,
-              title: '归档「${stack.title}」里的所有卡片？',
-              detail: '列本身保留，卡片会从看板上消失（可在网页里查看归档）。',
+              title: context.s.archiveStackTitle(stack.title),
+              detail: context.s.archiveStackDetail,
             );
             if (ok) await actions.archiveStackCards(board, stack);
           case 'delete':
             final ok = await confirm(
               context,
-              title: '删除列「${stack.title}」？',
-              detail: '列里的卡片会一起删除，无法撤销。',
+              title: context.s.deleteStackTitle(stack.title),
+              detail: context.s.deleteStackDetail,
               danger: true,
             );
             if (ok) await actions.deleteStack(board, stack);
         }
       },
-      itemBuilder: (context) => const [
-        PopupMenuItem(value: 'rename', height: 34, child: Text('重命名列…')),
-        PopupMenuItem(value: 'archive', height: 34, child: Text('归档列内卡片')),
-        PopupMenuDivider(),
-        PopupMenuItem(value: 'delete', height: 34, child: Text('删除列…')),
+      itemBuilder: (context) => [
+        PopupMenuItem(
+            value: 'rename',
+            height: 34,
+            child: Text(context.s.renameStackEllipsis)),
+        PopupMenuItem(
+            value: 'archive',
+            height: 34,
+            child: Text(context.s.archiveStackCards)),
+        const PopupMenuDivider(),
+        PopupMenuItem(
+            value: 'delete',
+            height: 34,
+            child: Text(context.s.deleteStackEllipsis)),
       ],
     );
   }
@@ -935,136 +976,154 @@ class _CardTile extends ConsumerWidget {
                     ),
             ),
             child: Padding(
-            padding: const EdgeInsets.fromLTRB(10, 8, 4, 8),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        card.title.isEmpty ? '（无标题）' : card.title,
-                        style: TextStyle(
-                          fontSize: DeckType.body,
-                          color: card.isDone ? DeckPalette.faint : DeckPalette.text,
-                          // 完成态和 Deck 网页端一致：标题划线 + 淡化。
-                          decoration: card.isDone ? TextDecoration.lineThrough : null,
-                          decorationColor: DeckPalette.faint,
-                        ),
-                      ),
-                      if (card.description.trim().isNotEmpty) ...[
-                        const SizedBox(height: 3),
+              padding: const EdgeInsets.fromLTRB(10, 8, 4, 8),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
                         Text(
-                          card.description.replaceAll(RegExp(r'\s+'), ' ').trim(),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
+                          card.title.isEmpty ? context.s.untitled : card.title,
                           style: TextStyle(
-                            fontSize: DeckType.caption,
+                            fontSize: DeckType.body,
                             color: card.isDone
-                                ? DeckPalette.faint.withOpacity(0.65)
-                                : DeckPalette.faint,
+                                ? DeckPalette.faint
+                                : DeckPalette.text,
+                            // 完成态和 Deck 网页端一致：标题划线 + 淡化。
+                            decoration:
+                                card.isDone ? TextDecoration.lineThrough : null,
+                            decorationColor: DeckPalette.faint,
                           ),
                         ),
-                      ],
-                      if (card.isDone ||
-                          card.labels.isNotEmpty ||
-                          card.dueDate != null) ...[
-                        const SizedBox(height: 6),
-                        Wrap(
-                          spacing: 5,
-                          runSpacing: 4,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            if (card.isDone) DoneChip(at: card.done),
-                            if (card.dueDate != null)
-                              DueChip(due: card.dueDate!, done: card.isDone),
-                            LabelDots(labels: card.labels),
-                          ],
-                        ),
-                      ],
-                      if (card.commentCount > 0 || card.attachmentCount > 0) ...[
-                        const SizedBox(height: 5),
-                        Row(
-                          children: [
-                            if (card.commentCount > 0) ...[
-                              Icon(Icons.mode_comment_outlined,
-                                  size: 10, color: DeckPalette.faint),
-                              const SizedBox(width: 2),
-                              Text('${card.commentCount}',
-                                  style: TextStyle(
-                                      fontSize: DeckType.micro, color: DeckPalette.faint)),
-                              const SizedBox(width: 8),
+                        if (card.description.trim().isNotEmpty) ...[
+                          const SizedBox(height: 3),
+                          Text(
+                            card.description
+                                .replaceAll(RegExp(r'\s+'), ' ')
+                                .trim(),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: DeckType.caption,
+                              color: card.isDone
+                                  ? DeckPalette.faint.withOpacity(0.65)
+                                  : DeckPalette.faint,
+                            ),
+                          ),
+                        ],
+                        if (card.isDone ||
+                            card.labels.isNotEmpty ||
+                            card.dueDate != null) ...[
+                          const SizedBox(height: 6),
+                          Wrap(
+                            spacing: 5,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              if (card.isDone) DoneChip(at: card.done),
+                              if (card.dueDate != null)
+                                DueChip(due: card.dueDate!, done: card.isDone),
+                              LabelDots(labels: card.labels),
                             ],
-                            if (card.attachmentCount > 0) ...[
-                              Icon(Icons.attach_file,
-                                  size: 10, color: DeckPalette.faint),
-                              const SizedBox(width: 2),
-                              Text('${card.attachmentCount}',
-                                  style: TextStyle(
-                                      fontSize: DeckType.micro, color: DeckPalette.faint)),
+                          ),
+                        ],
+                        if (card.commentCount > 0 ||
+                            card.attachmentCount > 0) ...[
+                          const SizedBox(height: 5),
+                          Row(
+                            children: [
+                              if (card.commentCount > 0) ...[
+                                Icon(Icons.mode_comment_outlined,
+                                    size: 10, color: DeckPalette.faint),
+                                const SizedBox(width: 2),
+                                Text('${card.commentCount}',
+                                    style: TextStyle(
+                                        fontSize: DeckType.micro,
+                                        color: DeckPalette.faint)),
+                                const SizedBox(width: 8),
+                              ],
+                              if (card.attachmentCount > 0) ...[
+                                Icon(Icons.attach_file,
+                                    size: 10, color: DeckPalette.faint),
+                                const SizedBox(width: 2),
+                                Text('${card.attachmentCount}',
+                                    style: TextStyle(
+                                        fontSize: DeckType.micro,
+                                        color: DeckPalette.faint)),
+                              ],
                             ],
-                          ],
-                        ),
+                          ),
+                        ],
                       ],
+                    ),
+                  ),
+                  PopupMenuButton<String>(
+                    tooltip: context.s.cardMenu,
+                    color: DeckPalette.surfaceHi,
+                    padding: EdgeInsets.zero,
+                    icon: Icon(Icons.more_vert,
+                        size: 14, color: DeckPalette.faint),
+                    onSelected: (value) async {
+                      switch (value) {
+                        case 'edit':
+                          await showCardDetail(context,
+                              board: board, card: card);
+                        case 'done':
+                          await actions.setCardDone(board, card, !card.isDone);
+                        case 'archive':
+                          await actions.archiveCard(board, card);
+                        case 'delete':
+                          final ok = await confirm(
+                            context,
+                            title: context.s.deleteCardTitle(card.title),
+                            detail: context.s.deleteCardDetail,
+                            danger: true,
+                          );
+                          if (ok) await actions.deleteCard(board, card);
+                        default:
+                          if (value.startsWith('move:')) {
+                            final stackId = int.parse(value.substring(5));
+                            final target = board.stackById(stackId);
+                            if (target != null) {
+                              await actions.moveCard(board, card, target);
+                            }
+                          }
+                      }
+                    },
+                    itemBuilder: (context) => [
+                      PopupMenuItem(
+                          value: 'edit',
+                          height: 34,
+                          child: Text(context.s.editCard)),
+                      PopupMenuItem(
+                        value: 'done',
+                        height: 34,
+                        child: Text(card.isDone
+                            ? context.s.markUndone
+                            : context.s.markDone),
+                      ),
+                      for (final stack in board.activeStacks)
+                        PopupMenuItem(
+                          value: 'move:${stack.id}',
+                          height: 34,
+                          enabled: stack.id != card.stackId,
+                          child: Text(context.s.moveToStack(stack.title)),
+                        ),
+                      const PopupMenuDivider(),
+                      PopupMenuItem(
+                          value: 'archive',
+                          height: 34,
+                          child: Text(context.s.archive)),
+                      PopupMenuItem(
+                          value: 'delete',
+                          height: 34,
+                          child: Text(context.s.delete)),
                     ],
                   ),
-                ),
-                PopupMenuButton<String>(
-                  tooltip: '卡片操作',
-                  color: DeckPalette.surfaceHi,
-                  padding: EdgeInsets.zero,
-                  icon: Icon(Icons.more_vert, size: 14, color: DeckPalette.faint),
-                  onSelected: (value) async {
-                    switch (value) {
-                      case 'edit':
-                        await showCardDetail(context, board: board, card: card);
-                      case 'done':
-                        await actions.setCardDone(board, card, !card.isDone);
-                      case 'archive':
-                        await actions.archiveCard(board, card);
-                      case 'delete':
-                        final ok = await confirm(
-                          context,
-                          title: '删除卡片「${card.title}」？',
-                          detail: '删除后无法恢复。若只是想收起来，用「归档」。',
-                          danger: true,
-                        );
-                        if (ok) await actions.deleteCard(board, card);
-                      default:
-                        if (value.startsWith('move:')) {
-                          final stackId = int.parse(value.substring(5));
-                          final target = board.stackById(stackId);
-                          if (target != null) {
-                            await actions.moveCard(board, card, target);
-                          }
-                        }
-                    }
-                  },
-                  itemBuilder: (context) => [
-                    const PopupMenuItem(
-                        value: 'edit', height: 34, child: Text('编辑卡片')),
-                    PopupMenuItem(
-                      value: 'done',
-                      height: 34,
-                      child: Text(card.isDone ? '取消完成' : '标记完成'),
-                    ),
-                    for (final stack in board.activeStacks)
-                      PopupMenuItem(
-                        value: 'move:${stack.id}',
-                        height: 34,
-                        enabled: stack.id != card.stackId,
-                        child: Text('移动到「${stack.title}」'),
-                      ),
-                    const PopupMenuDivider(),
-                    const PopupMenuItem(
-                        value: 'archive', height: 34, child: Text('归档')),
-                    const PopupMenuItem(
-                        value: 'delete', height: 34, child: Text('删除')),
-                  ],
-                ),
-              ],
-            ),
+                ],
+              ),
             ),
           ),
         ),

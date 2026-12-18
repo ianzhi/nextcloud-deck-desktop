@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/models.dart';
+import '../i18n/strings_scope.dart';
 import '../state/providers.dart';
 import 'avatar.dart';
 import 'theme.dart';
@@ -78,7 +79,7 @@ class _SidebarState extends ConsumerState<Sidebar> {
             child: Row(
               children: [
                 Text(
-                  '看板',
+                  context.s.boards,
                   style: TextStyle(
                     fontSize: DeckType.label,
                     fontWeight: FontWeight.w700,
@@ -89,14 +90,15 @@ class _SidebarState extends ConsumerState<Sidebar> {
                 boardsAsync.maybeWhen(
                   data: (boards) => Text(
                     '${boards.length}',
-                    style: TextStyle(fontSize: DeckType.caption, color: DeckPalette.faint),
+                    style: TextStyle(
+                        fontSize: DeckType.caption, color: DeckPalette.faint),
                   ),
                   orElse: () => const SizedBox.shrink(),
                 ),
                 const Spacer(),
                 IconBtn(
                   icon: Icons.refresh,
-                  tooltip: '刷新看板列表',
+                  tooltip: context.s.refreshBoards,
                   onTap: () async {
                     ref.read(panelErrorProvider.notifier).state = null;
                     await ref.read(syncControllerProvider.notifier).flush();
@@ -106,7 +108,7 @@ class _SidebarState extends ConsumerState<Sidebar> {
                 ),
                 IconBtn(
                   icon: Icons.add,
-                  tooltip: '新建看板',
+                  tooltip: context.s.newBoard,
                   onTap: () => setState(() => _creating = !_creating),
                 ),
               ],
@@ -117,14 +119,15 @@ class _SidebarState extends ConsumerState<Sidebar> {
               padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
               child: CallbackShortcuts(
                 bindings: {
-                  const SingleActivator(LogicalKeyboardKey.escape): _cancelCreate,
+                  const SingleActivator(LogicalKeyboardKey.escape):
+                      _cancelCreate,
                 },
                 child: DeckField(
                   controller: _controller,
                   focusNode: _createFocus,
                   autofocus: true,
                   dense: true,
-                  hint: '新看板名称，回车创建',
+                  hint: context.s.newBoardHint,
                   onSubmitted: (_) => _create(),
                 ),
               ),
@@ -142,19 +145,21 @@ class _SidebarState extends ConsumerState<Sidebar> {
                 padding: const EdgeInsets.all(14),
                 child: Text(
                   '$e',
-                  style: TextStyle(fontSize: DeckType.caption, color: DeckPalette.danger),
+                  style: TextStyle(
+                      fontSize: DeckType.caption, color: DeckPalette.danger),
                 ),
               ),
               data: (boards) {
                 if (boards.isEmpty) {
-                  return const EmptyHint(
+                  return EmptyHint(
                     icon: Icons.dashboard_outlined,
-                    title: '还没有看板',
-                    detail: '点右上角 + 建一个，或去网页里创建。',
+                    title: context.s.boardsEmpty,
+                    detail: context.s.boardsEmptyHint,
                   );
                 }
                 return ListView.builder(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   itemCount: boards.length,
                   itemBuilder: (context, index) => _BoardTile(
                     board: boards[index],
@@ -211,13 +216,15 @@ class AccountSwitcher extends ConsumerWidget {
                       account.label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: DeckType.body, color: DeckPalette.text),
+                      style: TextStyle(
+                          fontSize: DeckType.body, color: DeckPalette.text),
                     ),
                     Text(
                       account.host,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: DeckType.micro, color: DeckPalette.faint),
+                      style: TextStyle(
+                          fontSize: DeckType.micro, color: DeckPalette.faint),
                     ),
                   ],
                 ),
@@ -233,9 +240,12 @@ class AccountSwitcher extends ConsumerWidget {
         height: 40,
         child: Row(
           children: [
-            Icon(Icons.person_add_alt_1_outlined, size: 15, color: DeckPalette.sub),
+            Icon(Icons.person_add_alt_1_outlined,
+                size: 15, color: DeckPalette.sub),
             const SizedBox(width: 10),
-            Text('添加账号…', style: TextStyle(fontSize: DeckType.body, color: DeckPalette.text)),
+            Text(context.s.addAccount,
+                style: TextStyle(
+                    fontSize: DeckType.body, color: DeckPalette.text)),
           ],
         ),
       ),
@@ -244,9 +254,12 @@ class AccountSwitcher extends ConsumerWidget {
         height: 40,
         child: Row(
           children: [
-            Icon(Icons.manage_accounts_outlined, size: 15, color: DeckPalette.sub),
+            Icon(Icons.manage_accounts_outlined,
+                size: 15, color: DeckPalette.sub),
             const SizedBox(width: 10),
-            Text('管理账号…', style: TextStyle(fontSize: DeckType.body, color: DeckPalette.text)),
+            Text(context.s.manageAccounts,
+                style: TextStyle(
+                    fontSize: DeckType.body, color: DeckPalette.text)),
           ],
         ),
       ),
@@ -306,7 +319,7 @@ class AccountSwitcher extends ConsumerWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        account?.label ?? '未连接',
+                        account?.label ?? context.s.notConnected,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
@@ -316,7 +329,9 @@ class AccountSwitcher extends ConsumerWidget {
                         ),
                       ),
                       Text(
-                        account == null ? '点这里连接' : '@ ${account.host}',
+                        account == null
+                            ? context.s.tapToConnect
+                            : '@ ${account.host}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
@@ -330,7 +345,7 @@ class AccountSwitcher extends ConsumerWidget {
                 Icon(Icons.unfold_more, size: 14, color: DeckPalette.faint),
                 IconBtn(
                   icon: Icons.settings_outlined,
-                  tooltip: '账号与设置',
+                  tooltip: context.s.accountAndSettings,
                   onTap: () => ref.read(panelViewProvider.notifier).state =
                       PanelView.settings,
                 ),
@@ -354,7 +369,9 @@ class _BoardTile extends ConsumerWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 2),
       child: Material(
-        color: selected ? DeckPalette.accent.withOpacity(0.16) : Colors.transparent,
+        color: selected
+            ? DeckPalette.accent.withOpacity(0.16)
+            : Colors.transparent,
         borderRadius: DeckRadius.smAll,
         child: InkWell(
           borderRadius: DeckRadius.smAll,
@@ -385,7 +402,8 @@ class _BoardTile extends ConsumerWidget {
                   ),
                 ),
                 if (board.archived)
-                  Icon(Icons.archive_outlined, size: 12, color: DeckPalette.faint),
+                  Icon(Icons.archive_outlined,
+                      size: 12, color: DeckPalette.faint),
               ],
             ),
           ),

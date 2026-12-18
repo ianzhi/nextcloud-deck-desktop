@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../core/deck_client.dart';
 import '../core/login_flow.dart';
+import '../i18n/deck_strings.dart';
 
 /// 登录流程的状态机，两个界面各自渲染不同的样子：
 /// 首次启动是整页的欢迎/登录页，设置页里是紧凑的「添加账号」区块。
@@ -82,7 +83,7 @@ class LoginController extends ChangeNotifier {
 
   Future<void> startBrowserLogin() async {
     if (url.text.trim().isEmpty) {
-      _update(() => error = '先填服务器地址，例如 https://cloud.example.com');
+      _update(() => error = DeckStrings.current.loginNeedServer);
       return;
     }
     _update(() {
@@ -97,7 +98,8 @@ class LoginController extends ChangeNotifier {
         mode: LaunchMode.externalApplication,
       );
       if (!opened) {
-        throw DeckException('打不开浏览器，请手动访问：${started.loginUrl}');
+        throw DeckException(
+            DeckStrings.current.loginOpenBrowserFailed('${started.loginUrl}'));
       }
       _update(() {
         session = started;
@@ -114,7 +116,7 @@ class LoginController extends ChangeNotifier {
     } catch (e) {
       _update(() {
         busy = false;
-        error = '连接服务器失败：$e';
+        error = DeckStrings.current.loginConnectFailed(e);
       });
     }
   }
@@ -130,7 +132,7 @@ class LoginController extends ChangeNotifier {
           timer.cancel();
           _update(() {
             waiting = false;
-            error = '授权超时，可以再点一次「在浏览器中登录」。';
+            error = DeckStrings.current.loginAuthTimeout;
           });
           return;
         }
@@ -172,7 +174,7 @@ class LoginController extends ChangeNotifier {
     } catch (e) {
       _update(() {
         busy = false;
-        error = '登录成功但账号没能保存：$e';
+        error = DeckStrings.current.loginSavedButFailed(e);
       });
     }
   }
@@ -196,7 +198,7 @@ class LoginController extends ChangeNotifier {
     final username = user.text.trim();
     final password = pass.text;
     if (baseUrl.isEmpty || username.isEmpty || password.isEmpty) {
-      _update(() => error = '服务器地址、用户名、应用密码都要填。');
+      _update(() => error = DeckStrings.current.loginFieldsRequired);
       return;
     }
     _update(() {
@@ -220,7 +222,7 @@ class LoginController extends ChangeNotifier {
     } catch (e) {
       _update(() {
         busy = false;
-        error = '保存失败：$e';
+        error = DeckStrings.current.loginSaveFailed(e);
       });
     }
   }

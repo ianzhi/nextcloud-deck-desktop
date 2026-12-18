@@ -6,6 +6,8 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
+
+import '../i18n/deck_strings.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'app_identity.dart';
@@ -86,7 +88,8 @@ class UpdateService {
     String? feedUrl,
     String? runningAppPath,
     Directory? cacheDir,
-  })  : _dio = dio ?? Dio(BaseOptions(receiveTimeout: const Duration(minutes: 5))),
+  })  : _dio =
+            dio ?? Dio(BaseOptions(receiveTimeout: const Duration(minutes: 5))),
         feedUrl = feedUrl ??
             Platform.environment['DECK_UPDATE_FEED'] ??
             defaultFeedUrl,
@@ -109,7 +112,8 @@ class UpdateService {
   void log(String message) {
     final line = '[${DateTime.now().toIso8601String()}] $message\n';
     try {
-      final file = _logFile ??= File('${_cacheDir?.path ?? _fallbackLogDir()}/update.log');
+      final file = _logFile ??=
+          File('${_cacheDir?.path ?? _fallbackLogDir()}/update.log');
       if (file.existsSync() && file.lengthSync() > 200 * 1024) {
         file.writeAsStringSync('');
       }
@@ -200,14 +204,16 @@ class UpdateService {
         ),
       );
     } on DioException catch (e) {
-      throw UpdateException('连不上 GitHub：${e.message ?? e.type.name}');
+      throw UpdateException('${DeckStrings.current.updateGitHubUnreachable}: '
+          '${e.message ?? e.type.name}');
     }
 
     if (res.statusCode == 404) {
-      throw UpdateException('还没有发布过版本（404）。');
+      throw UpdateException(DeckStrings.current.updateNoRelease);
     }
     if (res.statusCode != 200) {
-      throw UpdateException('查询更新失败（HTTP ${res.statusCode}）。');
+      throw UpdateException(
+          DeckStrings.current.updateCheckHttp(res.statusCode ?? 0));
     }
 
     final body = res.data;
@@ -216,11 +222,11 @@ class UpdateService {
         : body is String
             ? jsonDecode(body) as Map<String, dynamic>
             : null;
-    if (map == null) throw UpdateException('发布信息格式不认识。');
+    if (map == null) throw UpdateException(DeckStrings.current.updateBadFeed);
 
     final release = parseRelease(map);
     if (release == null) {
-      throw UpdateException('这个版本里没找到 macOS 安装包。');
+      throw UpdateException(DeckStrings.current.updateNoMacAsset);
     }
     if (compareVersions(release.version, currentVersion) <= 0) {
       log('已是最新：远端 ${release.version}');
@@ -284,7 +290,8 @@ class UpdateService {
       );
     } on DioException catch (e) {
       if (file.existsSync()) file.deleteSync();
-      throw UpdateException('下载失败：${e.message ?? e.type.name}');
+      throw UpdateException('${DeckStrings.current.updateDownloadFailed}: '
+          '${e.message ?? e.type.name}');
     }
 
     log('下载完成：${file.path}（${file.lengthSync()} 字节）');
@@ -293,7 +300,7 @@ class UpdateService {
     log('sha256 期望 ${expected ?? "(缺失)"} / 实际 $actual');
     if (expected != null && expected != actual) {
       file.deleteSync();
-      throw UpdateException('安装包校验失败（sha256 不一致），已删除。');
+      throw UpdateException(DeckStrings.current.updateChecksumMismatch);
     }
     return file;
   }
@@ -337,7 +344,8 @@ class UpdateService {
         dmg.path,
       ]);
       if (attach.exitCode != 0) {
-        throw UpdateException('打不开安装包：${attach.stderr}');
+        throw UpdateException(
+            '${DeckStrings.current.updateMountFailed}: ${attach.stderr}');
       }
       attached = true;
 
@@ -346,7 +354,9 @@ class UpdateService {
           .whereType<Directory>()
           .where((d) => d.path.endsWith('.app'))
           .toList();
-      if (apps.isEmpty) throw UpdateException('安装包里没有应用。');
+      if (apps.isEmpty) {
+        throw UpdateException(DeckStrings.current.updateNoAppInPackage);
+      }
       log('挂载成功，包内有 ${apps.first.path}');
 
       final payload = Directory('${dir.path}/payload');
@@ -357,7 +367,8 @@ class UpdateService {
       // ditto 保留符号链接与扩展属性；cp -R 会把框架的签名结构弄坏
       final copy = await Process.run('ditto', [apps.first.path, newApp]);
       if (copy.exitCode != 0) {
-        throw UpdateException('解包失败：${copy.stderr}');
+        throw UpdateException(
+            '${DeckStrings.current.updateUnpackFailed}: ${copy.stderr}');
       }
       return newApp;
     } finally {
@@ -379,7 +390,7 @@ class UpdateService {
   }) async {
     final target = runningAppPath;
     if (target == null) {
-      throw UpdateException('不是从 .app 里启动的，无法自动替换。');
+      throw UpdateException(DeckStrings.current.updateNotFromApp);
     }
 
     final dir = await cacheDirectory();
@@ -392,11 +403,17 @@ class UpdateService {
     try {
       await Process.start(
         '/bin/bash',
-        [script.path, (pidOverride ?? pid).toString(), newAppPath, target, log.path],
+        [
+          script.path,
+          (pidOverride ?? pid).toString(),
+          newAppPath,
+          target,
+          log.path
+        ],
         mode: ProcessStartMode.detached,
       );
     } catch (e) {
-      throw UpdateException('启动替换脚本失败：$e');
+      throw UpdateException('${DeckStrings.current.updateReplaceFailed}: $e');
     }
 
     // 真更新时才退出：测试里 relaunch=false，进程要继续跑完断言

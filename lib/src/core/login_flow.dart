@@ -3,6 +3,8 @@
 
 import 'package:dio/dio.dart';
 
+import '../i18n/deck_strings.dart';
+
 import 'app_identity.dart';
 import 'deck_client.dart';
 
@@ -72,12 +74,13 @@ class NextcloudLoginFlow {
 
     final data = res.data;
     if (res.statusCode != 200 || data is! Map) {
-      throw DeckException(_describe(res, '这个地址没有返回登录流程，确认是 Nextcloud 且版本 ≥ 16。'));
+      throw DeckException(
+          _describe(res, DeckStrings.current.loginNotNextcloud));
     }
     final poll = data['poll'];
     final login = data['login'];
     if (poll is! Map || login is! String) {
-      throw DeckException('登录流程响应不完整，检查服务器地址是否指到了 Nextcloud 根目录。');
+      throw DeckException(DeckStrings.current.loginIncompleteFlow);
     }
     return LoginFlowSession(
       loginUrl: Uri.parse(login),
@@ -97,13 +100,13 @@ class NextcloudLoginFlow {
     if (res.statusCode == 404) return null;
     final data = res.data;
     if (res.statusCode != 200 || data is! Map) {
-      throw DeckException(_describe(res, '授权失败，请重试。'));
+      throw DeckException(_describe(res, DeckStrings.current.loginAuthFailed));
     }
     final server = data['server'] as String?;
     final loginName = data['loginName'] as String?;
     final appPassword = data['appPassword'] as String?;
     if (server == null || loginName == null || appPassword == null) {
-      throw DeckException('授权返回的数据不完整。');
+      throw DeckException(DeckStrings.current.loginIncompleteFlow);
     }
     return LoginFlowCredentials(
       serverUrl: server,
@@ -112,7 +115,8 @@ class NextcloudLoginFlow {
     );
   }
 
-  Future<Response<dynamic>> _request(Future<Response<dynamic>> Function() call) async {
+  Future<Response<dynamic>> _request(
+      Future<Response<dynamic>> Function() call) async {
     try {
       return await call();
     } on DioException catch (e) {
@@ -120,19 +124,21 @@ class NextcloudLoginFlow {
         case DioExceptionType.connectionTimeout:
         case DioExceptionType.sendTimeout:
         case DioExceptionType.receiveTimeout:
-          throw DeckException('连接超时：$serverUrl');
+          throw DeckException(
+              '${DeckStrings.current.errorTimeout}: $serverUrl');
         case DioExceptionType.connectionError:
-          throw DeckException('连不上 $serverUrl，检查地址或反向代理。');
+          throw DeckException(DeckStrings.current.errorNetwork(serverUrl));
         default:
-          throw DeckException('请求失败：${e.message ?? e.type.name}');
+          throw DeckException(
+              DeckStrings.current.errorRequestFailed(e.message ?? e.type.name));
       }
     }
   }
 
   String _describe(Response<dynamic> res, String fallback) {
     final status = res.statusCode;
-    if (status == 401) return '服务器要求认证，但这个接口不需要认证——检查地址是否被网关拦截。';
-    if (status == 404) return '服务器上找不到登录流程接口（/index.php/login/v2），确认 Nextcloud 版本 ≥ 16。';
+    if (status == 401) return DeckStrings.current.loginNeedsNoAuth;
+    if (status == 404) return DeckStrings.current.loginMissingLoginV2;
     return '$fallback（HTTP $status）';
   }
 }

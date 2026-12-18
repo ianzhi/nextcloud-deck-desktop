@@ -4,6 +4,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../i18n/strings_scope.dart';
 import '../state/login_controller.dart';
 import '../state/providers.dart';
 import 'theme.dart';
@@ -70,7 +71,8 @@ class _LoginViewState extends ConsumerState<LoginView> {
               constraints: BoxConstraints(minHeight: constraints.maxHeight),
               child: Center(
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 40),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 32, vertical: 40),
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 360),
                     child: Column(
@@ -80,7 +82,7 @@ class _LoginViewState extends ConsumerState<LoginView> {
                         const _Brand(),
                         const SizedBox(height: 26),
                         Text(
-                          '连接你的 Nextcloud',
+                          context.s.loginTitle,
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: DeckType.title,
@@ -90,8 +92,7 @@ class _LoginViewState extends ConsumerState<LoginView> {
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          '登录一次就行。之后看板、卡片、评论都在这个客户端里，'
-                          '和网页端、手机端保持同步。',
+                          context.s.loginSubtitle,
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: DeckType.body,
@@ -104,7 +105,7 @@ class _LoginViewState extends ConsumerState<LoginView> {
                           controller: _login.url,
                           enabled: !_login.waiting && !_login.busy,
                           textAlign: TextAlign.center,
-                          hint: 'https://cloud.example.com',
+                          hint: context.s.loginServerHint,
                           onSubmitted: (_) => _login.startBrowserLogin(),
                         ),
                         const SizedBox(height: 12),
@@ -115,7 +116,7 @@ class _LoginViewState extends ConsumerState<LoginView> {
                           )
                         else
                           DeckButton(
-                            label: '在浏览器中登录',
+                            label: context.s.loginInBrowser,
                             icon: Icons.open_in_browser,
                             busy: _login.busy,
                             expand: true,
@@ -152,7 +153,7 @@ class _LoginViewState extends ConsumerState<LoginView> {
                         _ManualFallback(login: _login),
                         const SizedBox(height: 24),
                         Text(
-                          '密码在 Nextcloud 网站里输入，客户端只保存服务器下发的应用密码。',
+                          context.s.loginBrowserNote,
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: DeckType.micro,
@@ -171,7 +172,6 @@ class _LoginViewState extends ConsumerState<LoginView> {
       ),
     );
   }
-
 }
 
 /// 图标 + 名字。
@@ -239,16 +239,20 @@ class _WaitingForBrowser extends StatelessWidget {
               const SizedBox(width: 9),
               Expanded(
                 child: Text(
-                  '在浏览器里点「授权」',
-                  style: TextStyle(fontSize: DeckType.body, color: DeckPalette.text),
+                  context.s.loginWaitingTitle,
+                  style: TextStyle(
+                      fontSize: DeckType.body, color: DeckPalette.text),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 6),
           Text(
-            '授权完成后这个窗口会自动跳到看板。浏览器没弹出来就点「重新打开」。',
-            style: TextStyle(fontSize: DeckType.caption, height: 1.5, color: DeckPalette.faint),
+            context.s.loginWaitingAuth,
+            style: TextStyle(
+                fontSize: DeckType.caption,
+                height: 1.5,
+                color: DeckPalette.faint),
           ),
           Row(
             children: [
@@ -260,7 +264,7 @@ class _WaitingForBrowser extends StatelessWidget {
                   foregroundColor: DeckPalette.accent,
                   textStyle: const TextStyle(fontSize: DeckType.caption),
                 ),
-                child: const Text('重新打开授权页'),
+                child: Text(context.s.loginReopen),
               ),
               const Spacer(),
               TextButton(
@@ -271,7 +275,7 @@ class _WaitingForBrowser extends StatelessWidget {
                   foregroundColor: DeckPalette.sub,
                   textStyle: const TextStyle(fontSize: DeckType.caption),
                 ),
-                child: const Text('取消'),
+                child: Text(context.s.cancel),
               ),
             ],
           ),
@@ -299,7 +303,7 @@ class _ManualFallback extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 8),
             textStyle: const TextStyle(fontSize: DeckType.caption),
           ),
-          child: const Text('已经有应用密码？手动填写'),
+          child: Text(context.s.loginManualToggle),
         ),
       );
     }
@@ -309,8 +313,9 @@ class _ManualFallback extends StatelessWidget {
         Row(
           children: [
             Text(
-              '手动填写',
-              style: TextStyle(fontSize: DeckType.caption, color: DeckPalette.faint),
+              context.s.loginManualTitle,
+              style: TextStyle(
+                  fontSize: DeckType.caption, color: DeckPalette.faint),
             ),
             const Spacer(),
             TextButton(
@@ -321,32 +326,32 @@ class _ManualFallback extends StatelessWidget {
                 foregroundColor: DeckPalette.sub,
                 textStyle: const TextStyle(fontSize: DeckType.caption),
               ),
-              child: const Text('收起'),
+              child: Text(context.s.collapse),
             ),
           ],
         ),
         const SizedBox(height: 6),
         DeckField(
           controller: login.user,
-          hint: '用户名（Nextcloud 登录名）',
+          hint: context.s.loginUserHint,
         ),
         const SizedBox(height: DeckSpace.md),
         DeckField(
           controller: login.pass,
-          hint: '应用密码',
+          hint: context.s.loginAppPassword,
           obscure: true,
           onSubmitted: (_) => login.saveManual(),
         ),
         const SizedBox(height: DeckSpace.lg),
         DeckButton(
-          label: '用这个密码连接',
+          label: context.s.loginConnectWithPassword,
           busy: login.busy,
           expand: true,
           onTap: login.saveManual,
         ),
         const SizedBox(height: 8),
         Text(
-          '还没填服务器地址？在最上面的输入框里填。',
+          context.s.loginFillServerHint,
           textAlign: TextAlign.center,
           style: TextStyle(fontSize: DeckType.micro, color: DeckPalette.faint),
         ),

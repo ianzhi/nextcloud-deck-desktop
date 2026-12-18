@@ -7,6 +7,8 @@ import 'dart:io';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../i18n/deck_strings.dart';
+
 import 'app_identity.dart';
 import 'config.dart';
 import 'secret_store.dart';
@@ -103,7 +105,7 @@ Future<DataMigrationReport> runDataMigrations({
       to: from,
       tooNew: true,
       warnings: [
-        '本地数据来自更新的版本（v$from，当前支持 v$deckDataVersion），已按只读方式打开。',
+        DeckStrings.current.dataTooNew('$from', deckDataVersion),
       ],
     );
   }
@@ -194,7 +196,6 @@ final List<_Step> _steps = [
       }
     }
   }),
-
   _Step(1, '应用密码迁入钥匙串', (ctx) async {
     final raw = ctx.prefs.getString('nc_deck_settings_v3');
     if (raw == null || raw.trim().isEmpty) return;
@@ -234,7 +235,6 @@ final List<_Step> _steps = [
       ),
     );
   }),
-
   _Step(2, '重建旧缓存并写入格式标记', (ctx) async {
     final root = ctx.cacheRoot;
     if (root == null || !await root.exists()) return;

@@ -4,6 +4,8 @@
 import 'package:flutter/material.dart';
 
 import '../core/models.dart';
+import '../i18n/deck_strings.dart';
+import '../i18n/strings_scope.dart';
 import 'theme.dart';
 import 'design/components.dart';
 
@@ -27,7 +29,8 @@ class ErrorBanner extends StatelessWidget {
           Expanded(
             child: Text(
               message,
-              style: TextStyle(fontSize: DeckType.body, color: DeckPalette.text),
+              style:
+                  TextStyle(fontSize: DeckType.body, color: DeckPalette.text),
             ),
           ),
           IconButton(
@@ -71,7 +74,8 @@ class IconBtn extends StatelessWidget {
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.all(5),
-          child: Icon(icon, size: size, color: onTap == null ? DeckPalette.faint : tint),
+          child: Icon(icon,
+              size: size, color: onTap == null ? DeckPalette.faint : tint),
         ),
       ),
     );
@@ -94,9 +98,7 @@ class DueChip extends StatelessWidget {
     final isToday = due.year == today.year &&
         due.month == today.month &&
         due.day == today.day;
-    final label = isToday
-        ? '今天'
-        : '${due.month}/${due.day}';
+    final label = isToday ? context.s.chipToday : '${due.month}/${due.day}';
     final color = overdue
         ? DeckPalette.danger
         : (done ? DeckPalette.faint : DeckPalette.sub);
@@ -140,14 +142,15 @@ class DoneChip extends StatelessWidget {
         children: [
           Icon(Icons.check_circle_outline, size: 10, color: color),
           const SizedBox(width: 3),
-          Text('已完成', style: TextStyle(fontSize: DeckType.micro, color: color)),
+          Text(context.s.chipDone,
+              style: TextStyle(fontSize: DeckType.micro, color: color)),
         ],
       ),
     );
     if (when == null) return chip;
     return Tooltip(
-      message:
-          '完成于 ${when.year}/${when.month}/${when.day} ${when.hour.toString().padLeft(2, '0')}:${when.minute.toString().padLeft(2, '0')}',
+      message: context.s.doneAt(
+          '${when.year}/${when.month}/${when.day} ${when.hour.toString().padLeft(2, '0')}:${when.minute.toString().padLeft(2, '0')}'),
       child: chip,
     );
   }
@@ -180,7 +183,8 @@ class LabelDots extends StatelessWidget {
               ),
               child: Text(
                 label.title,
-                style: TextStyle(fontSize: DeckType.micro, color: label.uiColor),
+                style:
+                    TextStyle(fontSize: DeckType.micro, color: label.uiColor),
               ),
             ),
           ),
@@ -228,7 +232,8 @@ class EmptyHint extends StatelessWidget {
               Text(
                 detail!,
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: DeckType.body, color: DeckPalette.sub),
+                style:
+                    TextStyle(fontSize: DeckType.body, color: DeckPalette.sub),
               ),
             ],
             if (action != null) ...[
@@ -273,12 +278,13 @@ class PrimaryButton extends StatelessWidget {
 }
 
 /// 相对时间：刚刚 / 12 分钟前 / 3 小时前 / 5 天前 / 3/14。
-String formatRelative(DateTime? time) {
+String formatRelative(DateTime? time, {DeckStrings? strings}) {
   if (time == null) return '';
+  final s = strings ?? DeckStrings.current;
   final diff = DateTime.now().difference(time);
-  if (diff.inSeconds < 60) return '刚刚';
-  if (diff.inMinutes < 60) return '${diff.inMinutes} 分钟前';
-  if (diff.inHours < 24) return '${diff.inHours} 小时前';
-  if (diff.inDays < 7) return '${diff.inDays} 天前';
+  if (diff.inSeconds < 60) return s.justNow;
+  if (diff.inMinutes < 60) return s.minutesAgo(diff.inMinutes);
+  if (diff.inHours < 24) return s.hoursAgo(diff.inHours);
+  if (diff.inDays < 7) return s.daysAgo(diff.inDays);
   return '${time.month}/${time.day}';
 }

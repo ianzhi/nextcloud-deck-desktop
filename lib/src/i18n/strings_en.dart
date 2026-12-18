@@ -1,0 +1,571 @@
+// SPDX-FileCopyrightText: 2026 Ian Zhi
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import '../core/app_identity.dart';
+import 'deck_strings.dart';
+
+/// English copy. Missing things fall back to English by convention,
+/// so this file is the reference implementation.
+class EnStrings extends DeckStrings {
+  const EnStrings();
+
+  @override
+  String get cancel => 'Cancel';
+  @override
+  String get save => 'Save';
+  @override
+  String get delete => 'Delete';
+  @override
+  String get archive => 'Archive';
+  @override
+  String get edit => 'Edit';
+  @override
+  String get retry => 'Retry';
+  @override
+  String get refresh => 'Refresh';
+  @override
+  String get none => 'None';
+  @override
+  String get untitled => '(untitled)';
+  @override
+  String get cardMenu => 'Card actions';
+  @override
+  String get openInWeb => 'Open in web';
+
+  @override
+  String get loginTitle => 'Connect your Nextcloud';
+  @override
+  String get loginSubtitle =>
+      'Sign in once. Boards, cards and comments stay in this app afterwards, in sync with the web and mobile clients.';
+  @override
+  String get loginServerHint => 'https://cloud.example.com';
+  @override
+  String get loginUserHint => 'Username (Nextcloud login name)';
+  @override
+  String get loginInBrowser => 'Sign in with browser';
+  @override
+  String get loginManualToggle =>
+      'Already have an app password? Enter it manually';
+  @override
+  String get loginWaitingAuth =>
+      'Click "Grant access" in the browser. This window jumps to your boards once you approve. If no browser opened, click "Open again".';
+  @override
+  String get loginBrowserNote =>
+      'Passwords are entered on the Nextcloud website; the app only stores the app password the server issues.';
+  @override
+  String get loginFooterNote =>
+      'No server address yet? Fill in the field at the top.';
+
+  @override
+  String get boards => 'Boards';
+  @override
+  String get boardsEmpty => 'No boards yet';
+  @override
+  String get boardsEmptyHint =>
+      'Use + at the top right, or create one on the web.';
+  @override
+  String get newBoard => 'New board';
+  @override
+  String get newBoardHint => 'Board name, press Enter to create';
+  @override
+  String get refreshBoards => 'Refresh board list';
+  @override
+  String get notConnected => 'Not connected';
+  @override
+  String get selectBoard => 'Select a board';
+  @override
+  String get selectBoardHint =>
+      'Your Nextcloud Deck boards are listed on the left.';
+  @override
+  String get renameBoard => 'Rename board';
+  @override
+  String get openBoardInWeb => 'Open board on the web';
+
+  @override
+  String columnsAndCards(int stacks, int cards) =>
+      '$stacks ${stacks == 1 ? 'column' : 'columns'} · $cards ${cards == 1 ? 'card' : 'cards'}';
+  @override
+  String get offlineShowingCache => 'Offline · showing local cache';
+  @override
+  String lastSync(String ago) => 'Synced $ago';
+  @override
+  String get syncNow => 'Sync now';
+  @override
+  String pendingSync(int count) => '$count pending';
+  @override
+  String get addCardHint => 'Card title, press Enter to add';
+  @override
+  String get stackNameHint => 'Column name, e.g. "To do"';
+  @override
+  String get collapseComposer => 'Collapse (Esc)';
+  @override
+  String moveToStack(String stack) => 'Move to "$stack"';
+  @override
+  String deleteBoardTitle(String board) => 'Delete board "$board"?';
+  @override
+  String get deleteBoardDetail =>
+      'Every column and card on this board is deleted. This cannot be undone.';
+  @override
+  String deleteStackTitle(String stack) => 'Delete column "$stack"?';
+  @override
+  String get deleteStackDetail =>
+      'The cards in this column are deleted too. This cannot be undone.';
+  @override
+  String deleteCardTitle(String card) => 'Delete card "$card"?';
+  @override
+  String get deleteCardDetail =>
+      'This cannot be undone. Use "Archive" if you only want to hide it.';
+  @override
+  String archiveStackTitle(String stack) => 'Archive all cards in "$stack"?';
+  @override
+  String get archiveStackDetail =>
+      'The column stays; its cards leave the board (still visible on the web as archived).';
+  @override
+  String get archived => 'Archived';
+
+  @override
+  String get chipDone => 'Done';
+  @override
+  String get chipToday => 'Today';
+  @override
+  String doneAt(String when) => 'Completed $when';
+  @override
+  String get markDone => 'Mark as done';
+  @override
+  String get markUndone => 'Mark as not done';
+
+  @override
+  String get tabDetails => 'Details';
+  @override
+  String tabAttachments(int count) => count > 0 ? 'Files $count' : 'Files';
+  @override
+  String tabComments(int count) => count > 0 ? 'Comments $count' : 'Comments';
+  @override
+  String get tabActivity => 'Activity';
+  @override
+  String get cardTitleHint => 'Card title';
+  @override
+  String get descriptionHint => 'Description (Markdown, same as the web)';
+  @override
+  String get stackField => 'Column';
+  @override
+  String get dueField => 'Due';
+  @override
+  String get notSet => 'Not set';
+  @override
+  String get pickDate => 'Pick';
+  @override
+  String get clearDate => 'Clear';
+  @override
+  String get colorField => 'Color';
+  @override
+  String get labelsField => 'Labels';
+  @override
+  String get noLabelsInBoard =>
+      'This board has no labels yet. Create them on the web.';
+  @override
+  String get statusField => 'Status';
+  @override
+  String get statusOpen => 'Open';
+  @override
+  String get statusDone => 'Done';
+  @override
+  String get deleteCardConfirm => 'This cannot be undone.';
+  @override
+  String get archiveCardAction => 'Archive';
+  @override
+  String removeAttachmentTitle(String file) => 'Remove attachment "$file"?';
+  @override
+  String get removeAttachmentDetail =>
+      'This only detaches the file from the card; the file stays on your cloud.';
+  @override
+  String get attachmentsEmpty => 'No attachments on this card yet.';
+  @override
+  String get commentsEmpty => 'No comments yet.';
+  @override
+  String get activityEmpty => 'No activity recorded yet.';
+  @override
+  String get activityNeedsNetwork => 'Activity needs a network connection';
+  @override
+  String activityError(Object error) => 'Could not load activity ($error)';
+  @override
+  String attachmentsError(Object error) => 'Could not read attachments: $error';
+  @override
+  String commentReply(String name) => 'Replying to @$name';
+  @override
+  String get commentHint => 'Write a comment…';
+  @override
+  String get commentSend => 'Send';
+  @override
+  String get commentSending => 'Sending…';
+  @override
+  String get deleteCommentTitle => 'Delete this comment?';
+  @override
+  String get deleteCommentDetail => 'This cannot be undone.';
+  @override
+  String get deleteCommentPendingDetail =>
+      'This comment has not been sent yet; deleting it will not sync it.';
+  @override
+  String attachmentLabel(int id) => 'File #$id';
+  @override
+  String get uploadNeedsWebHint =>
+      'Deck uploads must reference a file on your cloud, so add files on the web:';
+
+  @override
+  String get settings => 'Settings';
+  @override
+  String get accounts => 'Accounts';
+  @override
+  String get settingsIntro =>
+      'You can sign in to several Nextcloud servers or users, switch with one click, and each account remembers the board it had open.';
+  @override
+  String get backToBoard => 'Back to board';
+  @override
+  String get addAccount => 'Add account';
+  @override
+  String get newAccount => 'New account';
+  @override
+  String get saveAndConnect => 'Save and connect';
+  @override
+  String get authorizeInBrowser => 'Authorize in browser';
+  @override
+  String get alreadyHavePassword => 'Already have an app password? Fill it in';
+  @override
+  String get themeSection => 'Appearance';
+  @override
+  String get themeSystem => 'System';
+  @override
+  String get themeLight => 'Light';
+  @override
+  String get themeDark => 'Dark';
+  @override
+  String get themeHint =>
+      'System follows the macOS light/dark setting automatically.';
+  @override
+  String removeAccountTitle(String label) => 'Remove account $label?';
+  @override
+  String get removeAccountDetail =>
+      'This only removes it from this client. Data on Nextcloud is untouched; you can sign in again when needed.';
+  @override
+  String get secretsNotStored =>
+      'Password could not be stored in the system keychain';
+  @override
+  String get secretsFallbackHint =>
+      'It is currently kept in the local config file.';
+  @override
+  String get secretsFallbackNext =>
+      'Pick a development team for Runner in Xcode and rebuild; the next launch moves it into the keychain.';
+  @override
+  String get keychainUnavailable => 'keychain unavailable';
+  @override
+  String get manuallyInstallHint =>
+      'Drag Deck Desktop into Applications, then try again.';
+  @override
+  String get updateSection => 'Updates';
+  @override
+  String get updateCheck => 'Check for updates';
+  @override
+  String get updateChecking => 'Checking…';
+  @override
+  String get updateLatest => 'You are on the latest version';
+  @override
+  String get updateDownloading => 'Downloading';
+  @override
+  String updateInstallPercent(int percent) => 'Downloading $percent%';
+  @override
+  String get updateInstalling => 'Installing, the app will restart…';
+  @override
+  String get updateRestarting => 'Installing, the app will restart…';
+  @override
+  String updateAvailable(String version, String size) =>
+      'New version $version ($size)';
+  @override
+  String updateNotes(String version) => 'What changed in v$version';
+  @override
+  String lastCheckedLabel(String ago) => 'Last checked: $ago';
+  @override
+  String get updateIntro =>
+      'Updates download the dmg from GitHub Releases, verify its sha256, then replace this app and restart.';
+  @override
+  String get updateDownloadAndInstall => 'Download and install';
+
+  @override
+  String get justNow => 'just now';
+  @override
+  String minutesAgo(int minutes) => '$minutes min ago';
+  @override
+  String hoursAgo(int hours) => '$hours h ago';
+  @override
+  String daysAgo(int days) => '$days d ago';
+
+  @override
+  String get trayShow => 'Show window';
+  @override
+  String get trayHide => 'Hide';
+  @override
+  String get trayRefresh => 'Refresh';
+  @override
+  String get traySettings => 'Settings…';
+  @override
+  String get trayQuit => 'Quit Deck';
+
+  @override
+  String get errorReadAccounts => 'Could not read local accounts';
+  @override
+  String get errorOfflineLocalCache =>
+      'Cannot reach the server, using local cache.';
+  @override
+  String get errorUnauthorized =>
+      'Authentication failed. Sign in again in Settings.';
+  @override
+  String get errorForbidden => 'You are not allowed to do that.';
+  @override
+  String get errorNotFound => 'The object does not exist or was deleted (404).';
+  @override
+  String get errorConflict =>
+      'The card changed elsewhere. Refreshed; please try again.';
+  @override
+  String get errorBadRequest => 'Invalid request parameters (400).';
+  @override
+  String get errorServerRejected => 'The server rejected the request.';
+  @override
+  String get errorBadPayload =>
+      'Unexpected response format (expected an object).';
+  @override
+  String get errorCert => 'HTTPS certificate verification failed.';
+  @override
+  String get errorTimeout => 'Connection timed out';
+  @override
+  String errorNetwork(String baseUrl) =>
+      'Cannot reach $baseUrl. Check the address, network or reverse proxy.';
+  @override
+  String errorRequestFailed(String detail) => 'Request failed: $detail';
+  @override
+  String errorServerDetail(String detail) => 'Server rejected: $detail';
+  @override
+  String get loginNeedServer =>
+      'Enter a server address first, e.g. https://cloud.example.com';
+  @override
+  String get loginFieldsRequired =>
+      'Server address, username and app password are all required.';
+  @override
+  String get loginAuthTimeout =>
+      'Authorization timed out. Click "Sign in with browser" again.';
+  @override
+  String loginOpenBrowserFailed(String url) =>
+      'Could not open the browser. Visit this address manually: $url';
+  @override
+  String loginSaveFailed(Object error) => 'Could not save: $error';
+  @override
+  String loginConnectFailed(Object error) =>
+      'Could not connect to the server: $error';
+  @override
+  String loginSavedButFailed(Object error) =>
+      'Signed in but the account was not saved: $error';
+  @override
+  String get loginNotNextcloud =>
+      'That address did not return a login flow. Make sure it is Nextcloud 16 or newer.';
+  @override
+  String get loginIncompleteFlow =>
+      'The login flow response was incomplete. Check the address points at the Nextcloud root.';
+  @override
+  String get loginAuthFailed => 'Authorization failed. Please try again.';
+  @override
+  String get loginMissingLoginV2 =>
+      'The login flow endpoint was not found (/index.php/login/v2). Make sure Nextcloud is 16 or newer.';
+  @override
+  String get loginNeedsNoAuth =>
+      'The server asked for authentication on an endpoint that should not need it — check whether a gateway is intercepting the address.';
+  @override
+  String get updateNotFromApp =>
+      'Not started from an .app bundle, cannot self-update.';
+  @override
+  String get updateParentNotWritable =>
+      'This copy is not writable, cannot self-update.';
+  @override
+  String get updateNoMacAsset => 'No macOS package was found in this release.';
+  @override
+  String get updateNoAppInPackage => 'The package does not contain the app.';
+  @override
+  String get updateBadReleaseInfo => 'Unrecognized release metadata.';
+  @override
+  String get updateNoRelease => 'No release published yet (404).';
+  @override
+  String get updateChecksumMismatch =>
+      'Checksum mismatch (sha256), package deleted.';
+  @override
+  String get updateDragToApplications =>
+      'Drag Deck Desktop into Applications, then try again.';
+  @override
+  String updateFailed(Object error) => 'Update failed: $error';
+  @override
+  String updateCheckFailed(Object error) => 'Update check failed: $error';
+  @override
+  String get errorNotLoggedIn => 'Not signed in, cannot change that.';
+  @override
+  String get errorNeedsNetwork => 'This action needs a network connection.';
+  @override
+  String get errorSavedLocally => 'Saved locally, will sync when back online.';
+  @override
+  String get errorCommentQueued =>
+      'Comment saved locally, will be sent when back online.';
+  @override
+  String errorDeleteAttachment(Object error) =>
+      'Could not delete attachment: $error';
+  @override
+  String get errorCommentRequiresNetwork =>
+      'Comments need a network connection.';
+  @override
+  String dataTooNew(String from, int supported) =>
+      'Local data comes from a newer version (v$from, this build supports v$supported) and is opened read-only.';
+  @override
+  String get close => 'Close';
+
+  // ---------------------------------------------------------------- 补充
+  @override
+  String get ok => 'OK';
+  @override
+  String get collapse => 'Hide';
+  @override
+  String get manageAccounts => 'Manage accounts…';
+  @override
+  String get tapToConnect => 'Tap to connect';
+  @override
+  String get accountAndSettings => 'Account & settings';
+  @override
+  String get newStack => 'New column';
+  @override
+  String get newStackEllipsis => 'New column…';
+  @override
+  String get noStacks => 'This board has no columns yet';
+  @override
+  String get noStacksHint => 'A column in Deck is a Stack.';
+  @override
+  String get noCards => 'No cards';
+  @override
+  String get boardLoadFailed => 'Could not open board';
+  @override
+  String get boardMenu => 'Board actions';
+  @override
+  String get stackMenu => 'Column actions';
+  @override
+  String get add => 'Add';
+  @override
+  String get addCard => 'Add card';
+  @override
+  String get editCard => 'Edit card';
+  @override
+  String get archiveStackCards => 'Archive all cards';
+  @override
+  String get renameStack => 'Rename column';
+  @override
+  String get renameStackEllipsis => 'Rename column…';
+  @override
+  String get renameBoardEllipsis => 'Rename board…';
+  @override
+  String get deleteBoardEllipsis => 'Delete board…';
+  @override
+  String get deleteStackEllipsis => 'Delete column…';
+  @override
+  String get loginWaitingTitle => 'Approve in the browser';
+  @override
+  String get loginReopen => 'Reopen approval page';
+  @override
+  String get loginManualTitle => 'Enter manually';
+  @override
+  String get loginAppPassword => 'App password';
+  @override
+  String get loginConnectWithPassword => 'Connect with this password';
+  @override
+  String get loginFillServerHint =>
+      'No server address yet? Fill it in the field at the top.';
+
+  // ---------------------------------------------------------------- 补充 2
+  @override
+  String get currentTag => 'Current';
+  @override
+  String get switchAccount => 'Switch';
+  @override
+  String get removeAccount => 'Remove account';
+  @override
+  String get aboutSection => 'About';
+  @override
+  String get updateFailedPlain => 'Update failed.';
+  @override
+  String get updateAllVersions => 'All releases';
+  @override
+  String get updateNoNotes => '(No release notes for this version)';
+  @override
+  String get updateNothingChecked => 'Not checked yet';
+  @override
+  String get authWaitingCompact => 'Waiting for you to approve in the browser…';
+  @override
+  String get authorizeWithBrowser => 'Authorize in browser';
+  @override
+  String get reopen => 'Reopen';
+
+  // ---------------------------------------------------------------- 补充 3
+  @override
+  String get cardSheetTitle => 'Card';
+  @override
+  String commentsHeader(int count) => 'Comments ($count)';
+  @override
+  String get pendingBadge => 'Pending sync';
+  @override
+  String get reply => 'Reply';
+  @override
+  String get deleteComment => 'Delete comment';
+  @override
+  String get refreshActivity => 'Refresh activity';
+  @override
+  String get loading => 'Loading…';
+  @override
+  String get me => 'Me';
+  @override
+  String get openCardInWeb => 'Open this card on the web';
+  @override
+  String get removeAttachment => 'Remove attachment';
+  // ---------------------------------------------------------------- 补充 4
+  @override
+  String windowTitle(String board, int count) =>
+      '$appName · $board · $count cards';
+
+  // ---------------------------------------------------------------- 补充 5
+  @override
+  String queueOp(String area, String method) {
+    final verb = switch (method) {
+      'POST' => 'Create',
+      'PUT' => 'Update',
+      'DELETE' => 'Delete',
+      _ => method,
+    };
+    return switch (area) {
+      'comments' => method == 'POST' ? 'Post comment' : 'Comment action',
+      'cards' => '$verb card',
+      'stacks' => '$verb column',
+      'boards' => '$verb board',
+      _ => '$method ${area.isEmpty ? 'request' : area}',
+    };
+  }
+
+  @override
+  String migratedPrefs(int count) => 'Preferences ($count items)';
+  @override
+  String get migratedBoardCache => 'Board cache';
+
+  // ---------------------------------------------------------------- 补充 6
+  @override
+  String get updateGitHubUnreachable => 'Cannot reach GitHub';
+  @override
+  String updateCheckHttp(int status) => 'Update check failed (HTTP $status).';
+  @override
+  String get updateBadFeed => 'Unrecognized release metadata.';
+  @override
+  String get updateDownloadFailed => 'Download failed';
+  @override
+  String get updateMountFailed => 'Could not open the package';
+  @override
+  String get updateUnpackFailed => 'Could not unpack the app';
+  @override
+  String get updateReplaceFailed => 'Could not start the replace script';
+}

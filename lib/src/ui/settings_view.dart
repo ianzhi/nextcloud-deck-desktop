@@ -7,6 +7,8 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../core/app_identity.dart';
 import '../core/config.dart';
+import '../i18n/deck_strings.dart';
+import '../i18n/strings_scope.dart';
 import '../state/login_controller.dart';
 import '../state/providers.dart';
 import '../state/updater_state.dart';
@@ -86,8 +88,8 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
   Future<void> _remove(DeckAccount account) async {
     final ok = await confirm(
       context,
-      title: '移除账号 ${account.label}？',
-      detail: '只是从这个客户端移除，Nextcloud 上的数据不受影响；需要时会重新登录。',
+      title: context.s.removeAccountTitle(account.label),
+      detail: context.s.removeAccountDetail,
       danger: true,
     );
     if (!ok) return;
@@ -123,7 +125,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
               Row(
                 children: [
                   Text(
-                    '账号',
+                    context.s.accounts,
                     style: TextStyle(
                       fontSize: DeckType.title,
                       fontWeight: FontWeight.w700,
@@ -132,25 +134,30 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                   ),
                   const Spacer(),
                   TextButton(
-                    onPressed: () =>
-                        ref.read(panelViewProvider.notifier).state =
-                            PanelView.board,
+                    onPressed: () => ref
+                        .read(panelViewProvider.notifier)
+                        .state = PanelView.board,
                     child: Text(
-                      '返回看板',
-                      style: TextStyle(fontSize: DeckType.body, color: DeckPalette.accent),
+                      context.s.backToBoard,
+                      style: TextStyle(
+                          fontSize: DeckType.body, color: DeckPalette.accent),
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: 4),
               Text(
-                '可以同时登录多台 Nextcloud 或多个用户，点一下就能切换，各账号各自记住打开的看板。',
-                style: TextStyle(fontSize: DeckType.body, color: DeckPalette.sub, height: 1.5),
+                context.s.settingsIntro,
+                style: TextStyle(
+                    fontSize: DeckType.body,
+                    color: DeckPalette.sub,
+                    height: 1.5),
               ),
               if (accounts.isNotEmpty && !config.secretsSecure) ...[
                 const SizedBox(height: 10),
                 DeckSurface(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                   borderColor: Colors.transparent,
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -160,9 +167,10 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          '密码没能存进系统钥匙串：${config.secretsError ?? "钥匙串不可用"}。'
-                          '当前存在本地配置里；在 Xcode 里给 Runner 选一个开发团队重新构建后，'
-                          '下次启动会自动搬进钥匙串。',
+                          '${context.s.secretsNotStored}：'
+                          '${config.secretsError ?? context.s.keychainUnavailable}。'
+                          '${context.s.secretsFallbackHint}'
+                          '${context.s.secretsFallbackNext}',
                           style: TextStyle(
                               fontSize: DeckType.caption,
                               color: DeckPalette.sub,
@@ -174,23 +182,22 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                 ),
               ],
               const SizedBox(height: 16),
-
               for (final account in accounts) ...[
                 _AccountRow(
                   account: account,
                   active: account.id == settings?.active?.id,
-                  onSwitch: () =>
-                      ref.read(accountActionsProvider).switchAccount(account.id),
+                  onSwitch: () => ref
+                      .read(accountActionsProvider)
+                      .switchAccount(account.id),
                   onRemove: () => _remove(account),
                 ),
                 const SizedBox(height: 8),
               ],
-
               if (!_adding)
                 Align(
                   alignment: Alignment.centerLeft,
                   child: DeckButton(
-                    label: '添加账号',
+                    label: context.s.addAccount,
                     icon: Icons.add,
                     kind: DeckButtonKind.ghost,
                     dense: true,
@@ -199,19 +206,18 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                 )
               else
                 _AddAccountBlock(login: _login, onCancel: _cancelAdding),
-
               if (_login.error != null && _adding) ...[
                 const SizedBox(height: 10),
                 Text(
                   _login.error!,
-                  style: TextStyle(fontSize: DeckType.body, color: DeckPalette.danger),
+                  style: TextStyle(
+                      fontSize: DeckType.body, color: DeckPalette.danger),
                 ),
               ],
-
               const DeckDivider(),
               DeckSection(
-                title: '外观',
-                description: '跟随系统时会随着 macOS 的亮暗设置自动切换。',
+                title: context.s.themeSection,
+                description: context.s.themeHint,
                 children: [
                   _ThemeModePicker(
                     value: settings?.themeMode ?? DeckThemeMode.system,
@@ -227,7 +233,6 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
       ),
     );
   }
-
 }
 
 /// 账号列表里的一行：头像、显示名、用户@服务器、当前标记 / 切换、删除。
@@ -255,17 +260,17 @@ class _AccountRow extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (active)
-            const DeckTag(label: '当前')
+            DeckTag(label: context.s.currentTag)
           else
             DeckButton(
-              label: '切换',
+              label: context.s.switchAccount,
               kind: DeckButtonKind.ghost,
               dense: true,
               onTap: onSwitch,
             ),
           IconBtn(
             icon: Icons.delete_outline,
-            tooltip: '移除账号',
+            tooltip: context.s.removeAccount,
             onTap: onRemove,
           ),
         ],
@@ -290,10 +295,11 @@ class _AddAccountBlock extends StatelessWidget {
         children: [
           Row(
             children: [
-              Text('新账号', style: DeckText.caption(color: DeckPalette.faint)),
+              Text(context.s.newAccount,
+                  style: DeckText.caption(color: DeckPalette.faint)),
               const Spacer(),
               DeckButton(
-                label: '取消',
+                label: context.s.cancel,
                 kind: DeckButtonKind.ghost,
                 dense: true,
                 onTap: onCancel,
@@ -312,7 +318,7 @@ class _AddAccountBlock extends StatelessWidget {
             _WaitingRow(onReopen: login.reopenBrowser, onCancel: login.cancel)
           else
             DeckButton(
-              label: '在浏览器中授权',
+              label: context.s.authorizeInBrowser,
               icon: Icons.open_in_browser,
               busy: login.busy,
               expand: true,
@@ -320,24 +326,26 @@ class _AddAccountBlock extends StatelessWidget {
             ),
           const SizedBox(height: DeckSpace.xs),
           DeckButton(
-            label: login.manual ? '用浏览器授权' : '已有应用密码？直接填',
+            label: login.manual
+                ? context.s.authorizeWithBrowser
+                : context.s.alreadyHavePassword,
             kind: DeckButtonKind.ghost,
             dense: true,
             onTap: login.toggleManual,
           ),
           if (login.manual) ...[
             const SizedBox(height: DeckSpace.xs),
-            DeckField(controller: login.user, hint: '用户名（Nextcloud 登录名）'),
+            DeckField(controller: login.user, hint: context.s.loginUserHint),
             const SizedBox(height: DeckSpace.md),
             DeckField(
               controller: login.pass,
-              hint: '应用密码',
+              hint: context.s.loginAppPassword,
               obscure: true,
               onSubmitted: (_) => login.saveManual(),
             ),
             const SizedBox(height: DeckSpace.lg),
             DeckButton(
-              label: '保存并连接',
+              label: context.s.saveAndConnect,
               busy: login.busy,
               expand: true,
               onTap: login.saveManual,
@@ -377,7 +385,7 @@ class _WaitingRow extends StatelessWidget {
               const SizedBox(width: DeckSpace.md),
               Expanded(
                 child: Text(
-                  '等你在浏览器里点「授权」…',
+                  context.s.authWaitingCompact,
                   style: DeckText.caption(color: DeckPalette.text),
                 ),
               ),
@@ -386,14 +394,14 @@ class _WaitingRow extends StatelessWidget {
           Row(
             children: [
               DeckButton(
-                label: '重新打开',
+                label: context.s.reopen,
                 kind: DeckButtonKind.ghost,
                 dense: true,
                 onTap: onReopen,
               ),
               const Spacer(),
               DeckButton(
-                label: '取消',
+                label: context.s.cancel,
                 kind: DeckButtonKind.ghost,
                 dense: true,
                 onTap: onCancel,
@@ -448,15 +456,18 @@ class _ThemeModePicker extends StatelessWidget {
                       ),
                       const SizedBox(width: 6),
                       Text(
-                        mode.label,
+                        switch (mode) {
+                          DeckThemeMode.system => context.s.themeSystem,
+                          DeckThemeMode.light => context.s.themeLight,
+                          DeckThemeMode.dark => context.s.themeDark,
+                        },
                         style: TextStyle(
                           fontSize: DeckType.body,
                           color: mode == value
                               ? DeckPalette.accent
                               : DeckPalette.sub,
-                          fontWeight: mode == value
-                              ? FontWeight.w600
-                              : FontWeight.w400,
+                          fontWeight:
+                              mode == value ? FontWeight.w600 : FontWeight.w400,
                         ),
                       ),
                     ],
@@ -487,7 +498,7 @@ class _UpdateSection extends ConsumerWidget {
         Row(
           children: [
             Text(
-              '关于',
+              context.s.aboutSection,
               style: TextStyle(
                 fontSize: DeckType.label,
                 fontWeight: FontWeight.w600,
@@ -497,7 +508,8 @@ class _UpdateSection extends ConsumerWidget {
             const Spacer(),
             Text(
               '$appName $appVersion',
-              style: TextStyle(fontSize: DeckType.caption, color: DeckPalette.faint),
+              style: TextStyle(
+                  fontSize: DeckType.caption, color: DeckPalette.faint),
             ),
           ],
         ),
@@ -506,15 +518,16 @@ class _UpdateSection extends ConsumerWidget {
         // —— 状态文案 ——
         Text(
           switch (state.stage) {
-            UpdateStage.checking => '正在检查更新…',
-            UpdateStage.upToDate => '已是最新版本。',
-            UpdateStage.available =>
-              '有新版本 ${state.release?.version}（${state.release?.sizeText ?? ''}）。',
+            UpdateStage.checking => context.s.updateChecking,
+            UpdateStage.upToDate => context.s.updateLatest,
+            UpdateStage.available => context.s.updateAvailable(
+                state.release?.version ?? '', state.release?.sizeText ?? ''),
             UpdateStage.downloading =>
-              '正在下载 ${(state.progress * 100).round()}%',
-            UpdateStage.installing => '正在安装，应用会重启…',
-            UpdateStage.failed => state.error ?? '更新失败。',
-            UpdateStage.idle => '上次检查：${_lastCheckedText(state.lastChecked)}',
+              context.s.updateInstallPercent((state.progress * 100).round()),
+            UpdateStage.installing => context.s.updateInstalling,
+            UpdateStage.failed => state.error ?? context.s.updateFailedPlain,
+            UpdateStage.idle =>
+              context.s.lastCheckedLabel(_lastCheckedText(state.lastChecked)),
           },
           style: TextStyle(
             fontSize: DeckType.caption,
@@ -559,7 +572,7 @@ class _UpdateSection extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'v${state.release!.version} 的改动',
+                  context.s.updateNotes(state.release!.version),
                   style: TextStyle(
                     fontSize: DeckType.caption,
                     fontWeight: FontWeight.w600,
@@ -587,21 +600,21 @@ class _UpdateSection extends ConsumerWidget {
           children: [
             if (state.stage == UpdateStage.available)
               DeckButton(
-                label: '下载并安装',
+                label: context.s.updateDownloadAndInstall,
                 icon: Icons.system_update_alt,
                 dense: true,
                 onTap: () => controller.install(),
               )
             else if (state.stage == UpdateStage.downloading)
               DeckButton(
-                label: '取消',
+                label: context.s.cancel,
                 kind: DeckButtonKind.ghost,
                 dense: true,
                 onTap: controller.cancel,
               )
             else
               DeckButton(
-                label: '检查更新',
+                label: context.s.updateCheck,
                 icon: Icons.refresh,
                 kind: DeckButtonKind.ghost,
                 dense: true,
@@ -609,7 +622,7 @@ class _UpdateSection extends ConsumerWidget {
               ),
             const Spacer(),
             DeckButton(
-              label: '所有版本',
+              label: context.s.updateAllVersions,
               kind: DeckButtonKind.ghost,
               dense: true,
               onTap: () => launchUrl(
@@ -621,20 +634,22 @@ class _UpdateSection extends ConsumerWidget {
           ],
         ),
         Text(
-          '自动更新会从 GitHub Releases 下载 dmg，核对 sha256 后替换当前应用并重启。',
-          style: TextStyle(fontSize: DeckType.micro, color: DeckPalette.faint, height: 1.5),
+          context.s.updateIntro,
+          style: TextStyle(
+              fontSize: DeckType.micro, color: DeckPalette.faint, height: 1.5),
         ),
       ],
     );
   }
 
   static String _lastCheckedText(DateTime? at) {
-    if (at == null) return '还没检查过';
+    final s = DeckStrings.current;
+    if (at == null) return s.updateNothingChecked;
     final diff = DateTime.now().difference(at);
-    if (diff.inMinutes < 1) return '刚刚';
-    if (diff.inHours < 1) return '${diff.inMinutes} 分钟前';
-    if (diff.inDays < 1) return '${diff.inHours} 小时前';
-    return '${diff.inDays} 天前';
+    if (diff.inMinutes < 1) return s.justNow;
+    if (diff.inHours < 1) return s.minutesAgo(diff.inMinutes);
+    if (diff.inDays < 1) return s.hoursAgo(diff.inHours);
+    return s.daysAgo(diff.inDays);
   }
 
   /// Release 正文是 Markdown，这里只取纯文本的前几行，不引一个 Markdown 渲染器。
@@ -645,6 +660,6 @@ class _UpdateSection extends ConsumerWidget {
         .where((l) => l.isNotEmpty && !l.startsWith('**Deck Desktop'))
         .take(8)
         .toList();
-    return lines.isEmpty ? '（这个版本没有写更新说明）' : lines.join('\n');
+    return lines.isEmpty ? DeckStrings.current.updateNoNotes : lines.join('\n');
   }
 }

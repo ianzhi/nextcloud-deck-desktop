@@ -4,6 +4,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:window_manager/window_manager.dart';
 
@@ -11,6 +12,8 @@ import 'src/core/app_identity.dart';
 import 'src/core/config.dart';
 import 'src/core/schema_migrations.dart';
 import 'src/di/deck_kernel.dart';
+import 'src/i18n/deck_strings.dart';
+import 'src/i18n/strings_scope.dart';
 import 'src/state/providers.dart';
 import 'src/state/updater_state.dart';
 import 'src/ui/app_shell.dart';
@@ -22,6 +25,12 @@ Future<void> main() async {
 
   // 内核负责依赖装配：备份/迁移、配置、钥匙串、客户端缓存都挂在它的服务里。
   // boot() 里跑的是「必须早于配置读取」的数据迁移。
+  // 系统语言 → 应用语言（只认中文，其余回退英语）。core 层也读这个句柄。
+  final locale = DeckStrings.resolve(
+    WidgetsBinding.instance.platformDispatcher.locale,
+  );
+  DeckStrings.current = DeckStrings.forLocale(locale);
+
   final kernel = createDeckKernel();
   await kernel.boot();
   final migration = kernel.services.get<DataMigrationReport>();
@@ -29,7 +38,10 @@ Future<void> main() async {
   await windowManager.ensureInitialized();
 
   final container = ProviderContainer(
-    overrides: [appKernelProvider.overrideWithValue(kernel)],
+    overrides: [
+      appKernelProvider.overrideWithValue(kernel),
+      localeProvider.overrideWithValue(locale),
+    ],
   );
   if (migration.warnings.isNotEmpty) {
     container.read(dataNoticeProvider.notifier).state =
@@ -75,22 +87,37 @@ class DeckApp extends ConsumerWidget {
     final settings = ref.watch(settingsProvider).valueOrNull;
     final mode = settings?.themeMode ?? DeckThemeMode.system;
     final platform = MediaQuery.platformBrightnessOf(context);
+    final strings = ref.watch(stringsProvider);
+    final locale = ref.watch(localeProvider);
     final dark = switch (mode) {
       DeckThemeMode.dark => true,
       DeckThemeMode.light => false,
       DeckThemeMode.system => platform == Brightness.dark,
     };
 
-    return MaterialApp(
-      title: appName,
-      debugShowCheckedModeBanner: false,
-      themeMode: dark ? ThemeMode.dark : ThemeMode.light,
-      theme: buildDeckTheme(dark: dark),
-      // 配色是全局可变状态，切亮暗时靠这个 key 整棵树重建。
-      home: Scaffold(
-        key: ValueKey('theme-${dark ? 'd' : 'l'}'),
-        backgroundColor: DeckPalette.bg,
-        body: const DeckShell(),
+    return DeckStringsScope(
+      strings: strings,
+      child: MaterialApp(
+        title: appName,
+        debugShowCheckedModeBanner: false,
+        locale: locale,
+        supportedLocales: const [Locale('en'), Locale('zh')],
+        // 系统语言不在支持列表里时用英语，而不是让平台随便挑一个。
+        localeListResolutionCallback: (locales, _) => DeckStrings.resolve(
+            locales?.isNotEmpty == true ? locales!.first : const Locale('en')),
+        localizationsDelegates: const [
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        themeMode: dark ? ThemeMode.dark : ThemeMode.light,
+        theme: buildDeckTheme(dark: dark),
+        // 配色是全局可变状态，切亮暗时靠这个 key 整棵树重建。
+        home: Scaffold(
+          key: ValueKey('theme-${dark ? 'd' : 'l'}'),
+          backgroundColor: DeckPalette.bg,
+          body: const DeckShell(),
+        ),
       ),
     );
   }

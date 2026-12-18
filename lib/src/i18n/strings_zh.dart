@@ -1,0 +1,526 @@
+// SPDX-FileCopyrightText: 2026 Ian Zhi
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import '../core/app_identity.dart';
+import 'deck_strings.dart';
+
+/// 中文文案。
+class ZhStrings extends DeckStrings {
+  const ZhStrings();
+
+  @override
+  String get cancel => '取消';
+  @override
+  String get save => '保存';
+  @override
+  String get delete => '删除';
+  @override
+  String get archive => '归档';
+  @override
+  String get edit => '编辑';
+  @override
+  String get retry => '重试';
+  @override
+  String get refresh => '刷新';
+  @override
+  String get none => '无';
+  @override
+  String get untitled => '（无标题）';
+  @override
+  String get cardMenu => '卡片操作';
+  @override
+  String get openInWeb => '在网页中打开';
+
+  @override
+  String get loginTitle => '连接你的 Nextcloud';
+  @override
+  String get loginSubtitle => '登录一次就行。之后看板、卡片、评论都在这个客户端里，和网页端、手机端保持同步。';
+  @override
+  String get loginServerHint => 'https://cloud.example.com';
+  @override
+  String get loginUserHint => '用户名（Nextcloud 登录名）';
+  @override
+  String get loginInBrowser => '在浏览器中登录';
+  @override
+  String get loginManualToggle => '已经有应用密码？手动填写';
+  @override
+  String get loginWaitingAuth => '在浏览器里点「授权」，授权完成后这个窗口会自动跳到看板。浏览器没弹出来就点「重新打开」。';
+  @override
+  String get loginBrowserNote => '密码在 Nextcloud 网站里输入，客户端只保存服务器下发的应用密码。';
+  @override
+  String get loginFooterNote => '还没填服务器地址？在最上面的输入框里填。';
+
+  @override
+  String get boards => '看板';
+  @override
+  String get boardsEmpty => '还没有看板';
+  @override
+  String get boardsEmptyHint => '点右上角 + 建一个，或去网页里创建。';
+  @override
+  String get newBoard => '新建看板';
+  @override
+  String get newBoardHint => '新看板名称，回车创建';
+  @override
+  String get refreshBoards => '刷新看板列表';
+  @override
+  String get notConnected => '未连接';
+  @override
+  String get selectBoard => '选择一个看板';
+  @override
+  String get selectBoardHint => '左侧是你在 Nextcloud Deck 里的看板。';
+  @override
+  String get renameBoard => '重命名看板';
+  @override
+  String get openBoardInWeb => '在网页中打开看板';
+
+  @override
+  String columnsAndCards(int stacks, int cards) => '$stacks 列 · $cards 张卡片';
+  @override
+  String get offlineShowingCache => '离线 · 显示本地缓存';
+  @override
+  String lastSync(String ago) => '上次同步 $ago';
+  @override
+  String get syncNow => '立即同步';
+  @override
+  String pendingSync(int count) => '$count 项待同步';
+  @override
+  String get addCardHint => '卡片标题，回车添加';
+  @override
+  String get stackNameHint => '列名，例如「待办」「进行中」';
+  @override
+  String get collapseComposer => '收起（Esc）';
+  @override
+  String moveToStack(String stack) => '移动到「$stack」';
+  @override
+  String deleteBoardTitle(String board) => '删除看板「$board」？';
+  @override
+  String get deleteBoardDetail => '看板里的所有列和卡片都会一起删除，无法撤销。';
+  @override
+  String deleteStackTitle(String stack) => '删除列「$stack」？';
+  @override
+  String get deleteStackDetail => '列里的卡片会一起删除，无法撤销。';
+  @override
+  String deleteCardTitle(String card) => '删除卡片「$card」？';
+  @override
+  String get deleteCardDetail => '删除后无法恢复。若只是想收起来，用「归档」。';
+  @override
+  String archiveStackTitle(String stack) => '归档「$stack」里的所有卡片？';
+  @override
+  String get archiveStackDetail => '列本身保留，卡片会从看板上消失（可在网页里查看归档）。';
+  @override
+  String get archived => '已归档';
+
+  @override
+  String get chipDone => '已完成';
+  @override
+  String get chipToday => '今天';
+  @override
+  String doneAt(String when) => '完成于 $when';
+  @override
+  String get markDone => '标记完成';
+  @override
+  String get markUndone => '取消完成';
+
+  @override
+  String get tabDetails => '详情';
+  @override
+  String tabAttachments(int count) => count > 0 ? '附件 $count' : '附件';
+  @override
+  String tabComments(int count) => count > 0 ? '评论 $count' : '评论';
+  @override
+  String get tabActivity => '活动';
+  @override
+  String get cardTitleHint => '卡片标题';
+  @override
+  String get descriptionHint => '描述（支持 Markdown，和网页端保持一致）';
+  @override
+  String get stackField => '所属列';
+  @override
+  String get dueField => '到期日';
+  @override
+  String get notSet => '未设置';
+  @override
+  String get pickDate => '选择';
+  @override
+  String get clearDate => '清除';
+  @override
+  String get colorField => '颜色';
+  @override
+  String get labelsField => '标签';
+  @override
+  String get noLabelsInBoard => '这个看板还没有标签，可在网页端创建。';
+  @override
+  String get statusField => '状态';
+  @override
+  String get statusOpen => '未完成';
+  @override
+  String get statusDone => '已完成';
+  @override
+  String get deleteCardConfirm => '删除后无法恢复。';
+  @override
+  String get archiveCardAction => '归档';
+  @override
+  String removeAttachmentTitle(String file) => '移除附件「$file」？';
+  @override
+  String get removeAttachmentDetail => '只是把这个文件从卡片上摘下来，网盘里的文件不会被删除。';
+  @override
+  String get attachmentsEmpty => '这张卡片还没有附件。';
+  @override
+  String get commentsEmpty => '还没有评论。';
+  @override
+  String get activityEmpty => '这张卡片还没有活动记录。';
+  @override
+  String get activityNeedsNetwork => '活动需要联网';
+  @override
+  String activityError(Object error) => '活动需要联网（$error）';
+  @override
+  String attachmentsError(Object error) => '读不到附件：$error';
+  @override
+  String commentReply(String name) => '回复 @$name';
+  @override
+  String get commentHint => '写条评论…';
+  @override
+  String get commentSend => '发送';
+  @override
+  String get commentSending => '发送中…';
+  @override
+  String get deleteCommentTitle => '删除这条评论？';
+  @override
+  String get deleteCommentDetail => '删除后无法恢复。';
+  @override
+  String get deleteCommentPendingDetail => '这条评论还没发出去，删除后不会再同步。';
+  @override
+  String attachmentLabel(int id) => '附件 #$id';
+  @override
+  String get uploadNeedsWebHint => 'Deck 的上传要选网盘文件，目前还在网页端添加：';
+
+  @override
+  String get settings => '设置';
+  @override
+  String get accounts => '账号';
+  @override
+  String get settingsIntro => '可以同时登录多台 Nextcloud 或多个用户，点一下就能切换，各账号各自记住打开的看板。';
+  @override
+  String get backToBoard => '返回看板';
+  @override
+  String get addAccount => '添加账号';
+  @override
+  String get newAccount => '新账号';
+  @override
+  String get saveAndConnect => '保存并连接';
+  @override
+  String get authorizeInBrowser => '在浏览器中授权';
+  @override
+  String get alreadyHavePassword => '已有应用密码？直接填';
+  @override
+  String get themeSection => '外观';
+  @override
+  String get themeSystem => '跟随系统';
+  @override
+  String get themeLight => '亮色';
+  @override
+  String get themeDark => '暗色';
+  @override
+  String get themeHint => '跟随系统时会随着 macOS 的亮暗设置自动切换。';
+  @override
+  String removeAccountTitle(String label) => '移除账号 $label？';
+  @override
+  String get removeAccountDetail => '只是从这个客户端移除，Nextcloud 上的数据不受影响；需要时会重新登录。';
+  @override
+  String get secretsNotStored => '密码没能存进系统钥匙串';
+  @override
+  String get secretsFallbackHint => '当前存在本地配置里；';
+  @override
+  String get secretsFallbackNext =>
+      '在 Xcode 里给 Runner 选一个开发团队重新构建后，下次启动会自动搬进钥匙串。';
+  @override
+  String get keychainUnavailable => '钥匙串不可用';
+  @override
+  String get manuallyInstallHint => '把 Deck Desktop 拖进「应用程序」后重试。';
+  @override
+  String get updateSection => '更新';
+  @override
+  String get updateCheck => '检查更新';
+  @override
+  String get updateChecking => '正在检查…';
+  @override
+  String get updateLatest => '已是最新版本';
+  @override
+  String get updateDownloading => '正在下载';
+  @override
+  String updateInstallPercent(int percent) => '正在下载 $percent%';
+  @override
+  String get updateInstalling => '正在安装，应用会重启…';
+  @override
+  String get updateRestarting => '正在安装，应用会重启…';
+  @override
+  String updateAvailable(String version, String size) => '有新版本 $version（$size）';
+  @override
+  String updateNotes(String version) => 'v$version 的改动';
+  @override
+  String lastCheckedLabel(String ago) => '上次检查：$ago';
+  @override
+  String get updateIntro =>
+      '自动更新会从 GitHub Releases 下载 dmg，核对 sha256 后替换当前应用并重启。';
+  @override
+  String get updateDownloadAndInstall => '下载并安装';
+
+  @override
+  String get justNow => '刚刚';
+  @override
+  String minutesAgo(int minutes) => '$minutes 分钟前';
+  @override
+  String hoursAgo(int hours) => '$hours 小时前';
+  @override
+  String daysAgo(int days) => '$days 天前';
+
+  @override
+  String get trayShow => '显示窗口';
+  @override
+  String get trayHide => '藏起来';
+  @override
+  String get trayRefresh => '刷新';
+  @override
+  String get traySettings => '设置…';
+  @override
+  String get trayQuit => '退出 Deck';
+
+  @override
+  String get errorReadAccounts => '读取本地账号失败';
+  @override
+  String get errorOfflineLocalCache => '连不上服务器，已改为使用本地缓存。';
+  @override
+  String get errorUnauthorized => '认证失败，登录可能已失效，去设置里重新登录。';
+  @override
+  String get errorForbidden => '没有权限执行这个操作。';
+  @override
+  String get errorNotFound => '对象不存在或已被删除（404）。';
+  @override
+  String get errorConflict => '卡片在别处被改过，已重新拉取最新版本，请再试一次。';
+  @override
+  String get errorBadRequest => '请求参数不合法（400）。';
+  @override
+  String get errorServerRejected => '服务器拒绝了这个请求。';
+  @override
+  String get errorBadPayload => '返回数据格式不符合预期（期望对象）。';
+  @override
+  String get errorCert => 'HTTPS 证书校验失败。';
+  @override
+  String get errorTimeout => '连接超时';
+  @override
+  String errorNetwork(String baseUrl) => '连不上 $baseUrl，检查地址、网络或反向代理。';
+  @override
+  String errorRequestFailed(String detail) => '请求失败：$detail';
+  @override
+  String errorServerDetail(String detail) => '服务器拒绝：$detail';
+  @override
+  String get loginNeedServer => '先填服务器地址，例如 https://cloud.example.com';
+  @override
+  String get loginFieldsRequired => '服务器地址、用户名、应用密码都要填。';
+  @override
+  String get loginAuthTimeout => '授权超时，可以再点一次「在浏览器中登录」。';
+  @override
+  String loginOpenBrowserFailed(String url) => '打不开浏览器，请手动访问：$url';
+  @override
+  String loginSaveFailed(Object error) => '保存失败：$error';
+  @override
+  String loginConnectFailed(Object error) => '连接服务器失败：$error';
+  @override
+  String loginSavedButFailed(Object error) => '登录成功但账号没能保存：$error';
+  @override
+  String get loginNotNextcloud => '这个地址没有返回登录流程，确认是 Nextcloud 且版本 ≥ 16。';
+  @override
+  String get loginIncompleteFlow => '登录流程响应不完整，检查服务器地址是否指到了 Nextcloud 根目录。';
+  @override
+  String get loginAuthFailed => '授权失败，请重试。';
+  @override
+  String get loginMissingLoginV2 =>
+      '服务器上找不到登录流程接口（/index.php/login/v2），确认 Nextcloud 版本 ≥ 16。';
+  @override
+  String get loginNeedsNoAuth => '服务器要求认证，但这个接口不需要认证——检查地址是否被网关拦截。';
+  @override
+  String get updateNotFromApp => '不是从 .app 里启动的，无法自动替换。';
+  @override
+  String get updateParentNotWritable => '当前这个副本没有写权限，无法自动替换。';
+  @override
+  String get updateNoMacAsset => '这个版本里没找到 macOS 安装包。';
+  @override
+  String get updateNoAppInPackage => '安装包里没有应用。';
+  @override
+  String get updateBadReleaseInfo => '发布信息格式不认识。';
+  @override
+  String get updateNoRelease => '还没有发布过版本（404）。';
+  @override
+  String get updateChecksumMismatch => '安装包校验失败（sha256 不一致），已删除。';
+  @override
+  String get updateDragToApplications => '把 Deck Desktop 拖进「应用程序」后重试。';
+  @override
+  String updateFailed(Object error) => '更新失败：$error';
+  @override
+  String updateCheckFailed(Object error) => '启动检查失败：$error';
+  @override
+  String get errorNotLoggedIn => '还没有登录，改不了。';
+  @override
+  String get errorNeedsNetwork => '这个操作需要联网。';
+  @override
+  String get errorSavedLocally => '已保存在本地，联网后自动同步。';
+  @override
+  String get errorCommentQueued => '评论已保存在本地，联网后自动发出。';
+  @override
+  String errorDeleteAttachment(Object error) => '删除附件失败：$error';
+  @override
+  String get errorCommentRequiresNetwork => '发表评论需要联网。';
+  @override
+  String dataTooNew(String from, int supported) =>
+      '本地数据来自更新的版本（v$from，当前支持 v$supported），已按只读方式打开。';
+  @override
+  String get close => '关闭';
+
+  // ---------------------------------------------------------------- 补充
+  @override
+  String get ok => '确定';
+  @override
+  String get collapse => '收起';
+  @override
+  String get manageAccounts => '管理账号…';
+  @override
+  String get tapToConnect => '点这里连接';
+  @override
+  String get accountAndSettings => '账号与设置';
+  @override
+  String get newStack => '新建列';
+  @override
+  String get newStackEllipsis => '新建列…';
+  @override
+  String get noStacks => '这个看板还没有列';
+  @override
+  String get noStacksHint => 'Deck 里的一列就是一个 Stack。';
+  @override
+  String get noCards => '暂无卡片';
+  @override
+  String get boardLoadFailed => '打开看板失败';
+  @override
+  String get boardMenu => '看板操作';
+  @override
+  String get stackMenu => '列操作';
+  @override
+  String get add => '添加';
+  @override
+  String get addCard => '添加卡片';
+  @override
+  String get editCard => '编辑卡片';
+  @override
+  String get archiveStackCards => '归档列内卡片';
+  @override
+  String get renameStack => '重命名列';
+  @override
+  String get renameStackEllipsis => '重命名列…';
+  @override
+  String get renameBoardEllipsis => '重命名看板…';
+  @override
+  String get deleteBoardEllipsis => '删除看板…';
+  @override
+  String get deleteStackEllipsis => '删除列…';
+  @override
+  String get loginWaitingTitle => '在浏览器里点「授权」';
+  @override
+  String get loginReopen => '重新打开授权页';
+  @override
+  String get loginManualTitle => '手动填写';
+  @override
+  String get loginAppPassword => '应用密码';
+  @override
+  String get loginConnectWithPassword => '用这个密码连接';
+  @override
+  String get loginFillServerHint => '还没填服务器地址？在最上面的输入框里填。';
+
+  // ---------------------------------------------------------------- 补充 2
+  @override
+  String get currentTag => '当前';
+  @override
+  String get switchAccount => '切换';
+  @override
+  String get removeAccount => '移除账号';
+  @override
+  String get aboutSection => '关于';
+  @override
+  String get updateFailedPlain => '更新失败。';
+  @override
+  String get updateAllVersions => '所有版本';
+  @override
+  String get updateNoNotes => '（这个版本没有写更新说明）';
+  @override
+  String get updateNothingChecked => '还没检查过';
+  @override
+  String get authWaitingCompact => '等你在浏览器里点「授权」…';
+  @override
+  String get authorizeWithBrowser => '用浏览器授权';
+  @override
+  String get reopen => '重新打开';
+
+  // ---------------------------------------------------------------- 补充 3
+  @override
+  String get cardSheetTitle => '卡片';
+  @override
+  String commentsHeader(int count) => '评论（$count）';
+  @override
+  String get pendingBadge => '待同步';
+  @override
+  String get reply => '回复';
+  @override
+  String get deleteComment => '删除评论';
+  @override
+  String get refreshActivity => '刷新活动';
+  @override
+  String get loading => '读取中…';
+  @override
+  String get me => '我';
+  @override
+  String get openCardInWeb => '在网页端打开这张卡片';
+  @override
+  String get removeAttachment => '移除附件';
+
+  // ---------------------------------------------------------------- 补充 4
+  @override
+  String windowTitle(String board, int count) =>
+      '$appName · $board · $count 张卡片';
+
+  // ---------------------------------------------------------------- 补充 5
+  @override
+  String queueOp(String area, String method) {
+    final verb = switch (method) {
+      'POST' => '新建',
+      'PUT' => '更新',
+      'DELETE' => '删除',
+      _ => method,
+    };
+    return switch (area) {
+      'comments' => method == 'POST' ? '发表评论' : '评论操作',
+      'cards' => '$verb卡片',
+      'stacks' => '$verb列',
+      'boards' => '$verb看板',
+      _ => '$method $area',
+    };
+  }
+
+  @override
+  String migratedPrefs(int count) => '偏好设置 $count 项';
+  @override
+  String get migratedBoardCache => '看板缓存';
+
+  // ---------------------------------------------------------------- 补充 6
+  @override
+  String get updateGitHubUnreachable => '连不上 GitHub';
+  @override
+  String updateCheckHttp(int status) => '查询更新失败（HTTP $status）。';
+  @override
+  String get updateBadFeed => '发布信息格式不认识。';
+  @override
+  String get updateDownloadFailed => '下载失败';
+  @override
+  String get updateMountFailed => '打不开安装包';
+  @override
+  String get updateUnpackFailed => '解包失败';
+  @override
+  String get updateReplaceFailed => '启动替换脚本失败';
+}

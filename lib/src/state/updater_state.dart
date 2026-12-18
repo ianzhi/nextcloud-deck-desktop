@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/app_identity.dart';
 import '../core/updater.dart';
+import '../i18n/deck_strings.dart';
 
 enum UpdateStage {
   /// 还没查过，或查完没结果。
@@ -98,7 +99,8 @@ class UpdateController extends StateNotifier<UpdateState> {
             );
 
       // 端到端测试用：查到就装，不等用户点。
-      if (release != null && Platform.environment['DECK_UPDATE_AUTO_INSTALL'] == '1') {
+      if (release != null &&
+          Platform.environment['DECK_UPDATE_AUTO_INSTALL'] == '1') {
         await install();
       }
     } catch (e) {
@@ -132,7 +134,9 @@ class UpdateController extends StateNotifier<UpdateState> {
       if (!mounted) return;
       state = state.copyWith(
         stage: UpdateStage.failed,
-        error: e is UpdateException ? e.message : '检查更新失败：$e',
+        error: e is UpdateException
+            ? e.message
+            : DeckStrings.current.updateCheckFailed(e),
       );
     }
   }
@@ -145,8 +149,8 @@ class UpdateController extends StateNotifier<UpdateState> {
     if (!_service.canSelfUpdate) {
       state = state.copyWith(
         stage: UpdateStage.failed,
-        error: '当前这个副本没有写权限，无法自动替换。'
-            '把 Deck Desktop 拖进「应用程序」后重试。',
+        error: '${DeckStrings.current.updateParentNotWritable} '
+            '${DeckStrings.current.updateDragToApplications}',
       );
       return;
     }
@@ -180,7 +184,9 @@ class UpdateController extends StateNotifier<UpdateState> {
       }
       state = state.copyWith(
         stage: UpdateStage.failed,
-        error: e is UpdateException ? e.message : '更新失败：$e',
+        error: e is UpdateException
+            ? e.message
+            : DeckStrings.current.updateFailed(e),
       );
     }
   }

@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/config.dart';
 import '../di/deck_kernel.dart';
 import '../core/deck_client.dart';
+import '../i18n/deck_strings.dart';
 import '../core/local_store.dart';
 import '../core/login_flow.dart';
 import '../core/models.dart';
@@ -27,8 +28,8 @@ final configStoreProvider =
     Provider<ConfigStore>((ref) => ref.watch(appKernelProvider).services.get());
 
 /// 所有账号 + 当前账号。空列表 = 没登录过。
-final settingsProvider =
-    FutureProvider<DeckSettings>((ref) => ref.watch(configStoreProvider).load());
+final settingsProvider = FutureProvider<DeckSettings>(
+    (ref) => ref.watch(configStoreProvider).load());
 
 /// 当前账号；切换账号只改这一个状态，下游 client / 看板全部跟着重建。
 final activeAccountProvider = Provider<DeckAccount?>(
@@ -42,7 +43,11 @@ final activeAccountProvider = Provider<DeckAccount?>(
 final deckClientProvider = Provider<DeckClient?>((ref) {
   final account = ref.watch(activeAccountProvider);
   if (account == null || !account.hasCredentials) return null;
-  return ref.watch(appKernelProvider).services.get<DeckClientFactory>().clientFor(account);
+  return ref
+      .watch(appKernelProvider)
+      .services
+      .get<DeckClientFactory>()
+      .clientFor(account);
 });
 
 /// 当前账号的本地副本（看板缓存 + 离线队列）。切账号自动换目录。
@@ -211,8 +216,8 @@ class SyncController extends StateNotifier<SyncState> {
   }
 }
 
-final syncControllerProvider =
-    StateNotifierProvider<SyncController, SyncState>((ref) => SyncController(ref));
+final syncControllerProvider = StateNotifierProvider<SyncController, SyncState>(
+    (ref) => SyncController(ref));
 
 /// 全局横幅提示（连接失败、冲突等）。
 final panelErrorProvider = StateProvider<String?>((ref) => null);
@@ -306,7 +311,8 @@ final boardProvider = StreamProvider<DeckBoard?>((ref) async* {
 });
 
 /// 排队里还没推上去的本地评论（离线写的），按卡片过滤出来。
-Future<List<DeckComment>> _pendingComments(LocalStore? store, int cardId) async {
+Future<List<DeckComment>> _pendingComments(
+    LocalStore? store, int cardId) async {
   final ops = await store?.readQueue() ?? const <PendingOp>[];
   final result = <DeckComment>[];
   for (final op in ops) {
@@ -317,7 +323,7 @@ Future<List<DeckComment>> _pendingComments(LocalStore? store, int cardId) async 
       cardId: cardId,
       message: (op.body?['message'] ?? '').toString(),
       actorId: '',
-      actorDisplayName: '我',
+      actorDisplayName: DeckStrings.current.me,
       parentId: (op.body?['parentId'] as num?)?.toInt() ?? 0,
       createdAt: op.createdAt,
       pending: true,
@@ -453,7 +459,8 @@ class AccountActions {
     await _save(settings.withoutAccount(accountId));
     // 钥匙串里的密码和本地副本一起清掉，别把已移除账号的东西留在磁盘上。
     await _ref.read(configStoreProvider).forgetAccount(accountId);
-    final stores = _ref.read(appKernelProvider).services.get<LocalStoreFactory>();
+    final stores =
+        _ref.read(appKernelProvider).services.get<LocalStoreFactory>();
     unawaited(stores.forAccount(accountId).wipe());
     stores.forget(accountId);
     _resetBoardSelection();
@@ -515,8 +522,11 @@ class AccountActions {
     final account = _find(settings.accounts, accountId);
     if (account == null || !account.hasCredentials) return;
     if (account.displayName != null && account.displayName!.isNotEmpty) return;
-    final client =
-        _ref.read(appKernelProvider).services.get<DeckClientFactory>().create(account);
+    final client = _ref
+        .read(appKernelProvider)
+        .services
+        .get<DeckClientFactory>()
+        .create(account);
     final name = await client.fetchDisplayName();
     if (name != null) await renameDisplayName(accountId, name);
   }
@@ -572,7 +582,7 @@ class DeckActions {
   }) async {
     final store = _store;
     if (store == null) {
-      _banner('还没有登录，改不了。');
+      _banner(DeckStrings.current.errorNotLoggedIn);
       return false;
     }
 
@@ -586,7 +596,7 @@ class DeckActions {
       await sync.flush();
     }
     if (_ref.read(syncControllerProvider).offline) {
-      _banner('已保存在本地，联网后自动同步。');
+      _banner(DeckStrings.current.errorSavedLocally);
     }
     return true;
   }
@@ -602,7 +612,7 @@ class DeckActions {
       _ref.read(syncControllerProvider.notifier).markOnline();
       return true;
     } on DeckOfflineException {
-      _banner('这个操作需要联网（看板本身要先在服务器上存在）。');
+      _banner(DeckStrings.current.errorNeedsNetwork);
       return false;
     } on DeckConflictException catch (e) {
       _refresh();
@@ -679,7 +689,8 @@ class DeckActions {
     );
   }
 
-  Future<bool> renameStack(DeckBoard board, DeckStack stack, String title) async {
+  Future<bool> renameStack(
+      DeckBoard board, DeckStack stack, String title) async {
     final next = stack.copyWith(title: title);
     DeckBoard mutate(DeckBoard b) => _replaceStack(b, stack.id, (_) => next);
     if (stack.id < 0) {
@@ -745,7 +756,8 @@ class DeckActions {
     );
   }
 
-  Future<bool> deleteStack(DeckBoard board, DeckStack stack) async {    final store = _store;
+  Future<bool> deleteStack(DeckBoard board, DeckStack stack) async {
+    final store = _store;
     if (store == null) return false;
     DeckBoard mutate(DeckBoard b) =>
         _withStacks(b, b.stacks.where((s) => s.id != stack.id).toList());
@@ -1065,10 +1077,11 @@ class DeckActions {
 
   // --- 评论（本地优先，走 OCS 前缀） ---
 
-  Future<bool> addComment(int cardId, String message, {int parentId = 0}) async {
+  Future<bool> addComment(int cardId, String message,
+      {int parentId = 0}) async {
     final store = _store;
     if (store == null) {
-      _banner('还没有登录，改不了。');
+      _banner(DeckStrings.current.errorNotLoggedIn);
       return false;
     }
     final account = _ref.read(activeAccountProvider);
@@ -1078,7 +1091,7 @@ class DeckActions {
       cardId: cardId,
       message: message,
       actorId: account?.username ?? '',
-      actorDisplayName: account?.label ?? '我',
+      actorDisplayName: account?.label ?? DeckStrings.current.me,
       parentId: parentId,
       createdAt: DateTime.now(),
       pending: true,
@@ -1106,7 +1119,7 @@ class DeckActions {
       _ref.invalidate(commentsProvider(cardId));
     }
     if (_ref.read(syncControllerProvider).offline) {
-      _banner('评论已保存在本地，联网后自动发出。');
+      _banner(DeckStrings.current.errorCommentQueued);
     }
     return true;
   }
@@ -1129,10 +1142,10 @@ class DeckActions {
       );
     } on DeckOfflineException {
       _ref.read(syncControllerProvider.notifier).markOffline();
-      _banner('删除附件需要联网。');
+      _banner(DeckStrings.current.errorCommentRequiresNetwork);
       return false;
     } catch (e) {
-      _banner('删除附件失败：$e');
+      _banner(DeckStrings.current.errorDeleteAttachment(e));
       return false;
     }
     // 本地缓存里的卡片同步减掉这一条，别等下次整板刷新。

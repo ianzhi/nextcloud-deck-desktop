@@ -12,6 +12,7 @@ import 'package:tray_manager/tray_manager.dart';
 import 'package:window_manager/window_manager.dart';
 
 import '../core/app_identity.dart';
+import '../i18n/deck_strings.dart';
 import '../state/providers.dart';
 
 /// 首次打开时的默认窗口尺寸；之后以用户自己拖出来的为准。
@@ -121,12 +122,24 @@ class ShellController with TrayListener, WindowListener {
     await trayManager.setIcon('assets/tray/tray_icon.png', isTemplate: true);
     await trayManager.setToolTip(appName);
     await trayManager.setContextMenu(Menu(items: [
-      MenuItem(key: 'show', label: '显示窗口', onClick: (_) => showPanel()),
-      MenuItem(key: 'refresh', label: '刷新', onClick: (_) => _refresh()),
+      MenuItem(
+          key: 'show',
+          label: DeckStrings.current.trayShow,
+          onClick: (_) => showPanel()),
+      MenuItem(
+          key: 'refresh',
+          label: DeckStrings.current.trayRefresh,
+          onClick: (_) => _refresh()),
       MenuItem.separator(),
-      MenuItem(key: 'settings', label: '设置…', onClick: (_) => openSettings()),
+      MenuItem(
+          key: 'settings',
+          label: DeckStrings.current.traySettings,
+          onClick: (_) => openSettings()),
       MenuItem.separator(),
-      MenuItem(key: 'quit', label: '退出 Deck', onClick: (_) => quit()),
+      MenuItem(
+          key: 'quit',
+          label: DeckStrings.current.trayQuit,
+          onClick: (_) => quit()),
     ]));
     trayManager.addListener(this);
   }

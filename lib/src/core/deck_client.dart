@@ -5,6 +5,8 @@ import 'dart:convert';
 
 import 'package:dio/dio.dart';
 
+import '../i18n/deck_strings.dart';
+
 import 'app_identity.dart';
 import 'local_store.dart';
 import 'models.dart';
@@ -31,7 +33,7 @@ class DeckConflictException extends DeckException {
 /// 离线队列，读操作则退回本地缓存。
 class DeckOfflineException extends DeckException {
   DeckOfflineException(this.op)
-      : super('连不上服务器，已改为使用本地缓存。');
+      : super(DeckStrings.current.errorOfflineLocalCache);
 
   /// 被拦下来的那次请求，网络恢复后原样重放。
   final PendingOp op;
@@ -114,10 +116,12 @@ class DeckClient {
     if (data is Map && data['ocs'] is Map) {
       final ocs = data['ocs'] as Map;
       final meta = ocs['meta'];
-      if (meta is Map && meta['statuscode'] is num &&
+      if (meta is Map &&
+          meta['statuscode'] is num &&
           (meta['statuscode'] as num).toInt() >= 400) {
         throw DeckException(
-          (meta['message'] as String?) ?? '请求失败',
+          (meta['message'] as String?) ??
+              DeckStrings.current.errorServerRejected,
           statusCode: (meta['statuscode'] as num).toInt(),
         );
       }
@@ -126,7 +130,8 @@ class DeckClient {
     return data;
   }
 
-  String boardWebUrl(int boardId) => '$baseUrl/index.php/apps/deck/#/board/$boardId';
+  String boardWebUrl(int boardId) =>
+      '$baseUrl/index.php/apps/deck/#/board/$boardId';
 
   String cardWebUrl(int boardId, int cardId) =>
       '$baseUrl/index.php/apps/deck/#/board/$boardId/card/$cardId';
@@ -267,7 +272,8 @@ class DeckClient {
   }
 
   /// 把一列里所有卡片归档（Deck 的「归档这一列」）。
-  Future<void> archiveStack({required int boardId, required int stackId}) async {
+  Future<void> archiveStack(
+      {required int boardId, required int stackId}) async {
     await _post('/boards/$boardId/stacks/$stackId/archive');
   }
 
@@ -442,8 +448,8 @@ class DeckClient {
     final list = _asList(data)
         .map((e) => DeckActivity.fromJson(_asMap(e)))
         .toList()
-      ..sort((a, b) => (b.datetime ?? DateTime(0))
-          .compareTo(a.datetime ?? DateTime(0)));
+      ..sort((a, b) =>
+          (b.datetime ?? DateTime(0)).compareTo(a.datetime ?? DateTime(0)));
     return list;
   }
 
@@ -483,7 +489,8 @@ class DeckClient {
     bool legacy = false,
   }) async {
     final res = await _guard(
-        () => _dio.put<dynamic>(_url(path, ocs: ocs, legacy: legacy), data: body),
+        () =>
+            _dio.put<dynamic>(_url(path, ocs: ocs, legacy: legacy), data: body),
         path: path,
         method: 'PUT',
         body: body,
@@ -579,36 +586,43 @@ class DeckClient {
     switch (status) {
       case 400:
         return DeckException(
-          serverDetail == null ? '请求参数不合法（400）。' : '服务器拒绝：$serverDetail',
+          serverDetail == null
+              ? DeckStrings.current.errorBadRequest
+              : DeckStrings.current.errorServerDetail(serverDetail),
           statusCode: 400,
         );
       case 401:
-        return DeckException('认证失败，登录可能已失效，去设置里重新登录。', statusCode: 401);
+        return DeckException(DeckStrings.current.errorUnauthorized,
+            statusCode: 401);
       case 403:
         return DeckException(
-          serverDetail == null ? '没有权限执行这个操作。' : '没有权限：$serverDetail',
+          serverDetail == null
+              ? DeckStrings.current.errorForbidden
+              : DeckStrings.current.errorServerDetail(serverDetail),
           statusCode: 403,
         );
       case 404:
-        return DeckException('对象不存在或已被删除（404）。', statusCode: 404);
+        return DeckException(DeckStrings.current.errorNotFound,
+            statusCode: 404);
       case 409:
-        return DeckConflictException('卡片在别处被改过，已重新拉取最新版本，请再试一次。');
+        return DeckConflictException(DeckStrings.current.errorConflict);
       case 412:
-        return DeckConflictException('卡片版本冲突（412），请刷新后重试。');
+        return DeckConflictException(DeckStrings.current.errorConflict);
     }
 
     switch (e.type) {
       case DioExceptionType.connectionTimeout:
       case DioExceptionType.sendTimeout:
       case DioExceptionType.receiveTimeout:
-        return DeckException('连接超时：$baseUrl');
+        return DeckException('${DeckStrings.current.errorTimeout}: $baseUrl');
       case DioExceptionType.connectionError:
-        return DeckException('连不上 $baseUrl，检查地址、网络或反向代理。');
+        return DeckException(DeckStrings.current.errorNetwork(baseUrl));
       case DioExceptionType.badCertificate:
-        return DeckException('HTTPS 证书校验失败。');
+        return DeckException(DeckStrings.current.errorCert);
       default:
-        final detail = e.response?.statusMessage ?? e.message ?? '未知错误';
-        return DeckException('请求失败：$detail', statusCode: status);
+        final detail = e.response?.statusMessage ?? e.message ?? 'unknown';
+        return DeckException(DeckStrings.current.errorRequestFailed(detail),
+            statusCode: status);
     }
   }
 
@@ -617,7 +631,7 @@ class DeckClient {
     if (value is List && value.length == 1 && value.first is Map) {
       return Map<String, dynamic>.from(value.first as Map);
     }
-    throw DeckException('返回数据格式不符合预期（期望对象）。');
+    throw DeckException(DeckStrings.current.errorBadPayload);
   }
 
   static List<dynamic> _asList(dynamic value) {
@@ -627,6 +641,6 @@ class DeckClient {
       if (ocs is Map && ocs['data'] is List) return ocs['data'] as List;
       if (value['data'] is List) return value['data'] as List;
     }
-    throw DeckException('返回数据格式不符合预期（期望列表）。');
+    throw DeckException(DeckStrings.current.errorBadPayload);
   }
 }

@@ -8,6 +8,8 @@
 /// Nextcloud 后台辨认我们的唯一线索，别用框架默认的 `Dio/5.x`。
 library;
 
+import '../i18n/deck_strings.dart';
+
 /// 产品名。macOS 的 CFBundleName / CFBundleDisplayName 也是这个。
 const String appName = 'Deck Desktop';
 
@@ -19,4 +21,4 @@ const String appUserAgent = '$appName/$appVersion (macOS)';
 
 /// 窗口标题：`Deck Desktop · 看板名 · N 张卡片`。
 String windowTitleFor(String boardTitle, int cardCount) =>
-    '$appName · $boardTitle · $cardCount 张卡片';
+    DeckStrings.current.windowTitle(boardTitle, cardCount);

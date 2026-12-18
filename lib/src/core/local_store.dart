@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'dart:convert';
+
+import '../i18n/deck_strings.dart';
 import 'dart:io';
 
 import 'package:path_provider/path_provider.dart';
@@ -79,9 +81,8 @@ class PendingOp {
         body: json['body'] is Map
             ? Map<String, dynamic>.from(json['body'] as Map)
             : null,
-        createdAt:
-            DateTime.tryParse(json['createdAt'] as String? ?? '') ??
-                DateTime.now(),
+        createdAt: DateTime.tryParse(json['createdAt'] as String? ?? '') ??
+            DateTime.now(),
         localId: (json['localId'] as num?)?.toInt(),
         ocs: json['ocs'] == true,
         legacy: json['legacy'] == true,
@@ -103,24 +104,11 @@ class PendingOp {
 
   /// 给用户看的描述，例如「新建卡片」。
   String get describe {
-    if (path.endsWith('/comments')) {
-      return method == 'POST' ? '发表评论' : '评论操作';
-    }
-    if (path.contains('/cards')) {
-      if (method == 'POST') return '新建卡片';
-      if (method == 'PUT') return '更新卡片';
-      if (method == 'DELETE') return '删除卡片';
-    }
-    if (path.contains('/stacks')) {
-      if (method == 'POST') return '新建列';
-      if (method == 'PUT') return '更新列';
-      if (method == 'DELETE') return '删除列';
-    }
-    if (path.contains('/boards')) {
-      if (method == 'POST') return '新建看板';
-      if (method == 'PUT') return '更新看板';
-      if (method == 'DELETE') return '删除看板';
-    }
+    final s = DeckStrings.current;
+    if (path.endsWith('/comments')) return s.queueOp('comments', method);
+    if (path.contains('/cards')) return s.queueOp('cards', method);
+    if (path.contains('/stacks')) return s.queueOp('stacks', method);
+    if (path.contains('/boards')) return s.queueOp('boards', method);
     return '$method $path';
   }
 }

@@ -4,6 +4,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../i18n/strings_scope.dart';
 import '../state/providers.dart';
 import 'board_view.dart';
 import 'login_view.dart';
@@ -44,7 +45,7 @@ class DeckShell extends ConsumerWidget {
         ),
         error: (e, _) => EmptyHint(
           icon: Icons.error_outline,
-          title: '读取本地账号失败',
+          title: context.s.errorReadAccounts,
           detail: '$e',
         ),
         data: (settings) {
