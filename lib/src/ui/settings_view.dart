@@ -1,16 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Ian Zhi
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../core/app_identity.dart';
 import '../core/config.dart';
-import '../core/deck_client.dart';
-import '../core/login_flow.dart';
+import '../state/login_controller.dart';
 import '../state/providers.dart';
 import '../state/updater_state.dart';
 import 'avatar.dart';
@@ -30,196 +27,59 @@ class SettingsView extends ConsumerStatefulWidget {
 }
 
 class _SettingsViewState extends ConsumerState<SettingsView> {
-  final TextEditingController _url = TextEditingController();
-  final TextEditingController _user = TextEditingController();
-  final TextEditingController _pass = TextEditingController();
+  /// 添加账号这一段用登录流程的状态机，但界面是设置页里的一小块，
+  /// 跟首次启动的整页登录界面完全是两套渲染。
+  late final LoginController _login = LoginController(
+    onLogin: (creds) async {
+      await ref.read(accountActionsProvider).addFromLogin(creds);
+      if (!mounted) return;
+      setState(() => _adding = false);
+      ref.read(panelViewProvider.notifier).state = PanelView.board;
+    },
+    onManual: ({
+      required String baseUrl,
+      required String username,
+      required String appPassword,
+    }) async {
+      await ref.read(accountActionsProvider).addAccount(
+            baseUrl: baseUrl,
+            username: username,
+            appPassword: appPassword,
+          );
+      if (!mounted) return;
+      setState(() => _adding = false);
+      ref.read(panelViewProvider.notifier).state = PanelView.board;
+    },
+  );
 
-  bool _busy = false;
-  bool _waiting = false;
-  bool _manual = false;
+  /// 「添加账号」区块是否展开。
   bool _adding = false;
-  String? _error;
 
-  LoginFlowSession? _session;
-  Timer? _poller;
-  DateTime? _startedAt;
-  bool _polling = false;
-
-  static const _pollInterval = Duration(seconds: 2);
-  static const _pollTimeout = Duration(minutes: 5);
+  @override
+  void initState() {
+    super.initState();
+    _login.addListener(_onLoginChanged);
+  }
 
   @override
   void dispose() {
-    _poller?.cancel();
-    _url.dispose();
-    _user.dispose();
-    _pass.dispose();
+    _login.removeListener(_onLoginChanged);
+    _login.dispose();
     super.dispose();
   }
 
-  void _resetForm() {
-    _poller?.cancel();
-    _url.clear();
-    _user.clear();
-    _pass.clear();
-    _session = null;
+  void _onLoginChanged() {
+    if (mounted) setState(() {});
   }
 
   void _startAdding() {
-    _resetForm();
-    setState(() {
-      _adding = true;
-      _manual = false;
-      _error = null;
-      _waiting = false;
-    });
+    _login.reset();
+    setState(() => _adding = true);
   }
 
   void _cancelAdding() {
-    _poller?.cancel();
-    setState(() {
-      _adding = false;
-      _manual = false;
-      _waiting = false;
-      _error = null;
-      _session = null;
-    });
-  }
-
-  // ------------------------------------------------------------ 浏览器登录
-
-  Future<void> _startBrowserLogin() async {
-    if (_url.text.trim().isEmpty) {
-      setState(() => _error = '先填服务器地址，例如 https://cloud.example.com');
-      return;
-    }
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    try {
-      final flow = NextcloudLoginFlow(serverUrl: _url.text);
-      final session = await flow.start();
-      final opened = await launchUrl(
-        session.loginUrl,
-        mode: LaunchMode.externalApplication,
-      );
-      if (!opened) {
-        throw DeckException('打不开浏览器，请手动访问：${session.loginUrl}');
-      }
-      if (!mounted) return;
-      setState(() {
-        _session = session;
-        _waiting = true;
-        _busy = false;
-        _startedAt = DateTime.now();
-      });
-      _startPolling(flow, session);
-    } on DeckException catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _busy = false;
-        _error = e.message;
-      });
-    }
-  }
-
-  void _startPolling(NextcloudLoginFlow flow, LoginFlowSession session) {
-    _poller?.cancel();
-    _poller = Timer.periodic(_pollInterval, (timer) async {
-      if (_polling) return;
-      _polling = true;
-      try {
-        final startedAt = _startedAt;
-        if (startedAt != null &&
-            DateTime.now().difference(startedAt) > _pollTimeout) {
-          timer.cancel();
-          if (!mounted) return;
-          setState(() {
-            _waiting = false;
-            _error = '授权超时，可以再点一次「用浏览器登录」。';
-          });
-          return;
-        }
-        final creds = await flow.poll(session);
-        if (creds != null) {
-          timer.cancel();
-          await _finishLogin(creds);
-        }
-      } on DeckException catch (e) {
-        timer.cancel();
-        if (!mounted) return;
-        setState(() {
-          _waiting = false;
-          _error = e.message;
-        });
-      } finally {
-        _polling = false;
-      }
-    });
-  }
-
-  Future<void> _finishLogin(LoginFlowCredentials creds) async {
-    final server = DeckClient.normalizeBaseUrl(creds.serverUrl);
-    if (!mounted) return;
-    setState(() {
-      _waiting = false;
-      _error = null;
-      _busy = true;
-    });
-    await ref.read(accountActionsProvider).addFromLogin(creds);
-    if (!mounted) return;
-    _resetForm();
-    setState(() {
-      _busy = false;
-      _adding = false;
-    });
-    // 登录成功后直接进看板（服务器地址用户可以回头在账号页看到）。
-    ref.read(panelViewProvider.notifier).state = PanelView.board;
-    debugPrint('登录完成：$server / ${creds.loginName}');
-  }
-
-  void _cancelLogin() {
-    _poller?.cancel();
-    setState(() {
-      _waiting = false;
-      _session = null;
-    });
-  }
-
-  Future<void> _reopenBrowser() async {
-    final session = _session;
-    if (session == null) return;
-    await launchUrl(session.loginUrl, mode: LaunchMode.externalApplication);
-  }
-
-  // ------------------------------------------------------------ 手动保存
-
-  Future<void> _saveManual() async {
-    final baseUrl = DeckClient.normalizeBaseUrl(_url.text);
-    final username = _user.text.trim();
-    final password = _pass.text;
-    if (baseUrl.isEmpty || username.isEmpty || password.isEmpty) {
-      setState(() => _error = '服务器地址、用户名、应用密码都要填。');
-      return;
-    }
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    await ref.read(accountActionsProvider).addAccount(
-          baseUrl: baseUrl,
-          username: username,
-          appPassword: password,
-        );
-    if (!mounted) return;
-    _resetForm();
-    setState(() {
-      _busy = false;
-      _adding = false;
-      _manual = false;
-    });
-    ref.read(panelViewProvider.notifier).state = PanelView.board;
+    _login.reset();
+    setState(() => _adding = false);
   }
 
   Future<void> _remove(DeckAccount account) async {
@@ -241,6 +101,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
     // 密码到底进了钥匙串还是只能退回本地，直接问配置层。
     final config = ref.read(configStoreProvider);
     final accounts = settings?.accounts ?? const <DeckAccount>[];
+
     // 从账号菜单点「添加账号…」进来时，直接把表单展开。
     if (ref.watch(addAccountRequestProvider) && !_adding) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -249,8 +110,6 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
         _startAdding();
       });
     }
-    final hasAccounts = accounts.isNotEmpty;
-    final showForm = _adding || !hasAccounts;
 
     return Center(
       child: SingleChildScrollView(
@@ -263,7 +122,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
               Row(
                 children: [
                   Text(
-                    hasAccounts ? '账号' : '连接 Nextcloud',
+                    '账号',
                     style: TextStyle(
                       fontSize: 17,
                       fontWeight: FontWeight.w700,
@@ -271,26 +130,23 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                     ),
                   ),
                   const Spacer(),
-                  if (hasAccounts)
-                    TextButton(
-                      onPressed: () =>
-                          ref.read(panelViewProvider.notifier).state =
-                              PanelView.board,
-                      child: Text(
-                        '返回看板',
-                        style: TextStyle(fontSize: 12.5, color: DeckPalette.accent),
-                      ),
+                  TextButton(
+                    onPressed: () =>
+                        ref.read(panelViewProvider.notifier).state =
+                            PanelView.board,
+                    child: Text(
+                      '返回看板',
+                      style: TextStyle(fontSize: 12.5, color: DeckPalette.accent),
                     ),
+                  ),
                 ],
               ),
               const SizedBox(height: 4),
               Text(
-                hasAccounts
-                    ? '可以同时登录多台 Nextcloud 或多个用户，点一下就能切换，各账号各自记住打开的看板。'
-                    : '用 Deck 自己的账号登录，卡片会和网页端、手机端完全同步。',
+                '可以同时登录多台 Nextcloud 或多个用户，点一下就能切换，各账号各自记住打开的看板。',
                 style: TextStyle(fontSize: 12, color: DeckPalette.sub, height: 1.5),
               ),
-              if (hasAccounts && !config.secretsSecure) ...[
+              if (accounts.isNotEmpty && !config.secretsSecure) ...[
                 const SizedBox(height: 10),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
@@ -321,134 +177,42 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
               ],
               const SizedBox(height: 16),
 
-              if (hasAccounts) ...[
-                for (final account in accounts) ...[
-                  _AccountRow(
-                    account: account,
-                    active: account.id == settings?.active?.id,
-                    onSwitch: () => ref
-                        .read(accountActionsProvider)
-                        .switchAccount(account.id),
-                    onRemove: () => _remove(account),
-                  ),
-                  const SizedBox(height: 8),
-                ],
-                if (!showForm) ...[
-                  const SizedBox(height: 4),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton.icon(
-                      onPressed: _startAdding,
-                      icon: const Icon(Icons.add, size: 15),
-                      label: const Text('添加账号', style: TextStyle(fontSize: 12.5)),
-                      style: TextButton.styleFrom(
-                        foregroundColor: DeckPalette.accent,
-                        minimumSize: const Size(0, 32),
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                      ),
-                    ),
-                  ),
-                ],
-                if (showForm) const SizedBox(height: 10),
+              for (final account in accounts) ...[
+                _AccountRow(
+                  account: account,
+                  active: account.id == settings?.active?.id,
+                  onSwitch: () =>
+                      ref.read(accountActionsProvider).switchAccount(account.id),
+                  onRemove: () => _remove(account),
+                ),
+                const SizedBox(height: 8),
               ],
 
-              if (showForm) ...[
-                Row(
-                  children: [
-                    Text(
-                      hasAccounts ? '添加账号' : '服务器地址',
-                      style: TextStyle(fontSize: 11.5, color: DeckPalette.faint),
-                    ),
-                    const Spacer(),
-                    if (hasAccounts)
-                      TextButton(
-                        onPressed: _cancelAdding,
-                        style: TextButton.styleFrom(
-                          minimumSize: const Size(0, 26),
-                          padding: EdgeInsets.zero,
-                          foregroundColor: DeckPalette.sub,
-                          textStyle: const TextStyle(fontSize: 11.5),
-                        ),
-                        child: const Text('取消'),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                TextField(
-                  controller: _url,
-                  style: TextStyle(fontSize: 13, color: DeckPalette.text),
-                  decoration: _fieldDecoration('https://cloud.example.com'),
-                ),
-                const SizedBox(height: 12),
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: DeckPalette.surface,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: DeckPalette.border),
-                  ),
-                  child: Text(
-                    '点下面的按钮，会在浏览器里打开 Nextcloud 授权页。登录一次并点「授权」，'
-                    '应用密码由服务器直接下发——不用自己去「设置 → 安全」里创建。',
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      color: DeckPalette.sub,
-                      height: 1.5,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                PrimaryButton(
-                  label: '用浏览器登录',
-                  icon: Icons.open_in_browser,
-                  onTap: _busy ? null : _startBrowserLogin,
-                  busy: _busy,
-                ),
-                if (_waiting) ...[
-                  const SizedBox(height: 12),
-                  _WaitingCard(onCancel: _cancelLogin, onReopen: _reopenBrowser),
-                ],
-                const SizedBox(height: 8),
+              if (!_adding)
                 Align(
                   alignment: Alignment.centerLeft,
-                  child: TextButton(
-                    onPressed: () => setState(() => _manual = !_manual),
+                  child: TextButton.icon(
+                    onPressed: _startAdding,
+                    icon: const Icon(Icons.add, size: 15),
+                    label: const Text('添加账号', style: TextStyle(fontSize: 12.5)),
                     style: TextButton.styleFrom(
-                      padding: EdgeInsets.zero,
-                      minimumSize: const Size(0, 28),
-                      foregroundColor: DeckPalette.sub,
-                      textStyle: const TextStyle(fontSize: 11.5),
+                      foregroundColor: DeckPalette.accent,
+                      minimumSize: const Size(0, 32),
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
                     ),
-                    child: Text(_manual ? '已有应用密码？收起' : '已有应用密码？手动填写'),
                   ),
+                )
+              else
+                _AddAccountBlock(
+                  login: _login,
+                  onCancel: _cancelAdding,
+                  fieldDecoration: _fieldDecoration,
                 ),
-                if (_manual) ...[
-                  const SizedBox(height: 4),
-                  TextField(
-                    controller: _user,
-                    style: TextStyle(fontSize: 13, color: DeckPalette.text),
-                    decoration: _fieldDecoration('用户名（Nextcloud 登录名）'),
-                  ),
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: _pass,
-                    obscureText: true,
-                    style: TextStyle(fontSize: 13, color: DeckPalette.text),
-                    decoration: _fieldDecoration('应用密码'),
-                  ),
-                  const SizedBox(height: 12),
-                  PrimaryButton(
-                    label: '保存并连接',
-                    onTap: _busy ? null : _saveManual,
-                    busy: _busy,
-                  ),
-                ],
-              ],
 
-              if (_error != null) ...[
-                const SizedBox(height: 14),
+              if (_login.error != null && _adding) ...[
+                const SizedBox(height: 10),
                 Text(
-                  _error!,
+                  _login.error!,
                   style: TextStyle(fontSize: 12, color: DeckPalette.danger),
                 ),
               ],
@@ -602,16 +366,117 @@ class _AccountRow extends StatelessWidget {
   }
 }
 
-class _WaitingCard extends StatelessWidget {
-  const _WaitingCard({required this.onCancel, required this.onReopen});
+/// 设置页里的「添加账号」区块：紧凑的一小段，不是首次启动那张大登录页。
+class _AddAccountBlock extends StatelessWidget {
+  const _AddAccountBlock({
+    required this.login,
+    required this.onCancel,
+    required this.fieldDecoration,
+  });
 
+  final LoginController login;
   final VoidCallback onCancel;
-  final VoidCallback onReopen;
+  final InputDecoration Function(String hint) fieldDecoration;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(12, 10, 10, 8),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+      decoration: BoxDecoration(
+        color: DeckPalette.surface.withOpacity(0.6),
+        borderRadius: BorderRadius.circular(9),
+        border: Border.all(color: DeckPalette.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Text('新账号', style: TextStyle(fontSize: 11.5, color: DeckPalette.faint)),
+              const Spacer(),
+              TextButton(
+                onPressed: onCancel,
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(0, 26),
+                  padding: EdgeInsets.zero,
+                  foregroundColor: DeckPalette.sub,
+                  textStyle: const TextStyle(fontSize: 11.5),
+                ),
+                child: const Text('取消'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          TextField(
+            controller: login.url,
+            enabled: !login.waiting && !login.busy,
+            style: TextStyle(fontSize: 13, color: DeckPalette.text),
+            decoration: fieldDecoration('https://cloud.example.com'),
+            onSubmitted: (_) => login.startBrowserLogin(),
+          ),
+          const SizedBox(height: 10),
+          if (login.waiting)
+            _WaitingRow(onReopen: login.reopenBrowser, onCancel: login.cancel)
+          else
+            PrimaryButton(
+              label: '在浏览器中授权',
+              icon: Icons.open_in_browser,
+              busy: login.busy,
+              onTap: login.startBrowserLogin,
+            ),
+          const SizedBox(height: 6),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              onPressed: login.toggleManual,
+              style: TextButton.styleFrom(
+                padding: EdgeInsets.zero,
+                minimumSize: const Size(0, 28),
+                foregroundColor: DeckPalette.sub,
+                textStyle: const TextStyle(fontSize: 11.5),
+              ),
+              child: Text(login.manual ? '用浏览器授权' : '已有应用密码？直接填'),
+            ),
+          ),
+          if (login.manual) ...[
+            const SizedBox(height: 4),
+            TextField(
+              controller: login.user,
+              style: TextStyle(fontSize: 13, color: DeckPalette.text),
+              decoration: fieldDecoration('用户名（Nextcloud 登录名）'),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: login.pass,
+              obscureText: true,
+              style: TextStyle(fontSize: 13, color: DeckPalette.text),
+              decoration: fieldDecoration('应用密码'),
+              onSubmitted: (_) => login.saveManual(),
+            ),
+            const SizedBox(height: 10),
+            PrimaryButton(
+              label: '保存并连接',
+              busy: login.busy,
+              onTap: login.saveManual,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// 等浏览器授权时的一行提示（设置页里的紧凑版）。
+class _WaitingRow extends StatelessWidget {
+  const _WaitingRow({required this.onReopen, required this.onCancel});
+
+  final VoidCallback onReopen;
+  final VoidCallback onCancel;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(10, 8, 8, 6),
       decoration: BoxDecoration(
         color: DeckPalette.surface,
         borderRadius: BorderRadius.circular(8),
@@ -623,10 +488,10 @@ class _WaitingCard extends StatelessWidget {
           Row(
             children: [
               SizedBox(
-                width: 12,
-                height: 12,
+                width: 11,
+                height: 11,
                 child: CircularProgressIndicator(
-                  strokeWidth: 1.8,
+                  strokeWidth: 1.6,
                   color: DeckPalette.accent,
                 ),
               ),
@@ -634,36 +499,31 @@ class _WaitingCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   '等你在浏览器里点「授权」…',
-                  style: TextStyle(fontSize: 12, color: DeckPalette.text),
+                  style: TextStyle(fontSize: 11.5, color: DeckPalette.text),
                 ),
               ),
             ],
-          ),
-          const SizedBox(height: 4),
-          Text(
-            '授权页没弹出来？点下面的「重新打开」。授权完成后这里会自动消失。',
-            style: TextStyle(fontSize: 11, color: DeckPalette.faint, height: 1.4),
           ),
           Row(
             children: [
               TextButton(
                 onPressed: onReopen,
                 style: TextButton.styleFrom(
-                  minimumSize: const Size(0, 28),
+                  minimumSize: const Size(0, 26),
                   padding: EdgeInsets.zero,
                   foregroundColor: DeckPalette.accent,
-                  textStyle: const TextStyle(fontSize: 11.5),
+                  textStyle: const TextStyle(fontSize: 11),
                 ),
-                child: const Text('重新打开授权页'),
+                child: const Text('重新打开'),
               ),
               const Spacer(),
               TextButton(
                 onPressed: onCancel,
                 style: TextButton.styleFrom(
-                  minimumSize: const Size(0, 28),
+                  minimumSize: const Size(0, 26),
                   padding: EdgeInsets.zero,
                   foregroundColor: DeckPalette.sub,
-                  textStyle: const TextStyle(fontSize: 11.5),
+                  textStyle: const TextStyle(fontSize: 11),
                 ),
                 child: const Text('取消'),
               ),

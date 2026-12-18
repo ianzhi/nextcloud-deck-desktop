@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../state/providers.dart';
 import 'board_view.dart';
+import 'login_view.dart';
 import 'settings_view.dart';
 import 'sidebar.dart';
 import 'theme.dart';
@@ -37,8 +38,11 @@ class DeckShell extends ConsumerWidget {
           detail: '$e',
         ),
         data: (settings) {
-          final connected = settings.hasAccounts;
-          if (!connected || view == PanelView.settings) {
+          // 一个账号都没有 → 整页登录引导；已经登录时设置页单独占据整块区域。
+          if (!settings.hasAccounts) {
+            return const LoginView();
+          }
+          if (view == PanelView.settings) {
             return Column(
               children: [
                 if (error != null)
