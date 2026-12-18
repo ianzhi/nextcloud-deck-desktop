@@ -1,6 +1,6 @@
 # Deck Desktop
 
-Nextcloud Deck 的 **macOS 桌面客户端**（Flutter 构建）。
+Nextcloud Deck 的**第三方客户端**（Flutter 构建）：现在是 macOS 桌面版，目标是 Windows、Linux（GNOME）、Android、iOS 全覆盖。
 
 它严格照着 Deck 自己的数据模型做 —— 看板 Board → 列 Stack → 卡片 Card → 标签 Label，
 不套任何额外的待办方法论，也不自造「今天 / 收集 / 本周」这类概念。用得惯网页版 Deck，
@@ -113,7 +113,8 @@ docs/                           接口笔记、博客草稿、站点文案
 
 ## 路线图
 
-- [ ] Windows / Linux 适配
+- [ ] Windows / Linux 适配（桌面三平台同一套交互）
+- [ ] Android / iOS（手机端换成单列 + 抽屉的导航，不做四列并排）
 - [ ] 卡片成员分配、依赖卡片
 - [ ] 附件上传（选网盘文件）
 - [ ] 全局搜索与「到期」视图（Deck 有 `/dashboard/due` 接口）

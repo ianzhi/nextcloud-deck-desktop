@@ -9,7 +9,7 @@
 - 描述（About 那一栏，用英文，更容易被搜到）：
 
 ```
-macOS desktop client for Nextcloud Deck — offline-first kanban, drag & drop, no app passwords.
+Unofficial cross-platform client for Nextcloud Deck: offline-first kanban with drag & drop, attachments, comments, activity, browser login without app passwords. macOS now; Windows, Linux, Android, iOS next.
 ```
 
 - 主页（Website）：指向博客那个产品页，例如 `https://your.site/deck-desktop`

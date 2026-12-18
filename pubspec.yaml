@@ -1,5 +1,5 @@
 name: flutter_nc_deck
-description: "Nextcloud Deck 的 macOS 桌面客户端：独立窗口、离线可用、拖动排序、浏览器一键授权。"
+description: "Nextcloud Deck 第三方客户端：离线可用、拖动排序、浏览器一键授权。当前 macOS，计划覆盖 Windows、Linux、Android、iOS。"
 publish_to: 'none'
 version: 0.1.0+1
 
