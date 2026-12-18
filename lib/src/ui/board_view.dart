@@ -5,6 +5,7 @@ import 'dart:async';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -476,16 +477,36 @@ class _StackColumnState extends ConsumerState<_StackColumn> {
   bool _busy = false;
   bool _dragging = false;
   final TextEditingController _controller = TextEditingController();
+  final FocusNode _composerFocus = FocusNode();
   final ScrollController _cardsController = ScrollController();
   final GlobalKey _columnKey = GlobalKey();
   final GlobalKey _listKey = GlobalKey();
   Size _size = const Size(268, 320);
 
   @override
+  void initState() {
+    super.initState();
+    _composerFocus.addListener(() {
+      // 点走、切到别的列、按 Esc 都会让这里失焦。输入框里没内容就收起，
+      // 免得一列一直停在输入状态。
+      if (!_composerFocus.hasFocus && _composing && _controller.text.trim().isEmpty) {
+        setState(() => _composing = false);
+      }
+    });
+  }
+
+  @override
   void dispose() {
     _controller.dispose();
+    _composerFocus.dispose();
     _cardsController.dispose();
     super.dispose();
+  }
+
+  /// 收起输入框。有内容时也收，并保留文本（用户再点「添加卡片」还能接着写）。
+  void _cancelCompose() {
+    _composerFocus.unfocus();
+    if (_composing) setState(() => _composing = false);
   }
 
   /// 竖向滚轮：先滚卡片，滚到头再横移整列；落在卡片列表上时由 ListView 自己滚。
@@ -683,30 +704,45 @@ class _StackColumnState extends ConsumerState<_StackColumn> {
     return Padding(
       padding: const EdgeInsets.fromLTRB(6, 0, 6, 6),
       child: _composing
-          ? Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  // 单行输入：多行框里回车是插入换行，onSubmitted 不会触发，
-                  // 所以这里必须是 maxLines: 1。
-                  child: DeckField(
-                    controller: _controller,
-                    autofocus: true,
-                    dense: true,
-                    hint: '卡片标题，回车添加',
-                    onSubmitted: (_) => _submit(),
+          // Esc 收起：内联输入框里回车是提交，退出只能靠 Esc / 关闭按钮 / 点别处。
+          ? CallbackShortcuts(
+              bindings: {
+                const SingleActivator(LogicalKeyboardKey.escape): _cancelCompose,
+              },
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    // 单行输入：多行框里回车是插入换行，onSubmitted 不会触发，
+                    // 所以这里必须是 maxLines: 1。
+                    child: DeckField(
+                      controller: _controller,
+                      focusNode: _composerFocus,
+                      autofocus: true,
+                      dense: true,
+                      hint: '卡片标题，回车添加',
+                      onSubmitted: (_) => _submit(),
+                    ),
                   ),
-                ),
-                const SizedBox(width: 4),
-                IconBtn(
-                  icon: Icons.check,
-                  tooltip: '添加',
-                  onTap: _busy ? null : _submit,
-                ),
-              ],
+                  const SizedBox(width: 4),
+                  IconBtn(
+                    icon: Icons.check,
+                    tooltip: '添加',
+                    onTap: _busy ? null : _submit,
+                  ),
+                  IconBtn(
+                    icon: Icons.close,
+                    tooltip: '收起（Esc）',
+                    onTap: _cancelCompose,
+                  ),
+                ],
+              ),
             )
           : TextButton.icon(
-              onPressed: () => setState(() => _composing = true),
+              onPressed: () {
+                setState(() => _composing = true);
+                _composerFocus.requestFocus();
+              },
               icon: const Icon(Icons.add, size: 14),
               label: const Text('添加卡片', style: TextStyle(fontSize: DeckType.caption)),
               style: TextButton.styleFrom(

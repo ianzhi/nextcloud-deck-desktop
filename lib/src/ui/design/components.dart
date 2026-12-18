@@ -98,6 +98,8 @@ class DeckField extends StatelessWidget {
     this.prefixIcon,
     this.suffix,
     this.dense = false,
+    this.focusNode,
+    this.onTapOutside,
   });
 
   final TextEditingController controller;
@@ -117,6 +119,12 @@ class DeckField extends StatelessWidget {
   /// 紧凑版：列表里内联编辑用。
   final bool dense;
 
+  /// 内联输入框（比如「添加卡片」）需要自己掌握焦点：失焦就该收起。
+  final FocusNode? focusNode;
+
+  /// 点到自己以外的地方。内联输入框用它判断「用户走开了」。
+  final void Function(PointerDownEvent event)? onTapOutside;
+
   @override
   Widget build(BuildContext context) {
     return TextField(
@@ -130,6 +138,8 @@ class DeckField extends StatelessWidget {
       style: style ?? DeckText.label(color: DeckPalette.text),
       onSubmitted: onSubmitted,
       onChanged: onChanged,
+      focusNode: focusNode,
+      onTapOutside: onTapOutside,
       decoration: InputDecoration(
         hintText: hint,
         hintStyle: DeckText.body(color: DeckPalette.faint),

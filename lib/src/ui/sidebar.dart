@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/models.dart';
@@ -22,11 +23,31 @@ class Sidebar extends ConsumerStatefulWidget {
 class _SidebarState extends ConsumerState<Sidebar> {
   bool _creating = false;
   final TextEditingController _controller = TextEditingController();
+  final FocusNode _createFocus = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    // 和看板列一样：失焦且没内容就收起，别一直挂着一个输入框。
+    _createFocus.addListener(() {
+      if (!_createFocus.hasFocus &&
+          _creating &&
+          _controller.text.trim().isEmpty) {
+        setState(() => _creating = false);
+      }
+    });
+  }
 
   @override
   void dispose() {
     _controller.dispose();
+    _createFocus.dispose();
     super.dispose();
+  }
+
+  void _cancelCreate() {
+    _createFocus.unfocus();
+    if (_creating) setState(() => _creating = false);
   }
 
   Future<void> _create() async {
@@ -94,12 +115,18 @@ class _SidebarState extends ConsumerState<Sidebar> {
           if (_creating)
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-              child: DeckField(
-                controller: _controller,
-                autofocus: true,
-                dense: true,
-                hint: '新看板名称，回车创建',
-                onSubmitted: (_) => _create(),
+              child: CallbackShortcuts(
+                bindings: {
+                  const SingleActivator(LogicalKeyboardKey.escape): _cancelCreate,
+                },
+                child: DeckField(
+                  controller: _controller,
+                  focusNode: _createFocus,
+                  autofocus: true,
+                  dense: true,
+                  hint: '新看板名称，回车创建',
+                  onSubmitted: (_) => _create(),
+                ),
               ),
             ),
           Expanded(
