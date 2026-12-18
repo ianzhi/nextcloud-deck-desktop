@@ -1,6 +1,6 @@
 # Deck Desktop
 
-A native macOS desktop client for [Nextcloud Deck](https://github.com/nextcloud/deck), written in Flutter.
+A desktop client for [Nextcloud Deck](https://github.com/nextcloud/deck) on macOS, written in Flutter.
 
 It follows Deck's own model — Board → Stack → Card → Label — with no extra task-management
 methodology bolted on. If you know the Deck web app, you already know this client.

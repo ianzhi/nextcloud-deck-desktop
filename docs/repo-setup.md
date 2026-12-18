@@ -6,10 +6,10 @@
 ## 1. 建仓库
 
 - 名字：`nextcloud-deck-desktop`
-- 描述（About 那一栏，建议用英文 + 中文都行，英文更容易被搜到）：
+- 描述（About 那一栏，用英文，更容易被搜到）：
 
 ```
-Native macOS client for Nextcloud Deck — offline-first, drag & drop, Login Flow v2.
+macOS desktop client for Nextcloud Deck — offline-first kanban, drag & drop, no app passwords.
 ```
 
 - 主页（Website）：指向博客那个产品页，例如 `https://your.site/deck-desktop`

@@ -8,7 +8,7 @@ summary: 用 Flutter 写一个 Nextcloud Deck 的 macOS 客户端，踩完了 De
 Nextcloud 上的 Deck 是我用得最久的看板：卡片就是一条条待办，标签是分类，列是阶段。
 问题在于它只有网页版 —— 挂在浏览器标签页里，切来切去很烦，断网就直接没了。
 
-于是我写了 **Deck Desktop**：一个 macOS 原生窗口客户端，Flutter 构建，用完把源码开了。
+于是我写了 **Deck Desktop**：一个 macOS 桌面客户端，Flutter 构建，用完把源码开了。
 这篇不写「怎么装 Flutter」，只写这个过程中真正花时间的部分。
 
 ---

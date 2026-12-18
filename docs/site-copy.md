@@ -20,7 +20,7 @@ Deck Desktop：一个给 Nextcloud Deck 用的 macOS 客户端
 
 ```
 Nextcloud 的 Deck 是个很好用的看板，但它只有网页版。Deck Desktop 是我给它写的
-macOS 客户端：原生窗口、能离线、拖卡片改状态，登录点一下浏览器授权就行。
+macOS 桌面客户端：独立窗口、能离线、拖卡片改状态，登录点一下浏览器授权就行。
 源码按 AGPL-3.0 开源，Release 里有打包好的 app。
 ```
 
@@ -172,7 +172,7 @@ macOS 客户端：原生窗口、能离线、拖卡片改状态，登录点一�
 ## 5. SEO 小抄（可选）
 
 - 页面 title：`Deck Desktop — Nextcloud Deck 的 macOS 客户端`
-- meta description：`Nextcloud Deck 的 macOS 桌面客户端：原生窗口、离线可用、拖动排序、
+- meta description：`Nextcloud Deck 的 macOS 桌面客户端：独立窗口、离线可用、拖动排序、
   浏览器一键授权登录，开源（AGPL-3.0）。`
 - 关键词：`Nextcloud Deck 客户端`、`Deck 桌面版 macOS`、`Nextcloud 看板 客户端`、
   `self-hosted kanban client`
