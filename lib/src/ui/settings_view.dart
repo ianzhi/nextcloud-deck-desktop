@@ -428,6 +428,81 @@ class _WaitingRow extends StatelessWidget {
 /// 三选一的语言开关：跟随系统 / English / 中文。
 ///
 /// 语言名字用自己的语言写（English、中文），不随界面语言变，用户才能认出来。
+/// 三选一的分段开关：外观与语言共用。
+///
+/// 指针是手型，否则 macOS 上完全看不出这是一排可以点的东西。
+class _SegmentedChoice<T> extends StatelessWidget {
+  const _SegmentedChoice({
+    required this.values,
+    required this.value,
+    required this.iconOf,
+    required this.labelOf,
+    required this.onChanged,
+  });
+
+  final List<T> values;
+  final T value;
+  final IconData Function(T) iconOf;
+  final String Function(BuildContext, T) labelOf;
+  final ValueChanged<T> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return DeckSurface(
+      padding: const EdgeInsets.all(3),
+      child: Row(
+        children: [
+          for (final item in values)
+            Expanded(
+              child: MouseRegion(
+                cursor: SystemMouseCursors.click,
+                child: GestureDetector(
+                  onTap: () => onChanged(item),
+                  behavior: HitTestBehavior.opaque,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    decoration: BoxDecoration(
+                      color: item == value
+                          ? DeckPalette.accent.withOpacity(0.16)
+                          : Colors.transparent,
+                      borderRadius: DeckRadius.smAll,
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          iconOf(item),
+                          size: 14,
+                          color: item == value
+                              ? DeckPalette.accent
+                              : DeckPalette.sub,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          labelOf(context, item),
+                          style: TextStyle(
+                            fontSize: DeckType.body,
+                            color: item == value
+                                ? DeckPalette.accent
+                                : DeckPalette.sub,
+                            fontWeight: item == value
+                                ? FontWeight.w600
+                                : FontWeight.w400,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 语言：跟随系统 / English / 中文。语言名用自己的语言写，不随界面变。
 class _LanguagePicker extends StatelessWidget {
   const _LanguagePicker({required this.value, required this.onChanged});
 
@@ -436,66 +511,25 @@ class _LanguagePicker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return DeckSurface(
-      padding: const EdgeInsets.all(3),
-      child: Row(
-        children: [
-          for (final language in DeckLanguage.values)
-            Expanded(
-              child: GestureDetector(
-                onTap: () => onChanged(language),
-                behavior: HitTestBehavior.opaque,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  decoration: BoxDecoration(
-                    color: language == value
-                        ? DeckPalette.accent.withOpacity(0.16)
-                        : Colors.transparent,
-                    borderRadius: DeckRadius.smAll,
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        switch (language) {
-                          DeckLanguage.system => Icons.translate,
-                          DeckLanguage.en => Icons.language,
-                          DeckLanguage.zh => Icons.language,
-                        },
-                        size: 14,
-                        color: language == value
-                            ? DeckPalette.accent
-                            : DeckPalette.sub,
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        switch (language) {
-                          DeckLanguage.system => context.s.languageSystem,
-                          DeckLanguage.en => context.s.languageEnglish,
-                          DeckLanguage.zh => context.s.languageChinese,
-                        },
-                        style: TextStyle(
-                          fontSize: DeckType.body,
-                          color: language == value
-                              ? DeckPalette.accent
-                              : DeckPalette.sub,
-                          fontWeight: language == value
-                              ? FontWeight.w600
-                              : FontWeight.w400,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
+    return _SegmentedChoice<DeckLanguage>(
+      values: DeckLanguage.values,
+      value: value,
+      onChanged: onChanged,
+      iconOf: (language) => switch (language) {
+        DeckLanguage.system => Icons.translate,
+        DeckLanguage.en => Icons.language,
+        DeckLanguage.zh => Icons.language,
+      },
+      labelOf: (context, language) => switch (language) {
+        DeckLanguage.system => context.s.languageSystem,
+        DeckLanguage.en => context.s.languageEnglish,
+        DeckLanguage.zh => context.s.languageChinese,
+      },
     );
   }
 }
 
-/// 三选一的外观开关：跟随系统 / 亮色 / 暗色。
+/// 外观：跟随系统 / 亮色 / 暗色。
 class _ThemeModePicker extends StatelessWidget {
   const _ThemeModePicker({required this.value, required this.onChanged});
 
@@ -504,67 +538,24 @@ class _ThemeModePicker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return DeckSurface(
-      padding: const EdgeInsets.all(3),
-      child: Row(
-        children: [
-          for (final mode in DeckThemeMode.values)
-            Expanded(
-              child: GestureDetector(
-                onTap: () => onChanged(mode),
-                behavior: HitTestBehavior.opaque,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  decoration: BoxDecoration(
-                    color: mode == value
-                        ? DeckPalette.accent.withOpacity(0.16)
-                        : Colors.transparent,
-                    borderRadius: DeckRadius.smAll,
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        switch (mode) {
-                          DeckThemeMode.system => Icons.brightness_auto,
-                          DeckThemeMode.light => Icons.light_mode_outlined,
-                          DeckThemeMode.dark => Icons.dark_mode_outlined,
-                        },
-                        size: 14,
-                        color: mode == value
-                            ? DeckPalette.accent
-                            : DeckPalette.sub,
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        switch (mode) {
-                          DeckThemeMode.system => context.s.themeSystem,
-                          DeckThemeMode.light => context.s.themeLight,
-                          DeckThemeMode.dark => context.s.themeDark,
-                        },
-                        style: TextStyle(
-                          fontSize: DeckType.body,
-                          color: mode == value
-                              ? DeckPalette.accent
-                              : DeckPalette.sub,
-                          fontWeight:
-                              mode == value ? FontWeight.w600 : FontWeight.w400,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
+    return _SegmentedChoice<DeckThemeMode>(
+      values: DeckThemeMode.values,
+      value: value,
+      onChanged: onChanged,
+      iconOf: (mode) => switch (mode) {
+        DeckThemeMode.system => Icons.brightness_auto,
+        DeckThemeMode.light => Icons.light_mode_outlined,
+        DeckThemeMode.dark => Icons.dark_mode_outlined,
+      },
+      labelOf: (context, mode) => switch (mode) {
+        DeckThemeMode.system => context.s.themeSystem,
+        DeckThemeMode.light => context.s.themeLight,
+        DeckThemeMode.dark => context.s.themeDark,
+      },
     );
   }
 }
 
-/// 设置页最下面那块：当前版本、检查更新、下载安装。
-///
-/// 换包要退出应用，所以永远不偷偷下载；查到新版本只把状态标出来。
 class _UpdateSection extends ConsumerWidget {
   const _UpdateSection();
 

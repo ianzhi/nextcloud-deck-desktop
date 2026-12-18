@@ -53,9 +53,7 @@ class DeckSurface extends StatelessWidget {
             ? DeckPalette.accent.withOpacity(0.10)
             : DeckPalette.surface);
     final stroke = borderColor ??
-        (highlight
-            ? DeckPalette.accent.withOpacity(0.45)
-            : DeckPalette.border);
+        (highlight ? DeckPalette.accent.withOpacity(0.45) : DeckPalette.border);
     final content = Container(
       width: width,
       margin: margin,
@@ -144,7 +142,9 @@ class DeckField extends StatelessWidget {
         hintText: hint,
         hintStyle: DeckText.body(color: DeckPalette.faint),
         filled: true,
-        fillColor: DeckPalette.surface,
+        // 输入框用「凹陷」色而不是卡片色：暗色下卡片和背景本来就很接近，
+        // 同色填充会让边界消失。再配一条 hairline 描边，落在页面背景上也看得清。
+        fillColor: DeckPalette.bg,
         prefixIcon: prefixIcon == null
             ? null
             : Icon(prefixIcon, size: 15, color: DeckPalette.faint),
@@ -155,11 +155,11 @@ class DeckField extends StatelessWidget {
             : const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
         border: OutlineInputBorder(
           borderRadius: DeckRadius.mdAll,
-          borderSide: BorderSide.none,
+          borderSide: BorderSide(color: DeckPalette.border),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: DeckRadius.mdAll,
-          borderSide: BorderSide.none,
+          borderSide: BorderSide(color: DeckPalette.border),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: DeckRadius.mdAll,
@@ -167,7 +167,7 @@ class DeckField extends StatelessWidget {
         ),
         disabledBorder: OutlineInputBorder(
           borderRadius: DeckRadius.mdAll,
-          borderSide: BorderSide.none,
+          borderSide: BorderSide(color: DeckPalette.border),
         ),
       ),
     );
@@ -210,7 +210,8 @@ class DeckButton extends StatelessWidget {
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(DeckType.buttonRadius),
     );
-    final textStyle = TextStyle(fontSize: fontSize, fontWeight: FontWeight.w600);
+    final textStyle =
+        TextStyle(fontSize: fontSize, fontWeight: FontWeight.w600);
 
     final child = busy
         ? SizedBox(
@@ -304,7 +305,9 @@ class DeckSection extends StatelessWidget {
       children: [
         Row(
           children: [
-            Text(title, style: DeckText.label(color: DeckPalette.text, weight: FontWeight.w600)),
+            Text(title,
+                style: DeckText.label(
+                    color: DeckPalette.text, weight: FontWeight.w600)),
             const Spacer(),
             if (trailing != null) trailing!,
           ],
@@ -350,7 +353,10 @@ class DeckListTile extends StatelessWidget {
       onTap: onTap,
       child: Row(
         children: [
-          if (leading != null) ...[leading!, const SizedBox(width: DeckSpace.lg)],
+          if (leading != null) ...[
+            leading!,
+            const SizedBox(width: DeckSpace.lg)
+          ],
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
