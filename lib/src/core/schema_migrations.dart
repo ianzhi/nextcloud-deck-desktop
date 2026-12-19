@@ -11,6 +11,7 @@ import '../i18n/deck_strings.dart';
 
 import 'app_identity.dart';
 import 'config.dart';
+import 'local_store.dart';
 import 'secret_store.dart';
 
 /// # 本地数据版本与迁移
@@ -21,7 +22,7 @@ import 'secret_store.dart';
 /// | --- | --- | --- | --- |
 /// | 配置 | SharedPreferences（macOS 是 `~/Library/Preferences/com.ianzhi.flutterNcDeck.plist`） | 账号列表、当前账号、主题、窗口尺寸 | 账号丢失 = 用户要重新登录，必须迁移 |
 /// | 密钥 | 曾用系统钥匙串 `deck.appPassword.<accountId>` | 应用密码 | v4 起改随配置保存，旧条目在迁移时删除 |
-/// | 缓存 | `<Application Support>/deck-cache/<account>/` | 看板、卡片、评论副本 + 离线操作队列 | 只是服务器数据的副本，可以直接丢弃重建 |
+/// | 缓存 | `<Application Support>/deck-cache/<account>/cache.db`（SQLite） | 看板、卡片、评论副本 + 离线操作队列 | 看板副本可以丢弃重建，**离线队列不能** |
 ///
 /// 版本号存在 `nc_deck_data_version`。每次启动先跑本文件的迁移链，再让配置层
 /// 读数据——顺序不能反，否则读到的是旧格式。
@@ -32,14 +33,15 @@ import 'secret_store.dart';
 /// 3. 步骤必须幂等：中途崩溃后重跑不能把数据改坏；
 /// 4. 破坏性动作（删缓存、清队列）只允许针对「可以重建」的数据；
 /// 5. 数据库里的版本比当前应用新时，一律不动数据，交给界面提示用户升级。
-const int deckDataVersion = 4;
+const int deckDataVersion = 5;
 
 /// SharedPreferences 里的版本键。注意 macOS 上实际落盘的键名会被
 /// shared_preferences 加上 `flutter.` 前缀，代码里只写这一个名字。
 const String deckDataVersionKey = 'nc_deck_data_version';
 
 /// 缓存格式版本，写在 `deck-cache/meta.json`；没有这个文件的老缓存直接重建。
-const int deckCacheFormat = 2;
+/// 格式 2 是 JSON 文件时代，格式 3 起看板/评论/队列都在 `cache.db` 里。
+const int deckCacheFormat = 3;
 
 /// 一次迁移跑完的结果。
 class DataMigrationReport {
@@ -306,6 +308,23 @@ final List<_Step> _steps = [
         await ctx.secrets.delete(ConfigStore.secretKeyFor(account.id));
       } catch (_) {
         // 删不掉最多留一条无主条目，不影响使用。
+      }
+    }
+  }),
+
+  _Step(4, '缓存从 JSON 文件搬进 SQLite', (ctx) async {
+    // v4 及更早：看板、评论、队列都是 `<account>/` 下的 JSON 文件。
+    // v5 起统一进同目录的 cache.db（一个事务写缓存 + 队列）。
+    final root = ctx.cacheRoot;
+    if (root == null || !await root.exists()) return;
+    await for (final entry in root.list()) {
+      if (entry is! Directory) continue;
+      try {
+        final warnings = await importLegacyJsonCache(entry);
+        ctx.warnings.addAll(warnings);
+      } catch (e) {
+        // 单个账号目录坏了不影响别的账号；旧文件原样留着，下次启动重试。
+        ctx.warnings.add('缓存迁移失败（${entry.path}）：$e');
       }
     }
   }),

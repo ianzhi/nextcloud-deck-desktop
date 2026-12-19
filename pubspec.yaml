@@ -33,6 +33,11 @@ dependencies:
   crypto: ^3.0.3
   flutter_secure_storage: ^10.3.4
   path_provider: ^2.1.5
+  # 本地缓存 / 离线队列：SQLite。
+  # macOS / Linux 直接用系统自带的 libsqlite3，先不引 sqlite3_flutter_libs
+  # （它会带一个 CocoaPods 依赖，国内拉 CDN 容易挂）；等做 Windows / 移动端
+  # 需要随包带库时再加回来。
+  sqlite3: ^2.4.6
 
 dev_dependencies:
   flutter_test:

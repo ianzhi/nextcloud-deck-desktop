@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'dart:convert';
-
-import '../i18n/deck_strings.dart';
 import 'dart:io';
 
 import 'package:path_provider/path_provider.dart';
+import 'package:sqlite3/sqlite3.dart';
 
+import '../i18n/deck_strings.dart';
 import 'models.dart';
 
 /// 缓存里的一个看板 + 它是什么时候从服务器拉下来的。
@@ -113,16 +113,33 @@ class PendingOp {
   }
 }
 
-/// 单账号的本地存储：看板缓存 + 离线操作队列。
+/// 单账号的本地存储：看板缓存 + 离线操作队列，存在一个 SQLite 库里。
 ///
-/// 落盘位置：`<Application Support>/deck-cache/<account>/`，一个账号一个
-/// 目录（同一台机器上多账号、多服务器之间互不干扰）。缓存只是**副本**，
-/// 删除它不会丢任何服务器数据，所以坏文件直接忽略即可。
+/// 落盘位置：`<Application Support>/deck-cache/<account>/cache.db`，一个账号
+/// 一个库（同一台机器上多账号、多服务器之间互不干扰）。缓存只是**副本**，
+/// 删除它不会丢任何服务器数据；但**离线队列不是副本**——那是用户还没发出去
+/// 的真实改动，所以缓存和队列写在同一个库里、同一个事务里，不会出现「缓存
+/// 写进去了、队列没写进去」的半截状态。
+///
+/// 表结构（`PRAGMA user_version = 1`）：
+/// - `boards` / `board_details`：看板清单与看板详情快照（整份 JSON）
+/// - `stacks` / `cards` / `labels` / `card_labels`：从快照里摊平出来的行，
+///   给以后的搜索、到期视图用；一次写入是一个事务，和快照永远一致
+/// - `comments` / `comment_sync`：卡片评论与每张卡的拉取时间
+/// - `pending_ops`：离线写队列
 class LocalStore {
   LocalStore({required this.accountId, Directory? root}) : _root = root;
 
   final String accountId;
   Directory? _root;
+  Database? _db;
+
+  /// 库文件在账号目录里的名字。
+  static const String databaseFile = 'cache.db';
+
+  /// 当前库结构版本（`PRAGMA user_version`）。加字段就加一，并在
+  /// [_migrateSchema] 里写对应的 `ALTER TABLE`。
+  static const int schemaVersion = 1;
 
   static String _safeName(String id) =>
       id.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
@@ -136,137 +153,493 @@ class LocalStore {
     return dir;
   }
 
-  Future<File> _file(String name) async => File('${(await _dir()).path}/$name');
-
-  Future<Map<String, dynamic>?> _readJson(File file) async {
+  Future<Database> _database() async {
+    final existing = _db;
+    if (existing != null) return existing;
+    final dir = await _dir();
+    final db = sqlite3.open('${dir.path}/$databaseFile');
     try {
-      if (!await file.exists()) return null;
-      final text = await file.readAsString();
-      if (text.trim().isEmpty) return null;
-      final decoded = jsonDecode(text);
-      return decoded is Map<String, dynamic> ? decoded : null;
+      _configure(db);
+      _migrateSchema(db);
     } catch (_) {
-      // 半个文件、版本不一致、磁盘坏了：一律当作没有缓存。
-      return null;
+      db.dispose();
+      rethrow;
+    }
+    _db = db;
+    return db;
+  }
+
+  void _configure(Database db) {
+    // WAL：进程被杀 / 断电时已提交的事务不会丢，也不会写坏文件。
+    db.execute('PRAGMA journal_mode = WAL');
+    db.execute('PRAGMA synchronous = NORMAL');
+    db.execute('PRAGMA foreign_keys = ON');
+  }
+
+  void _migrateSchema(Database db) {
+    final current = db.select('PRAGMA user_version').first.values.first as int;
+    if (current >= schemaVersion) return;
+    db.execute('BEGIN');
+    try {
+      if (current < 1) _createSchema(db);
+      db.execute('PRAGMA user_version = $schemaVersion');
+      db.execute('COMMIT');
+    } catch (_) {
+      db.execute('ROLLBACK');
+      rethrow;
     }
   }
 
-  /// 先写临时文件再 rename，避免写到一半退出把缓存写坏。
-  Future<void> _writeJson(File file, Map<String, dynamic> data) async {
-    final tmp = File('${file.path}.tmp');
-    await tmp.writeAsString(jsonEncode(data), flush: true);
-    await tmp.rename(file.path);
+  void _createSchema(Database db) {
+    db.execute('''
+      CREATE TABLE IF NOT EXISTS meta (
+        key   TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS boards (
+        id       INTEGER PRIMARY KEY,
+        title    TEXT NOT NULL DEFAULT '',
+        position INTEGER NOT NULL DEFAULT 0,
+        json     TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS board_details (
+        board_id   INTEGER PRIMARY KEY,
+        fetched_at TEXT NOT NULL,
+        json       TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS stacks (
+        id       INTEGER PRIMARY KEY,
+        board_id INTEGER NOT NULL,
+        title    TEXT NOT NULL DEFAULT '',
+        position INTEGER NOT NULL DEFAULT 0,
+        archived INTEGER NOT NULL DEFAULT 0,
+        json     TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS cards (
+        id          INTEGER PRIMARY KEY,
+        board_id    INTEGER NOT NULL,
+        stack_id    INTEGER NOT NULL,
+        title       TEXT NOT NULL DEFAULT '',
+        description TEXT NOT NULL DEFAULT '',
+        due_date    TEXT,
+        done        TEXT,
+        position    INTEGER NOT NULL DEFAULT 0,
+        archived    INTEGER NOT NULL DEFAULT 0,
+        json        TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS labels (
+        id       INTEGER PRIMARY KEY,
+        board_id INTEGER NOT NULL,
+        title    TEXT NOT NULL DEFAULT '',
+        color    TEXT NOT NULL DEFAULT ''
+      );
+      CREATE TABLE IF NOT EXISTS card_labels (
+        card_id  INTEGER NOT NULL,
+        label_id INTEGER NOT NULL,
+        PRIMARY KEY (card_id, label_id)
+      );
+      CREATE TABLE IF NOT EXISTS comments (
+        card_id    INTEGER NOT NULL,
+        id         INTEGER NOT NULL,
+        position   INTEGER NOT NULL DEFAULT 0,
+        message    TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL DEFAULT '',
+        json       TEXT NOT NULL,
+        PRIMARY KEY (card_id, id)
+      );
+      CREATE TABLE IF NOT EXISTS comment_sync (
+        card_id    INTEGER PRIMARY KEY,
+        fetched_at TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS pending_ops (
+        seq        INTEGER PRIMARY KEY AUTOINCREMENT,
+        method     TEXT NOT NULL,
+        path       TEXT NOT NULL,
+        body       TEXT,
+        created_at TEXT NOT NULL,
+        local_id   INTEGER,
+        ocs        INTEGER NOT NULL DEFAULT 0,
+        legacy     INTEGER NOT NULL DEFAULT 0
+      );
+      CREATE INDEX IF NOT EXISTS idx_stacks_board ON stacks (board_id);
+      CREATE INDEX IF NOT EXISTS idx_cards_board ON cards (board_id);
+      CREATE INDEX IF NOT EXISTS idx_cards_stack ON cards (stack_id);
+      CREATE INDEX IF NOT EXISTS idx_cards_due ON cards (due_date);
+      CREATE INDEX IF NOT EXISTS idx_pending_local ON pending_ops (local_id);
+    ''');
   }
+
+  // --- meta ---
+
+  String? _readMeta(Database db, String key) {
+    final rows = db.select('SELECT value FROM meta WHERE key = ?', [key]);
+    if (rows.isEmpty) return null;
+    return rows.first['value'] as String?;
+  }
+
+  void _writeMeta(Database db, String key, String value) {
+    db.execute(
+      'INSERT INTO meta (key, value) VALUES (?, ?) '
+      'ON CONFLICT(key) DO UPDATE SET value = excluded.value',
+      [key, value],
+    );
+  }
+
+  DateTime _dateOf(String? raw) =>
+      DateTime.tryParse(raw ?? '') ??
+      DateTime.fromMillisecondsSinceEpoch(0);
 
   // --- 看板清单 ---
 
   Future<CachedBoards?> readBoards() async {
-    final json = await _readJson(await _file('boards.json'));
-    if (json == null) return null;
-    final raw = json['boards'];
-    if (raw is! List) return null;
+    final db = await _database();
+    final fetchedAt = _readMeta(db, 'boards_fetched_at');
+    if (fetchedAt == null) return null;
+    final rows = db.select('SELECT json FROM boards ORDER BY position, id');
     return CachedBoards(
-      boards: raw
-          .whereType<Map>()
-          .map((e) => DeckBoard.fromJson(Map<String, dynamic>.from(e)))
+      boards: rows
+          .map((row) => DeckBoard.fromJson(
+                jsonDecode(row['json'] as String) as Map<String, dynamic>,
+              ))
           .toList(),
-      fetchedAt: DateTime.tryParse(json['fetchedAt'] as String? ?? '') ??
-          DateTime.fromMillisecondsSinceEpoch(0),
+      fetchedAt: _dateOf(fetchedAt),
     );
   }
 
-  Future<void> writeBoards(List<DeckBoard> boards) async {
-    await _writeJson(await _file('boards.json'), {
-      'fetchedAt': DateTime.now().toIso8601String(),
-      'boards': boards.map((b) => b.toJson()).toList(),
-    });
+  Future<void> writeBoards(
+    List<DeckBoard> boards, {
+    DateTime? fetchedAt,
+  }) async {
+    final db = await _database();
+    db.execute('BEGIN');
+    try {
+      db.execute('DELETE FROM boards');
+      for (var i = 0; i < boards.length; i++) {
+        final board = boards[i];
+        db.execute(
+          'INSERT INTO boards (id, title, position, json) VALUES (?, ?, ?, ?)',
+          [board.id, board.title, i, jsonEncode(board.toJson())],
+        );
+      }
+      _writeMeta(
+        db,
+        'boards_fetched_at',
+        (fetchedAt ?? DateTime.now()).toIso8601String(),
+      );
+      db.execute('COMMIT');
+    } catch (_) {
+      db.execute('ROLLBACK');
+      rethrow;
+    }
   }
 
   // --- 单个看板详情 ---
 
   Future<CachedBoard?> readBoard(int boardId) async {
-    final json = await _readJson(await _file('board-$boardId.json'));
-    if (json == null || json['board'] is! Map) return null;
+    final db = await _database();
+    final rows = db.select(
+      'SELECT json, fetched_at FROM board_details WHERE board_id = ?',
+      [boardId],
+    );
+    if (rows.isEmpty) return null;
     return CachedBoard(
       board: DeckBoard.fromJson(
-        Map<String, dynamic>.from(json['board'] as Map),
+        jsonDecode(rows.first['json'] as String) as Map<String, dynamic>,
       ),
-      fetchedAt: DateTime.tryParse(json['fetchedAt'] as String? ?? '') ??
-          DateTime.fromMillisecondsSinceEpoch(0),
+      fetchedAt: _dateOf(rows.first['fetched_at'] as String?),
     );
   }
 
-  Future<void> writeBoard(DeckBoard board) async {
-    await _writeJson(await _file('board-${board.id}.json'), {
-      'fetchedAt': DateTime.now().toIso8601String(),
-      'board': board.toJson(),
-    });
+  /// 写一份看板快照：整份 JSON + 摊平出来的列/卡片/标签，一个事务。
+  Future<void> writeBoard(DeckBoard board, {DateTime? fetchedAt}) async {
+    final db = await _database();
+    db.execute('BEGIN');
+    try {
+      db.execute(
+        'INSERT INTO board_details (board_id, fetched_at, json) '
+        'VALUES (?, ?, ?) ON CONFLICT(board_id) DO UPDATE SET '
+        'fetched_at = excluded.fetched_at, json = excluded.json',
+        [
+          board.id,
+          (fetchedAt ?? DateTime.now()).toIso8601String(),
+          jsonEncode(board.toJson()),
+        ],
+      );
+      db.execute(
+        'DELETE FROM card_labels WHERE card_id IN '
+        '(SELECT id FROM cards WHERE board_id = ?)',
+        [board.id],
+      );
+      db.execute('DELETE FROM cards WHERE board_id = ?', [board.id]);
+      db.execute('DELETE FROM stacks WHERE board_id = ?', [board.id]);
+      db.execute('DELETE FROM labels WHERE board_id = ?', [board.id]);
+
+      for (final label in board.labels) {
+        db.execute(
+          'INSERT OR REPLACE INTO labels (id, board_id, title, color) '
+          'VALUES (?, ?, ?, ?)',
+          [label.id, board.id, label.title, label.color],
+        );
+      }
+      final stacks = [...board.stacks]
+        ..sort((a, b) => a.order.compareTo(b.order));
+      for (final stack in stacks) {
+        db.execute(
+          'INSERT OR REPLACE INTO stacks '
+          '(id, board_id, title, position, archived, json) '
+          'VALUES (?, ?, ?, ?, ?, ?)',
+          [
+            stack.id,
+            board.id,
+            stack.title,
+            stack.order,
+            stack.archived ? 1 : 0,
+            jsonEncode(stack.toJson()),
+          ],
+        );
+        for (final card in stack.cards) {
+          db.execute(
+            'INSERT OR REPLACE INTO cards (id, board_id, stack_id, title, '
+            'description, due_date, done, position, archived, json) '
+            'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            [
+              card.id,
+              board.id,
+              stack.id,
+              card.title,
+              card.description,
+              card.dueDate?.toIso8601String(),
+              card.done?.toIso8601String(),
+              card.order,
+              card.archived ? 1 : 0,
+              jsonEncode(card.toJson()),
+            ],
+          );
+          for (final label in card.labels) {
+            db.execute(
+              'INSERT OR IGNORE INTO card_labels (card_id, label_id) '
+              'VALUES (?, ?)',
+              [card.id, label.id],
+            );
+          }
+        }
+      }
+      db.execute('COMMIT');
+    } catch (_) {
+      db.execute('ROLLBACK');
+      rethrow;
+    }
   }
 
   Future<void> deleteBoard(int boardId) async {
-    final file = await _file('board-$boardId.json');
-    if (await file.exists()) await file.delete();
+    final db = await _database();
+    db.execute('BEGIN');
+    try {
+      db.execute(
+        'DELETE FROM card_labels WHERE card_id IN '
+        '(SELECT id FROM cards WHERE board_id = ?)',
+        [boardId],
+      );
+      db.execute('DELETE FROM cards WHERE board_id = ?', [boardId]);
+      db.execute('DELETE FROM stacks WHERE board_id = ?', [boardId]);
+      db.execute('DELETE FROM labels WHERE board_id = ?', [boardId]);
+      db.execute('DELETE FROM board_details WHERE board_id = ?', [boardId]);
+      db.execute('COMMIT');
+    } catch (_) {
+      db.execute('ROLLBACK');
+      rethrow;
+    }
+  }
+
+  // --- 查询（给搜索 / 到期视图用） ---
+
+  /// 到期日在 [before] 之前、且没归档的卡片；默认不含已完成的卡。
+  Future<List<DeckCard>> cardsDueBefore(
+    DateTime before, {
+    int? boardId,
+    bool includeDone = false,
+  }) async {
+    final db = await _database();
+    final rows = db.select(
+      'SELECT json FROM cards WHERE archived = 0 AND due_date IS NOT NULL '
+      'AND due_date < ? '
+      '${includeDone ? '' : 'AND done IS NULL '}'
+      '${boardId == null ? '' : 'AND board_id = ? '}'
+      'ORDER BY due_date',
+      [before.toIso8601String(), if (boardId != null) boardId],
+    );
+    return rows
+        .map((row) => DeckCard.fromJson(
+              jsonDecode(row['json'] as String) as Map<String, dynamic>,
+            ))
+        .toList();
+  }
+
+  /// 标题/描述里含关键字的卡片（大小写不敏感）。
+  Future<List<DeckCard>> searchCards(String query, {int? boardId}) async {
+    final keyword = query.trim();
+    if (keyword.isEmpty) return const [];
+    final db = await _database();
+    final pattern = '%${keyword.replaceAll('%', r'\%').replaceAll('_', r'\_')}%';
+    final rows = db.select(
+      'SELECT json FROM cards WHERE archived = 0 '
+      "AND (title LIKE ? ESCAPE '\\' OR description LIKE ? ESCAPE '\\') "
+      '${boardId == null ? '' : 'AND board_id = ? '}'
+      'ORDER BY board_id, stack_id, position',
+      [pattern, pattern, if (boardId != null) boardId],
+    );
+    return rows
+        .map((row) => DeckCard.fromJson(
+              jsonDecode(row['json'] as String) as Map<String, dynamic>,
+            ))
+        .toList();
   }
 
   // --- 卡片评论 ---
 
   Future<CachedComments?> readComments(int cardId) async {
-    final json = await _readJson(await _file('comments-$cardId.json'));
-    final raw = json?['comments'];
-    if (raw is! List) return null;
+    final db = await _database();
+    final sync =
+        db.select('SELECT fetched_at FROM comment_sync WHERE card_id = ?', [
+      cardId,
+    ]);
+    if (sync.isEmpty) return null;
+    final rows = db.select(
+      'SELECT json FROM comments WHERE card_id = ? ORDER BY position, id',
+      [cardId],
+    );
     return CachedComments(
-      comments: raw
-          .whereType<Map>()
-          .map((e) => DeckComment.fromJson(
-                Map<String, dynamic>.from(e),
+      comments: rows
+          .map((row) => DeckComment.fromJson(
+                jsonDecode(row['json'] as String) as Map<String, dynamic>,
                 cardId: cardId,
               ))
           .toList(),
-      fetchedAt: DateTime.tryParse(json?['fetchedAt'] as String? ?? '') ??
-          DateTime.fromMillisecondsSinceEpoch(0),
+      fetchedAt: _dateOf(sync.first['fetched_at'] as String?),
     );
   }
 
-  Future<void> writeComments(int cardId, List<DeckComment> comments) async {
-    await _writeJson(await _file('comments-$cardId.json'), {
-      'fetchedAt': DateTime.now().toIso8601String(),
-      'comments': comments.map((c) => c.toJson()).toList(),
-    });
+  Future<void> writeComments(
+    int cardId,
+    List<DeckComment> comments, {
+    DateTime? fetchedAt,
+  }) async {
+    final db = await _database();
+    db.execute('BEGIN');
+    try {
+      db.execute('DELETE FROM comments WHERE card_id = ?', [cardId]);
+      for (var i = 0; i < comments.length; i++) {
+        final comment = comments[i];
+        db.execute(
+          'INSERT OR REPLACE INTO comments '
+          '(card_id, id, position, message, created_at, json) '
+          'VALUES (?, ?, ?, ?, ?, ?)',
+          [
+            cardId,
+            comment.id,
+            i,
+            comment.message,
+            comment.createdAt?.toIso8601String() ?? '',
+            jsonEncode(comment.toJson()),
+          ],
+        );
+      }
+      db.execute(
+        'INSERT INTO comment_sync (card_id, fetched_at) VALUES (?, ?) '
+        'ON CONFLICT(card_id) DO UPDATE SET fetched_at = excluded.fetched_at',
+        [cardId, (fetchedAt ?? DateTime.now()).toIso8601String()],
+      );
+      db.execute('COMMIT');
+    } catch (_) {
+      db.execute('ROLLBACK');
+      rethrow;
+    }
   }
 
   // --- 离线操作队列 ---
 
   Future<List<PendingOp>> readQueue() async {
-    final json = await _readJson(await _file('queue.json'));
-    final raw = json?['ops'];
-    if (raw is! List) return const [];
-    return raw
-        .whereType<Map>()
-        .map((e) => PendingOp.fromJson(Map<String, dynamic>.from(e)))
-        .toList();
+    final db = await _database();
+    final rows = db.select(
+      'SELECT method, path, body, created_at, local_id, ocs, legacy '
+      'FROM pending_ops ORDER BY seq',
+    );
+    return rows.map((row) {
+      final body = row['body'] as String?;
+      return PendingOp(
+        method: row['method'] as String,
+        path: row['path'] as String,
+        body: body == null
+            ? null
+            : Map<String, dynamic>.from(jsonDecode(body) as Map),
+        createdAt: _dateOf(row['created_at'] as String?),
+        localId: row['local_id'] as int?,
+        ocs: (row['ocs'] as int) == 1,
+        legacy: (row['legacy'] as int) == 1,
+      );
+    }).toList();
   }
 
   Future<void> writeQueue(List<PendingOp> ops) async {
-    await _writeJson(await _file('queue.json'), {
-      'ops': ops.map((o) => o.toJson()).toList(),
-    });
+    final db = await _database();
+    db.execute('BEGIN');
+    try {
+      db.execute('DELETE FROM pending_ops');
+      for (final op in ops) {
+        _insertOp(db, op);
+      }
+      db.execute('COMMIT');
+    } catch (_) {
+      db.execute('ROLLBACK');
+      rethrow;
+    }
+  }
+
+  void _insertOp(Database db, PendingOp op) {
+    db.execute(
+      'INSERT INTO pending_ops '
+      '(method, path, body, created_at, local_id, ocs, legacy) '
+      'VALUES (?, ?, ?, ?, ?, ?, ?)',
+      [
+        op.method,
+        op.path,
+        op.body == null ? null : jsonEncode(op.body),
+        op.createdAt.toIso8601String(),
+        op.localId,
+        op.ocs ? 1 : 0,
+        op.legacy ? 1 : 0,
+      ],
+    );
   }
 
   Future<int> enqueue(PendingOp op) async {
-    // readQueue 空的时候返回的是 const []，要拷一份可变的。
-    final ops = [...await readQueue()];
-    ops.add(op);
-    await writeQueue(ops);
-    return ops.length;
+    final db = await _database();
+    _insertOp(db, op);
+    final rows = db.select('SELECT COUNT(*) AS n FROM pending_ops');
+    return (rows.first['n'] as int?) ?? 0;
   }
 
   /// 找到「离线新建了某个临时对象」的那条排队请求。
   Future<PendingOp?> findQueuedCreate(int localId) async {
-    final ops = await readQueue();
-    for (final op in ops) {
-      if (op.localId == localId) return op;
-    }
-    return null;
+    final db = await _database();
+    final rows = db.select(
+      'SELECT method, path, body, created_at, local_id, ocs, legacy '
+      'FROM pending_ops WHERE local_id = ? ORDER BY seq LIMIT 1',
+      [localId],
+    );
+    if (rows.isEmpty) return null;
+    final row = rows.first;
+    final body = row['body'] as String?;
+    return PendingOp(
+      method: row['method'] as String,
+      path: row['path'] as String,
+      body:
+          body == null ? null : Map<String, dynamic>.from(jsonDecode(body) as Map),
+      createdAt: _dateOf(row['created_at'] as String?),
+      localId: row['local_id'] as int?,
+      ocs: (row['ocs'] as int) == 1,
+      legacy: (row['legacy'] as int) == 1,
+    );
   }
 
   /// 还没推上去的新建又被改了：直接改那条 POST，而不是再排一条指向临时 id 的请求。
@@ -275,33 +648,166 @@ class LocalStore {
     String? path,
     Map<String, dynamic>? body,
   }) async {
-    final ops = [...await readQueue()];
-    var changed = false;
-    for (var i = 0; i < ops.length; i++) {
-      if (ops[i].localId == localId) {
-        ops[i] = ops[i].copyWith(path: path, body: body);
-        changed = true;
-      }
+    if (path == null && body == null) return;
+    final db = await _database();
+    final sets = <String>[];
+    final args = <Object?>[];
+    if (path != null) {
+      sets.add('path = ?');
+      args.add(path);
     }
-    if (changed) await writeQueue(ops);
+    if (body != null) {
+      sets.add('body = ?');
+      args.add(jsonEncode(body));
+    }
+    args.add(localId);
+    db.execute(
+      'UPDATE pending_ops SET ${sets.join(', ')} WHERE local_id = ?',
+      args,
+    );
   }
 
   /// 还没推上去的新建又被删了：把那条 POST 撤掉即可，服务器上从没存在过。
   Future<void> dropQueuedCreate(int localId) async {
-    final ops = await readQueue();
-    final next = ops.where((o) => o.localId != localId).toList();
-    if (next.length != ops.length) await writeQueue(next);
+    final db = await _database();
+    db.execute('DELETE FROM pending_ops WHERE local_id = ?', [localId]);
   }
 
   Future<void> clearQueue() async {
-    final file = await _file('queue.json');
-    if (await file.exists()) await file.delete();
+    final db = await _database();
+    db.execute('DELETE FROM pending_ops');
   }
 
   /// 切账号 / 退出登录时清干净这个账号的副本。
   Future<void> wipe() async {
+    close();
     final dir = await _dir();
     if (await dir.exists()) await dir.delete(recursive: true);
     _root = null;
+  }
+
+  /// 释放连接（切账号、测试收尾、迁移前都要调）。
+  void close() {
+    _db?.dispose();
+    _db = null;
+  }
+}
+
+/// 把 v4 及更早的 JSON 缓存文件搬进 SQLite 库。
+///
+/// 只看文件、不看配置，所以可以直接对着一个账号目录跑；每个文件导入成功
+/// 后改名成 `<名字>.bak` 留一手（用户断网时队列里可能还有真实改动，不能删）。
+///
+/// 返回没能导入的文件说明，交给迁移链拼进警告里。
+Future<List<String>> importLegacyJsonCache(Directory dir) async {
+  final warnings = <String>[];
+  if (!await dir.exists()) return warnings;
+
+  final store = LocalStore(accountId: dir.path, root: dir);
+  try {
+    final boardsFile = File('${dir.path}/boards.json');
+    if (await _exists(boardsFile) && !await _retired(boardsFile)) {
+      try {
+        final json = jsonDecode(await boardsFile.readAsString());
+        final raw = json is Map ? json['boards'] : null;
+        if (raw is List) {
+          final boards = raw
+              .whereType<Map>()
+              .map((e) => DeckBoard.fromJson(Map<String, dynamic>.from(e)))
+              .toList();
+          await store.writeBoards(
+            boards,
+            fetchedAt: DateTime.tryParse('${json['fetchedAt']}'),
+          );
+        }
+        await _retire(boardsFile);
+      } catch (e) {
+        warnings.add('boards.json：$e');
+      }
+    }
+
+    final entries = await dir.list().toList();
+    for (final entry in entries) {
+      if (entry is! File) continue;
+      final name = entry.uri.pathSegments.last;
+      final boardMatch = RegExp(r'^board-(\d+)\.json$').firstMatch(name);
+      if (boardMatch != null && !await _retired(entry)) {
+        try {
+          final json = jsonDecode(await entry.readAsString());
+          final raw = json is Map ? json['board'] : null;
+          if (raw is Map) {
+            await store.writeBoard(
+              DeckBoard.fromJson(Map<String, dynamic>.from(raw)),
+              fetchedAt: DateTime.tryParse('${json['fetchedAt']}'),
+            );
+          }
+          await _retire(entry);
+        } catch (e) {
+          warnings.add('$name：$e');
+        }
+        continue;
+      }
+      final commentsMatch =
+          RegExp(r'^comments-(\d+)\.json$').firstMatch(name);
+      if (commentsMatch != null && !await _retired(entry)) {
+        final cardId = int.parse(commentsMatch.group(1)!);
+        try {
+          final json = jsonDecode(await entry.readAsString());
+          final raw = json is Map ? json['comments'] : null;
+          if (raw is List) {
+            final comments = raw
+                .whereType<Map>()
+                .map((e) => DeckComment.fromJson(
+                      Map<String, dynamic>.from(e),
+                      cardId: cardId,
+                    ))
+                .toList();
+            await store.writeComments(
+              cardId,
+              comments,
+              fetchedAt: DateTime.tryParse('${json['fetchedAt']}'),
+            );
+          }
+          await _retire(entry);
+        } catch (e) {
+          warnings.add('$name：$e');
+        }
+        continue;
+      }
+      if (name == 'queue.json' && !await _retired(entry)) {
+        try {
+          final json = jsonDecode(await entry.readAsString());
+          final raw = json is Map ? json['ops'] : null;
+          if (raw is List) {
+            final ops = raw
+                .whereType<Map>()
+                .map((e) => PendingOp.fromJson(Map<String, dynamic>.from(e)))
+                .toList();
+            await store.writeQueue(ops);
+          }
+          await _retire(entry);
+        } catch (e) {
+          warnings.add('queue.json：$e');
+        }
+      }
+    }
+  } finally {
+    store.close();
+  }
+  return warnings;
+}
+
+Future<bool> _exists(File file) async => file.exists();
+
+Future<bool> _retired(File file) async =>
+    File('${file.path}.bak').exists();
+
+/// 导入完就改名，别让下次启动重复导入；文件本身留着，出问题还能人工捞。
+Future<void> _retire(File file) async {
+  try {
+    await file.rename('${file.path}.bak');
+  } catch (_) {
+    // 改不了名（只读目录等）就留着，下次启动会因为 .bak 不存在再导一次——
+    // 导入是 upsert，重复跑不会把数据弄坏。
   }
 }

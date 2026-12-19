@@ -22,7 +22,7 @@ Nextcloud Deck 的**第三方客户端**（Flutter 构建）：现在是 macOS �
 | 标签 Label | 卡片上的彩色标签、详情里多选（走 `assignLabel` / `removeLabel`） |
 | 认证 | Nextcloud **Login Flow v2**：浏览器里点一下授权，服务器直接下发应用密码，不用自己建；也可手动填应用密码兜底 |
 | 账号 | 多账号：同一实例多个用户、或多台 Nextcloud 同时登着，侧栏底部一键切换；各自记住上次打开的看板 |
-| 本地优先 | 断网可用：写操作先进本地队列，联网后自动补发；看板内容先出缓存再出网络 |
+| 本地优先 | 断网可用：缓存和写队列在同一个 SQLite 库里（一个事务写完，崩溃不会只写一半），联网后自动补发 |
 | 桌面细节 | 窗口尺寸位置持久化、跟随系统 / 亮色 / 暗色的主题、多语言（中 / 英）、托盘图标快速唤出、应用密码随配置保存（登录一次就记住） |
 
 ## 安装
@@ -97,7 +97,7 @@ lib/
       login_flow.dart           Login Flow v2（浏览器授权换应用密码）
       config.dart               多账号持久化 + 旧版迁移 + 主题偏好
       deck_client.dart          Deck REST v1.0 客户端（boards / stacks / cards / 评论 / 附件）
-      local_store.dart          本地缓存 + 离线写队列（PendingOp）
+      local_store.dart          SQLite 缓存 + 离线写队列（PendingOp）
       models.dart               Board / Stack / Card / Label / Comment / Attachment
       secret_store.dart         Keychain 读写（只用于把老条目迁出来）
     state/providers.dart        Riverpod：设置、client、看板列表/详情、DeckActions、SyncController

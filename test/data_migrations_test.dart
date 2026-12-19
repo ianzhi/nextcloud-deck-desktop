@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_nc_deck/src/core/config.dart';
+import 'package:flutter_nc_deck/src/core/local_store.dart';
 import 'package:flutter_nc_deck/src/core/schema_migrations.dart';
 import 'package:flutter_nc_deck/src/core/secret_store.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -121,11 +122,14 @@ void main() {
         supportDir: support,
       );
 
+      // 旧文件导入后就地改名，队列里的真实改动进了 cache.db。
       expect(await File('${accountDir.path}/boards.json').exists(), isFalse);
-      final queue = jsonDecode(
-        await File('${accountDir.path}/queue.json').readAsString(),
-      ) as Map<String, dynamic>;
-      expect((queue['ops'] as List).single['path'], '/boards/1/stacks/2/cards/3');
+      expect(await File('${accountDir.path}/queue.json.bak').exists(), isTrue);
+      final store = LocalStore(accountId: accountDir.path, root: accountDir);
+      final ops = await store.readQueue();
+      store.close();
+      expect(ops.single.path, '/boards/1/stacks/2/cards/3');
+      expect(ops.single.body!['title'], '离线改的标题');
 
       final meta = jsonDecode(
         await File('${cacheRoot.path}/meta.json').readAsString(),

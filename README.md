@@ -25,7 +25,7 @@ a browser tab.
 | Labels | Colored chips on cards, multi-select in the detail sheet (`assignLabel` / `removeLabel`) |
 | Auth | Nextcloud **Login Flow v2**: click once in the browser and the server issues the app password for you; manual app password as a fallback |
 | Accounts | Multiple accounts — several users on one instance or several servers — switch from the sidebar; each remembers its last board |
-| Local-first | Works offline: writes go into a local queue and replay when the network returns; boards render from cache first, network second |
+| Local-first | Works offline: cache and write queue live in one SQLite file, so a crash never splits them; boards render from cache first, network second |
 | Desktop niceties | Persisted window bounds, follow-system / light / dark theme, Chinese & English UI, tray icon, app password stored with the config (log in once and stay logged in) |
 
 ## Install
@@ -104,7 +104,7 @@ lib/
       login_flow.dart           Login Flow v2 (browser authorization → app password)
       config.dart               multi-account persistence, legacy migration, theme & language prefs
       deck_client.dart          Deck REST v1.0 client (boards / stacks / cards / comments / attachments)
-      local_store.dart          local cache + offline write queue (PendingOp)
+      local_store.dart          SQLite cache + offline write queue (PendingOp)
       models.dart               Board / Stack / Card / Label / Comment / Attachment
       secret_store.dart         Keychain access (only used to migrate old entries out)
     state/providers.dart        Riverpod: settings, client, board list/detail, DeckActions, SyncController

@@ -74,17 +74,35 @@ DeckDataProvider      boot 阶段跑沙盒搬迁 + 数据版本迁移，报告�
 | --- | --- | --- | --- |
 | 配置 | SharedPreferences（macOS 在 `~/Library/Preferences/com.ianzhi.flutterNcDeck.plist`） | 账号（含应用密码）、当前账号、主题、语言、窗口尺寸 | 用户要重新登录，**必须迁移** |
 | 密钥 | 系统钥匙串，条目 `deck.appPassword.<accountId>`（**已废弃**，v4 起密码随配置保存） | 应用密码 | v4 的迁移会把它搬回配置并删除旧条目 |
-| 缓存 | `<Application Support>/deck-cache/<account>/` | 看板、卡片、评论副本 + 离线操作队列 | 只是服务器数据的副本，**可以整块重建** |
+| 缓存 | `<Application Support>/deck-cache/<account>/cache.db`（SQLite） | 看板、卡片、评论副本 + 离线操作队列 | 副本可以整块重建，**离线队列不能** |
 
 版本号存在 `nc_deck_data_version`，由 `lib/src/core/schema_migrations.dart` 里的迁移链
-在启动时按顺序执行（`main()` 里跑在配置层读数据之前）。当前 `deckDataVersion = 4`：
+在启动时按顺序执行（`main()` 里跑在配置层读数据之前）。当前 `deckDataVersion = 5`：
 
 1. `0 → 1` 老的单连接配置（`nc_deck_config_v1` / `v2`）转成账号列表 `nc_deck_settings_v3`
 2. `1 → 2` 旧缓存（没有 `deck-cache/meta.json` 或格式版本更老）整块删除重建，写入格式标记
 3. `3 → 4` 钥匙串里的应用密码搬回配置（拿不到就留空，用户下次登录重填），并删除旧条目
+4. `4 → 5` 老的 JSON 缓存（`boards.json` / `board-N.json` / `comments-N.json` / `queue.json`）
+   导入同目录的 `cache.db`，导入成功的文件改名成 `.bak` 留着
 
 > 历史上的 `1 → 2`「密码搬进钥匙串」已经废弃（自签构建每次启动都要授权，
 > 体验比明文还差），步骤保留但空实现，只占住版本号。
+
+### 缓存为什么是 SQLite
+
+看板快照、评论、离线队列都放在 `<account>/cache.db` 同一个库里：
+
+- 缓存和队列在**一个事务**里写，不会出现「看板改好了、队列没写进去」的半截状态；
+- `cards` / `stacks` / `labels` 从快照里摊平成行，带 `due_date` 索引，搜索和到期视图
+  不用把全部看板读进内存；
+- WAL 模式下进程被杀不会写坏库，排版（migrate schema）走 `PRAGMA user_version`。
+
+库结构版本在 `LocalStore.schemaVersion`（当前 1），加字段就在 `_migrateSchema` 里补
+`ALTER TABLE` 并把版本加一，别改 `_createSchema` 的历史定义。
+
+macOS / Linux 直接链系统自带的 libsqlite3；Windows 与移动端需要随包带库，
+届时把 `sqlite3_flutter_libs` 加回来（它带一个 CocoaPods 依赖，国内拉 CDN 容易挂，
+所以先不加）。
 
 加新迁移的规矩：
 
