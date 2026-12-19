@@ -375,7 +375,11 @@ class _BoardTile extends ConsumerWidget {
         borderRadius: DeckRadius.smAll,
         child: InkWell(
           borderRadius: DeckRadius.smAll,
-          onTap: () => ref.read(deckActionsProvider).selectBoard(board.id),
+          onTap: () {
+            ref.read(deckActionsProvider).selectBoard(board.id);
+            // 手机上选完看板就把抽屉收起来，别挡着列。
+            ref.read(sidebarDrawerProvider.notifier).state = false;
+          },
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
             child: Row(

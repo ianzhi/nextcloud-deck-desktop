@@ -88,6 +88,15 @@ class _BoardBody extends ConsumerWidget {
           padding: const EdgeInsets.fromLTRB(16, 10, 10, 10),
           child: Row(
             children: [
+              if (MediaQuery.sizeOf(context).width < 720) ...[
+                IconBtn(
+                  icon: Icons.menu,
+                  tooltip: context.s.boards,
+                  onTap: () => ref.read(sidebarDrawerProvider.notifier).state =
+                      !ref.read(sidebarDrawerProvider),
+                ),
+                const SizedBox(width: 6),
+              ],
               Container(
                 width: 4,
                 height: 18,

@@ -11,6 +11,7 @@ import '../i18n/deck_strings.dart';
 import '../i18n/strings_scope.dart';
 import '../state/login_controller.dart';
 import '../state/providers.dart';
+import '../core/platform.dart';
 import '../state/updater_state.dart';
 import 'avatar.dart';
 import 'dialogs.dart';
@@ -218,7 +219,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                   ),
                 ],
               ),
-              const _UpdateSection(),
+              if (isDesktopPlatform) const _UpdateSection(),
             ],
           ),
         ),

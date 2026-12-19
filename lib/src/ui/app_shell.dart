@@ -19,6 +19,54 @@ void _dismiss(WidgetRef ref) {
   ref.read(panelErrorProvider.notifier).state = null;
 }
 
+/// 宽屏左右分栏；窄屏（手机）把侧栏收进抽屉，用列表按钮唤出。
+class _BoardWithSidebar extends ConsumerWidget {
+  const _BoardWithSidebar();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return LayoutBuilder(builder: (context, constraints) {
+      if (constraints.maxWidth >= 720) {
+        return const Row(
+          children: [
+            Sidebar(),
+            VerticalDivider(width: 1),
+            Expanded(child: BoardView()),
+          ],
+        );
+      }
+
+      final open = ref.watch(sidebarDrawerProvider);
+      return Stack(
+        children: [
+          const BoardView(),
+          if (open) ...[
+            Positioned.fill(
+              child: GestureDetector(
+                onTap: () =>
+                    ref.read(sidebarDrawerProvider.notifier).state = false,
+                child: ColoredBox(color: Colors.black.withOpacity(0.45)),
+              ),
+            ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Material(
+                color: DeckPalette.bg,
+                elevation: 12,
+                child: SizedBox(
+                  width: (constraints.maxWidth * 0.86).clamp(240.0, 320.0),
+                  height: double.infinity,
+                  child: const Sidebar(),
+                ),
+              ),
+            ),
+          ],
+        ],
+      );
+    });
+  }
+}
+
 /// 应用外壳：左边看板列表，右边当前看板；一个账号都没有时整块让给登录页。
 class DeckShell extends ConsumerWidget {
   const DeckShell({super.key});
@@ -72,15 +120,7 @@ class DeckShell extends ConsumerWidget {
                   message: banner,
                   onClose: () => _dismiss(ref),
                 ),
-              const Expanded(
-                child: Row(
-                  children: [
-                    Sidebar(),
-                    VerticalDivider(width: 1),
-                    Expanded(child: BoardView()),
-                  ],
-                ),
-              ),
+              const Expanded(child: _BoardWithSidebar()),
             ],
           );
         },

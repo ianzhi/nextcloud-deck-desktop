@@ -12,6 +12,7 @@ import 'package:tray_manager/tray_manager.dart';
 import 'package:window_manager/window_manager.dart';
 
 import '../core/app_identity.dart';
+import '../core/platform.dart';
 import '../i18n/deck_strings.dart';
 import '../state/providers.dart';
 
@@ -37,6 +38,9 @@ class ShellController with TrayListener, WindowListener {
   Timer? _boundsTimer;
 
   Future<void> setup() async {
+    // 移动端没有原生窗口/托盘，窗口交给系统，这里什么都不做。
+    if (!isDesktopPlatform) return;
+    await windowManager.ensureInitialized();
     windowManager.addListener(this);
     // waitUntilReadyToShow 的回调要等窗口就绪，不能阻塞 main()。
     unawaited(_setupWindow());
@@ -153,6 +157,7 @@ class ShellController with TrayListener, WindowListener {
   }
 
   Future<void> updateTooltip() async {
+    if (!isDesktopPlatform) return;
     final board = _container.read(boardProvider).valueOrNull;
     if (board == null) {
       await trayManager.setToolTip(appName);
@@ -167,7 +172,7 @@ class ShellController with TrayListener, WindowListener {
 
   /// 把已有窗口重新拿到前台（最小化过就先还原）。
   Future<void> showPanel() async {
-    if (!_ready) return;
+    if (!isDesktopPlatform || !_ready) return;
     if (await windowManager.isMinimized()) {
       await windowManager.restore();
     }
@@ -181,7 +186,7 @@ class ShellController with TrayListener, WindowListener {
   }
 
   Future<void> quit() async {
-    if (_quitting) return;
+    if (!isDesktopPlatform || _quitting) return;
     _quitting = true;
     // 退出前把窗口矩形落一次盘，别丢掉刚拖好的位置。
     _boundsTimer?.cancel();
@@ -219,6 +224,7 @@ class ShellController with TrayListener, WindowListener {
 
   void dispose() {
     _boundsTimer?.cancel();
+    if (!isDesktopPlatform) return;
     windowManager.removeListener(this);
     trayManager.removeListener(this);
   }

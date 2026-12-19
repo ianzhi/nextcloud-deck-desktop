@@ -108,7 +108,7 @@ jobs:
           generate_release_notes: true
           fail_on_unmatched_files: true
           body: |
-            **Deck Desktop ${{ needs.prepare.outputs.version }}** · macOS（Apple Silicon + Intel）
+            **Deck Desktop ${{ needs.prepare.outputs.version }}** · macOS（Apple Silicon + Intel）与 Android
 
             下载 `.dmg`，打开后把 `Deck Desktop.app` 拖进「应用程序」。
 
@@ -122,3 +122,58 @@ jobs:
           files: |
             ${{ steps.pack.outputs.dmg }}
             ${{ steps.pack.outputs.dmg }}.sha256
+
+  # ── 3. 打包 Android ──────────────────────────────────────────
+  # 不依赖 macOS 任务：那边 runner 抽风排队时，APK 也要能独立发出来。
+  # Release 已存在时 softprops 会把资产追加进去，不会重建。
+  android:
+    needs: prepare
+    if: needs.prepare.outputs.should_release == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: 依赖
+        run: flutter pub get
+
+      - name: 构建 APK
+        run: flutter build apk --release
+
+      - name: 改名 + 校验和
+        id: pack
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          set -euo pipefail
+          SRC="build/app/outputs/flutter-apk/app-release.apk"
+          [ -f "$SRC" ] || { echo "找不到 $SRC"; exit 1; }
+          OUT="build/Deck-Desktop-${VERSION}-android.apk"
+          cp "$SRC" "$OUT"
+          shasum -a 256 "$OUT" | sed 's# .*/# #' > "$OUT.sha256"
+          echo "apk=$OUT" >> "$GITHUB_OUTPUT"
+
+      - name: 发布 Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.prepare.outputs.tag }}
+          name: Deck Desktop ${{ needs.prepare.outputs.version }}
+          body: |
+            **Deck Desktop ${{ needs.prepare.outputs.version }}** · macOS 与 Android
+
+            - macOS：下载 `.dmg`，把 `Deck Desktop.app` 拖进「应用程序」。未做 Apple 公证，首次打开请右键 →「打开」。
+            - Android：下载 `.apk` 直接安装（Android 5.0+）。APK 为调试签名，可侧载，不可上架 Google Play。
+
+            校验：`shasum -a 256 -c <文件名>.sha256`
+          files: |
+            ${{ steps.pack.outputs.apk }}
+            ${{ steps.pack.outputs.apk }}.sha256

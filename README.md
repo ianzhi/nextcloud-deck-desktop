@@ -3,14 +3,15 @@
 **English** · [简体中文](README.zh.md)
 
 An unofficial desktop client for [Nextcloud Deck](https://github.com/nextcloud/deck), built with
-Flutter. macOS today; Windows, Linux (GNOME), Android and iOS are the target.
+Flutter. macOS and Android today; Windows, Linux (GNOME) and iOS are the target.
 
 It follows Deck's own data model — Board → Stack → Card → Label — with no extra task-management
 methodology layered on top and no invented concepts like "Today / Inbox / This week". If you know
 the Deck web app, you already know this client. It is just faster, works offline, and does not need
 a browser tab.
 
-> Status: personal-use maturity. Feature-complete on macOS; Windows / Linux are not ported yet.
+> Status: personal-use maturity. Feature-complete on macOS, runnable on Android (phones and
+> tablets); Windows / Linux / iOS are not ported yet.
 > If you just want a Deck client that works, this one does. If you want to change it, issues and
 > PRs are welcome.
 
@@ -27,6 +28,7 @@ a browser tab.
 | Accounts | Multiple accounts — several users on one instance or several servers — switch from the sidebar; each remembers its last board |
 | Local-first | Works offline: cache and write queue live in one SQLite file, so a crash never splits them; boards render from cache first, network second |
 | Desktop niceties | Persisted window bounds, follow-system / light / dark theme, Chinese & English UI, tray icon, app password stored with the config (log in once and stay logged in) |
+| Mobile | Phone / tablet build: the board list becomes a drawer, stacks scroll horizontally, card detail uses the same four tabs |
 
 ## Install
 
@@ -40,6 +42,14 @@ xattr -dr com.apple.quarantine "/Applications/Deck Desktop.app"
 ```
 
 Requires macOS 11+, Nextcloud 16+ with Deck 1.x installed.
+
+### Android
+
+Grab `Deck-Desktop-<version>-android.apk` from the same release page and open it on the phone
+(allowing installs from your browser / file manager when asked). Requires Android 5.0+ (API 21).
+
+The APK is signed with the shared debug key so it can be sideloaded but **cannot be uploaded to
+Google Play**; build your own signed APK if you need that.
 
 ## Signing in
 
@@ -57,9 +67,11 @@ cd nextcloud-deck-desktop
 flutter pub get
 flutter build macos --release
 open "build/macos/Build/Products/Release/Deck Desktop.app"
+
+flutter build apk --release        # Android, needs the Android SDK + JDK 17
 ```
 
-Requires Flutter 3.22+ and the Xcode command line tools.
+Requires Flutter 3.22+ and the Xcode command line tools (Android: Android SDK 34/35 + JDK 17).
 
 ## Development
 
@@ -119,8 +131,10 @@ tools/mock-nextcloud.mjs        local fake Nextcloud (two fake accounts, no serv
 
 ## Known limitations
 
-- Only macOS is wired up; Windows / Linux still need the `windows/` and `linux/` platform folders
+- Only macOS and Android are wired up; Windows / Linux / iOS still need their platform folders
   plus the platform-specific code.
+- Android uses the system `libsqlite3.so` and allows cleartext HTTP (self-hosted servers often run
+  on `http://` inside a LAN). Both match the desktop build's behaviour.
 - Attachments can be viewed and deleted but **uploading has to happen in the web app**: Deck
   attachments must reference a file in the Nextcloud file storage, which needs a file picker.
 - Member assignment and dependent cards are not implemented.
@@ -129,7 +143,8 @@ tools/mock-nextcloud.mjs        local fake Nextcloud (two fake accounts, no serv
 ## Roadmap
 
 - [ ] Windows / Linux support (same interactions across the three desktop platforms)
-- [ ] Android / iOS (single column plus a drawer instead of four columns side by side)
+- [x] Android (board list collapses into a drawer on narrow screens, stacks scroll horizontally)
+- [ ] iOS
 - [ ] Card member assignment, dependent cards
 - [ ] Attachment upload (pick a file from the cloud storage)
 - [ ] Global search and a due-date view (Deck exposes `/dashboard/due`)

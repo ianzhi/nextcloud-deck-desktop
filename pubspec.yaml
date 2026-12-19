@@ -1,5 +1,5 @@
 name: flutter_nc_deck
-description: "Nextcloud Deck 第三方客户端：离线可用、拖动排序、浏览器一键授权。当前 macOS，计划覆盖 Windows、Linux、Android、iOS。"
+description: "Nextcloud Deck 第三方客户端：离线可用、拖动排序、浏览器一键授权。当前 macOS 与 Android，计划覆盖 Windows、Linux、iOS。"
 publish_to: 'none'
 version: 0.1.0+1
 
@@ -31,7 +31,6 @@ dependencies:
   intl: ^0.19.0
   # 更新包校验
   crypto: ^3.0.3
-  flutter_secure_storage: ^10.3.4
   path_provider: ^2.1.5
   # 本地缓存 / 离线队列：SQLite。
   # macOS / Linux 直接用系统自带的 libsqlite3，先不引 sqlite3_flutter_libs

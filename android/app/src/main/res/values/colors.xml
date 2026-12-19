@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 与 macOS 图标同色：深蓝底上的果冻色看板 -->
+    <color name="ic_launcher_background">#3D3997</color>
+</resources>

@@ -2,7 +2,7 @@
 
 [English](README.md) · **简体中文**
 
-Nextcloud Deck 的**第三方客户端**（Flutter 构建）：现在是 macOS 桌面版，目标是 Windows、Linux（GNOME）、Android、iOS 全覆盖。
+Nextcloud Deck 的**第三方客户端**（Flutter 构建）：现在有 macOS 桌面版和 Android 版，目标是 Windows、Linux（GNOME）、iOS 也覆盖上。
 
 它严格照着 Deck 自己的数据模型做 —— 看板 Board → 列 Stack → 卡片 Card → 标签 Label，
 不套任何额外的待办方法论，也不自造「今天 / 收集 / 本周」这类概念。用得惯网页版 Deck，
@@ -24,6 +24,7 @@ Nextcloud Deck 的**第三方客户端**（Flutter 构建）：现在是 macOS �
 | 账号 | 多账号：同一实例多个用户、或多台 Nextcloud 同时登着，侧栏底部一键切换；各自记住上次打开的看板 |
 | 本地优先 | 断网可用：缓存和写队列在同一个 SQLite 库里（一个事务写完，崩溃不会只写一半），联网后自动补发 |
 | 桌面细节 | 窗口尺寸位置持久化、跟随系统 / 亮色 / 暗色的主题、多语言（中 / 英）、托盘图标快速唤出、应用密码随配置保存（登录一次就记住） |
+| 移动端 | 手机 / 平板版：左侧看板列表收成抽屉，列横向滚动，卡片详情仍是四个选项卡 |
 
 ## 安装
 
@@ -38,6 +39,13 @@ xattr -dr com.apple.quarantine "/Applications/Deck Desktop.app"
 ```
 
 需要 macOS 11+，服务端 Nextcloud 16+ 且装有 Deck 1.x。
+
+### Android
+
+到同一个 Releases 页面下载 `Deck-Desktop-<版本>-android.apk`，在手机上打开安装
+（会提示允许浏览器 / 文件管理器安装应用）。要求 Android 5.0+（API 21）。
+
+APK 用的是公共调试签名，能直接侧载，但**不能上传 Google Play**；需要上架请自己签一份。
 
 ## 登录
 
@@ -55,9 +63,11 @@ cd nextcloud-deck-desktop
 flutter pub get
 flutter build macos --release
 open "build/macos/Build/Products/Release/Deck Desktop.app"
+
+flutter build apk --release        # Android，需要 Android SDK 与 JDK 17
 ```
 
-需要 Flutter 3.22+ 与 Xcode 命令行工具。
+需要 Flutter 3.22+ 与 Xcode 命令行工具（Android 额外需要 Android SDK 34/35 与 JDK 17）。
 
 ## 开发
 
@@ -112,7 +122,9 @@ tools/mock-nextcloud.mjs        本地假 Nextcloud（两个假账号，无服�
 
 ## 已知限制
 
-- 只适配了 macOS；Windows / Linux 需要补 `windows/`、`linux/` 平台目录与平台相关代码。
+- 只适配了 macOS 与 Android；Windows / Linux / iOS 需要补各自的平台目录与平台相关代码。
+- Android 用系统自带的 `libsqlite3.so`，并允许明文 HTTP（自建 Nextcloud 常常是内网 `http://`），
+  与桌面版行为一致。
 - 附件只能查看和删除，**上传要回网页端**：Deck 的附件必须引用网盘里的文件，绕不开文件选择器。
 - 成员分配、依赖卡片还没做。
 - 未做代码签名公证，macOS 首次启动需手动放行（见「安装」）。
@@ -120,7 +132,8 @@ tools/mock-nextcloud.mjs        本地假 Nextcloud（两个假账号，无服�
 ## 路线图
 
 - [ ] Windows / Linux 适配（桌面三平台同一套交互）
-- [ ] Android / iOS（手机端换成单列 + 抽屉的导航，不做四列并排）
+- [x] Android（窄屏把看板列表收进抽屉，列横向滚动）
+- [ ] iOS
 - [ ] 卡片成员分配、依赖卡片
 - [ ] 附件上传（选网盘文件）
 - [ ] 全局搜索与「到期」视图（Deck 有 `/dashboard/due` 接口）

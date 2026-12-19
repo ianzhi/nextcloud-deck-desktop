@@ -6,10 +6,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:window_manager/window_manager.dart';
-
 import 'src/core/app_identity.dart';
 import 'src/core/config.dart';
+import 'src/core/platform.dart';
 import 'src/core/schema_migrations.dart';
 import 'src/di/deck_kernel.dart';
 import 'src/i18n/deck_strings.dart';
@@ -34,8 +33,6 @@ Future<void> main() async {
   final kernel = createDeckKernel();
   await kernel.boot();
   final migration = kernel.services.get<DataMigrationReport>();
-
-  await windowManager.ensureInitialized();
 
   final container = ProviderContainer(
     overrides: [
@@ -70,7 +67,10 @@ Future<void> main() async {
   );
 
   // 启动后静默查一次有没有新版本；查到只在设置页标出来，不弹窗、不自动下载。
-  unawaited(container.read(updateControllerProvider.notifier).checkOnStart());
+  // 更新只针对桌面安装包，移动端走应用商店，不查。
+  if (isDesktopPlatform) {
+    unawaited(container.read(updateControllerProvider.notifier).checkOnStart());
+  }
 
   // 上次退出前没发出去的写操作，启动后补发一次（网络不通就留着）。
   if (initial.hasAccounts) {

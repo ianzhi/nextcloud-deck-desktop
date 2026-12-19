@@ -234,6 +234,10 @@ enum PanelView { board, settings }
 
 final panelViewProvider = StateProvider<PanelView>((ref) => PanelView.board);
 
+/// 窄屏（手机）下左侧看板列表是抽屉：点汉堡按钮打开，选完看板自动收起。
+/// 宽屏上这个值不起作用，侧栏一直显示。
+final sidebarDrawerProvider = StateProvider<bool>((ref) => false);
+
 /// 当前打开的看板。null 时回落到账号记忆的 lastBoardId。
 final selectedBoardIdProvider = StateProvider<int?>((ref) => null);
 

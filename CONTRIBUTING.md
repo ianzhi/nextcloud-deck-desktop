@@ -13,6 +13,24 @@ flutter run -d macos
 设置页填 `http://127.0.0.1:8899`，点「用浏览器登录」，浏览器里点一下授权即可。
 假服务器里有两个账号（`ianzhi` / `bob`），可以用来验多账号切换。
 
+### Android
+
+```bash
+flutter run -d <设备 id>            # 手机开 USB 调试，或启动模拟器
+flutter build apk --release         # 产物在 build/app/outputs/flutter-apk/
+```
+
+需要 Android SDK（compileSdk 34）与 JDK 17。几个只跟移动端有关的点：
+
+- `lib/src/core/platform.dart` 是平台判定的唯一入口。托盘、窗口尺寸持久化、自更新
+  这些只在桌面存在的功能，都要先问 `isDesktopPlatform`，别直接调 `window_manager`。
+- 本地缓存用系统自带的 `libsqlite3.so`（`sqlite3` 包的默认行为），没有随包带库。
+  如果哪天 Android 上也拿不到这个库，再加 `sqlite3_flutter_libs`——但那会给 macOS
+  带进一个 CocoaPods 依赖，改之前先确认 pod 源可用。
+- 清单里开了 `usesCleartextTraffic`，因为自建 Nextcloud 常在内网 `http://` 上。
+- Release APK 现在用调试签名（`signingConfig = debug`），只够自己装；上架或正式分发
+  请补一份 keystore 并在 `android/app/build.gradle` 里换掉。
+
 ## 提交前
 
 ```bash
