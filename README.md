@@ -1,147 +1,161 @@
 # Deck Desktop
 
-Nextcloud Deck 的**第三方客户端**（Flutter 构建）：现在是 macOS 桌面版，目标是 Windows、Linux（GNOME）、Android、iOS 全覆盖。
+**English** · [简体中文](README.zh.md)
 
-它严格照着 Deck 自己的数据模型做 —— 看板 Board → 列 Stack → 卡片 Card → 标签 Label，
-不套任何额外的待办方法论，也不自造「今天 / 收集 / 本周」这类概念。用得惯网页版 Deck，
-这个客户端就是同一个东西，只是更快、能离线、不用开浏览器标签页。
+An unofficial desktop client for [Nextcloud Deck](https://github.com/nextcloud/deck), built with
+Flutter. macOS today; Windows, Linux (GNOME), Android and iOS are the target.
 
-> 状态：个人自用成熟度。macOS 上功能完整，Windows / Linux 还没适配。
-> 你如果只是想找一个能用的 Deck 客户端，它够用；想改，欢迎提 issue / PR。
+It follows Deck's own data model — Board → Stack → Card → Label — with no extra task-management
+methodology layered on top and no invented concepts like "Today / Inbox / This week". If you know
+the Deck web app, you already know this client. It is just faster, works offline, and does not need
+a browser tab.
 
-## 功能
+> Status: personal-use maturity. Feature-complete on macOS; Windows / Linux are not ported yet.
+> If you just want a Deck client that works, this one does. If you want to change it, issues and
+> PRs are welcome.
 
-| 层级 | 能力 |
+## Features
+
+| Area | What you get |
 | --- | --- |
-| 看板 Board | 列表、切换、新建、重命名、删除、归档、在网页中打开 |
-| 列 Stack | 横向排列、拖动改顺序、新建、重命名、归档列、删除、横向滚动（普通鼠标滚轮也能滚） |
-| 卡片 Card | 新建（回车即建）、拖动跨列 / 列内排序、详情编辑（标题 / 描述 / 到期日 / 颜色 / 标签 / 所属列）、归档、删除、在网页中打开 |
-| 卡片详情 | 四个选项卡：详情 / 附件 / 评论 / 活动 |
-| 标签 Label | 卡片上的彩色标签、详情里多选（走 `assignLabel` / `removeLabel`） |
-| 认证 | Nextcloud **Login Flow v2**：浏览器里点一下授权，服务器直接下发应用密码，不用自己建；也可手动填应用密码兜底 |
-| 账号 | 多账号：同一实例多个用户、或多台 Nextcloud 同时登着，侧栏底部一键切换；各自记住上次打开的看板 |
-| 本地优先 | 断网可用：写操作先进本地队列，联网后自动补发；看板内容先出缓存再出网络 |
-| 桌面细节 | 窗口尺寸位置持久化、跟随系统 / 亮色 / 暗色的主题、多语言（中 / 英）、托盘图标快速唤出、应用密码随配置保存（登录一次就记住） |
+| Boards | List, switch, create, rename, delete, archive, open in browser |
+| Stacks | Horizontal layout, drag headers to reorder, create, rename, archive, delete, horizontal scrolling (plain mouse wheel works too) |
+| Cards | Create (type and press Enter), drag across stacks or reorder within one, edit title / description / due date / color / labels / stack, archive, delete, open in browser |
+| Card detail | Four tabs: details, attachments, comments, activity |
+| Labels | Colored chips on cards, multi-select in the detail sheet (`assignLabel` / `removeLabel`) |
+| Auth | Nextcloud **Login Flow v2**: click once in the browser and the server issues the app password for you; manual app password as a fallback |
+| Accounts | Multiple accounts — several users on one instance or several servers — switch from the sidebar; each remembers its last board |
+| Local-first | Works offline: writes go into a local queue and replay when the network returns; boards render from cache first, network second |
+| Desktop niceties | Persisted window bounds, follow-system / light / dark theme, Chinese & English UI, tray icon, app password stored with the config (log in once and stay logged in) |
 
-## 安装
+## Install
 
-到 [Releases](../../releases) 下载最新的 `Deck-Desktop-<版本>-macos.dmg`，打开后把
-`Deck Desktop.app` 拖到窗口里的「Applications」上就行。
+Grab the latest `Deck-Desktop-<version>-macos.dmg` from [Releases](../../releases), open it and drag
+`Deck Desktop.app` onto the `Applications` shortcut.
 
-应用是本地签名（未做 Apple notarization），首次打开请右键 →「打开」，
-或执行一次：
+The build is signed locally but not notarized, so the first launch needs a right-click → Open, or:
 
 ```bash
 xattr -dr com.apple.quarantine "/Applications/Deck Desktop.app"
 ```
 
-需要 macOS 11+，服务端 Nextcloud 16+ 且装有 Deck 1.x。
+Requires macOS 11+, Nextcloud 16+ with Deck 1.x installed.
 
-## 登录
+## Signing in
 
-1. 首次启动就是登录页，填服务器地址（例如 `https://cloud.example.com`）。
-2. 点「用浏览器登录」，浏览器里登录 Nextcloud 并点「授权」。
-3. 回到应用，授权自动完成，应用密码由服务器生成并保存。
+1. The first launch opens the login screen; enter your server address (e.g. `https://cloud.example.com`).
+2. Click "Log in with browser", sign in to Nextcloud and click "Grant access".
+3. Back in the app the login completes automatically; the server generates and stores the app password.
 
-想手动填应用密码也行：Nextcloud →「设置 → 安全 → 创建新的应用密码」。
+You can also paste an app password manually: Nextcloud → Settings → Security → Create new app password.
 
-## 从源码构建
+## Build from source
 
 ```bash
 git clone https://github.com/ianzhi/nextcloud-deck-desktop.git
-cd deck-desktop
+cd nextcloud-deck-desktop
 flutter pub get
 flutter build macos --release
 open "build/macos/Build/Products/Release/Deck Desktop.app"
 ```
 
-需要 Flutter 3.22+ 与 Xcode 命令行工具。
+Requires Flutter 3.22+ and the Xcode command line tools.
 
-## 开发
+## Development
 
 ```bash
-flutter test                   # 单元 / 组件测试（58 条）
-flutter analyze lib            # 静态检查
-node tools/mock-nextcloud.mjs  # 本地假 Nextcloud，无需真服务器即可跑通登录与读写
+flutter test                   # unit / widget tests
+flutter analyze lib            # static analysis
+node tools/mock-nextcloud.mjs  # local fake Nextcloud, no real server needed
 ```
 
-`tools/mock-nextcloud.mjs` 实现了客户端用到的全部接口，设置页填 `http://127.0.0.1:8899`
-就能走完「浏览器授权 → 应用密码 → 看板 / 列 / 卡片」整条链路。
+`tools/mock-nextcloud.mjs` implements every endpoint the client uses. Point the settings screen at
+`http://127.0.0.1:8899` and you can walk the whole chain — browser login → app password → boards /
+stacks / cards — without a server.
 
-## 一些实现上的坑（也是这个项目最有价值的部分）
+## API gotchas worth knowing
 
-下面几条都是拿真实实例一条条试出来的（接口对不同错误一律回 405，所以只能靠排除法）：
+These were all found the hard way against a real instance (Deck answers many wrong routes with
+`405`, so you can only narrow things down by elimination):
 
-- `GET /boards/{id}` **不包含列和卡片**，列与卡片在 `GET /boards/{id}/stacks`，必须两个接口合并。
-- 移动卡片的路由是 `PUT /boards/{b}/stacks/{目标列}/cards/{card}/reorder`，
-  **目标列只能写在路径里** —— 路由带 `{stackId}`，框架会用 URL 参数覆盖 body 里的同名值，
-  body 里写 `stackId` 完全不生效（接口还返回 200，最容易误判成竞态）。
-- `order` 是 **0 起**的序号，不是 1 起。
-- 卡片更新接口的必填参数里有 `owner`，缺了直接 400；且它**不认 `labels` 字段**，
-  标签只能走 `assignLabel` / `removeLabel`。
-- 列排序走的是**不带 `api/v1.0` 前缀**的老路由 `PUT /index.php/apps/deck/stacks/{id}/reorder`，
-  带前缀会返回 405。
-- 评论在 OCS 命名空间下，活动来自 activity 应用；不匹配的路由 Deck 返回 405 而不是 404。
+- `GET /boards/{id}` does **not** include stacks or cards — those live in `GET /boards/{id}/stacks`.
+  You have to merge both responses.
+- Moving a card goes through `PUT /boards/{b}/stacks/{target}/cards/{card}/reorder`, and the target
+  stack must be in the **path**: the route declares `{stackId}`, so the framework overwrites any
+  same-named body field. A `stackId` in the body is silently ignored — and the call still returns
+  `200`, which is the easiest way to misread this as a race condition.
+- `order` is **0-based**, not 1-based.
+- Updating a card requires `owner` (missing it is a hard `400`), and it **ignores `labels`** —
+  labels only change through `assignLabel` / `removeLabel`.
+- Reordering stacks uses the **legacy route without the `api/v1.0` prefix**
+  (`PUT /index.php/apps/deck/stacks/{id}/reorder`); with the prefix you get `405`.
+- Comments live in the OCS namespace and activity comes from the activity app; mismatched routes
+  return `405` rather than `404`.
 
-## 目录结构
+## Project layout
 
 ```
 lib/
-  main.dart                     启动：内核 boot → 窗口 → 托盘 → 主题 → 首屏
+  main.dart                     startup: kernel boot → window → tray → theme → first screen
   src/
-    di/deck_kernel.dart          服务提供者：配置 / 本地库 / 客户端 / 数据迁移
+    di/deck_kernel.dart         service providers: config / local store / client / migrations
     core/
-      app_identity.dart         产品名、版本、User-Agent
-      login_flow.dart           Login Flow v2（浏览器授权换应用密码）
-      config.dart               多账号持久化 + 旧版迁移 + 主题偏好
-      deck_client.dart          Deck REST v1.0 客户端（boards / stacks / cards / 评论 / 附件）
-      local_store.dart          本地缓存 + 离线写队列（PendingOp）
+      app_identity.dart         product name, version, User-Agent
+      login_flow.dart           Login Flow v2 (browser authorization → app password)
+      config.dart               multi-account persistence, legacy migration, theme & language prefs
+      deck_client.dart          Deck REST v1.0 client (boards / stacks / cards / comments / attachments)
+      local_store.dart          local cache + offline write queue (PendingOp)
       models.dart               Board / Stack / Card / Label / Comment / Attachment
-      secret_store.dart         Keychain 读写（只用于把老条目迁出来）
-    state/providers.dart        Riverpod：设置、client、看板列表/详情、DeckActions、SyncController
-                                （从内核容器取 core 层服务，自己只管状态与副作用）
-    i18n/                       文案表（DeckStrings + 中英实现 + context.s）
-    ui/                         看板视图、卡片详情、设置页、侧栏、主题
-    window/shell.dart           窗口与托盘的生命周期
-packages/app_kernel/            可复用的服务容器内核（纯 Dart，也能给别的应用当基底）
-tools/                          模拟服务器、打 dmg、生成图标
-tools/mock-nextcloud.mjs        本地假 Nextcloud（两个假账号，无服务器也能开发）
+      secret_store.dart         Keychain access (only used to migrate old entries out)
+    state/providers.dart        Riverpod: settings, client, board list/detail, DeckActions, SyncController
+                                (core services come from the kernel container; this layer owns state only)
+    i18n/                       string tables (DeckStrings + en/zh implementations + context.s)
+    ui/                         board view, card detail, settings, sidebar, theme
+    window/shell.dart           window and tray lifecycle
+packages/app_kernel/            reusable service-container kernel (pure Dart, usable as a base for other apps)
+tools/                          mock server, dmg packaging, icon generation
+tools/mock-nextcloud.mjs        local fake Nextcloud (two fake accounts, no server needed)
 ```
 
-## 已知限制
+## Known limitations
 
-- 只适配了 macOS；Windows / Linux 需要补 `windows/`、`linux/` 平台目录与平台相关代码。
-- 附件只能查看和删除，**上传要回网页端**：Deck 的附件必须引用网盘里的文件，绕不开文件选择器。
-- 成员分配、依赖卡片还没做。
-- 未做代码签名公证，macOS 首次启动需手动放行（见「安装」）。
+- Only macOS is wired up; Windows / Linux still need the `windows/` and `linux/` platform folders
+  plus the platform-specific code.
+- Attachments can be viewed and deleted but **uploading has to happen in the web app**: Deck
+  attachments must reference a file in the Nextcloud file storage, which needs a file picker.
+- Member assignment and dependent cards are not implemented.
+- No code signing / notarization, so the first macOS launch needs a manual allow (see Install).
 
-## 路线图
+## Roadmap
 
-- [ ] Windows / Linux 适配（桌面三平台同一套交互）
-- [ ] Android / iOS（手机端换成单列 + 抽屉的导航，不做四列并排）
-- [ ] 卡片成员分配、依赖卡片
-- [ ] 附件上传（选网盘文件）
-- [ ] 全局搜索与「到期」视图（Deck 有 `/dashboard/due` 接口）
-- [ ] 多语言（目前界面是中文）
+- [ ] Windows / Linux support (same interactions across the three desktop platforms)
+- [ ] Android / iOS (single column plus a drawer instead of four columns side by side)
+- [ ] Card member assignment, dependent cards
+- [ ] Attachment upload (pick a file from the cloud storage)
+- [ ] Global search and a due-date view (Deck exposes `/dashboard/due`)
+- [ ] More languages
 
-## 许可
+## License
 
-[GNU AGPL v3](LICENSE)（`AGPL-3.0-or-later`），与 Nextcloud Deck 本体保持同一许可证 ——
-客户端要跟着它的数据模型走，许可证也跟上，改动回馈社区时最省心。
+[GNU AGPL v3](LICENSE) (`AGPL-3.0-or-later`) — the same license as Nextcloud Deck itself. The client
+has to follow Deck's data model, so it follows the license too; that makes it easiest to give
+changes back.
 
-再分发（包括自己改一版发给别人）时，记得保留许可证与版权声明，并把改动同样开源。
+If you redistribute a modified build, keep the license and copyright notices and publish your
+changes under the same terms.
 
-## 关于名字与商标
+## Name and trademark
 
-仓库叫 `nextcloud-deck-desktop`，是为了让搜「Nextcloud Deck 客户端」的人能找到它；
-应用本身的名字是 **Deck Desktop**，不带 Nextcloud 字样。
+The repository is called `nextcloud-deck-desktop` so that people searching for a "Nextcloud Deck
+client" can find it; the app itself is named **Deck Desktop** and does not use the Nextcloud name.
 
-本项目是第三方客户端，与 Nextcloud GmbH 没有隶属或背书关系。
-`Nextcloud`、`Deck` 是 Nextcloud GmbH 的商标，这里只用于说明「兼容哪个服务」，
-不代表官方出品。
+This is an unofficial, third-party client. It is not affiliated with or endorsed by Nextcloud GmbH.
+"Nextcloud" and "Deck" are trademarks of Nextcloud GmbH and are used here only to describe
+compatibility with that service.
 
-## 致谢
+## Acknowledgements
 
-- [Nextcloud Deck](https://github.com/nextcloud/deck) —— 数据模型与接口的源头
+- [Nextcloud Deck](https://github.com/nextcloud/deck) — the data model and API this client follows
 - [Nextcloud Login Flow v2](https://docs.nextcloud.com/server/latest/developer_manual/client_apis/LoginFlow/index.html)
-- Flutter 生态里的 `dio` / `riverpod` / `window_manager` / `tray_manager` / `flutter_secure_storage`
+- The Flutter packages doing the heavy lifting: `dio`, `riverpod`, `window_manager`, `tray_manager`
+  (plus `flutter_secure_storage`, kept only to migrate old Keychain entries)
