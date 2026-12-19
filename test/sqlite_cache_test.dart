@@ -140,6 +140,25 @@ void main() {
       expect((await store.readBoard(1))!.board.stacks.single.cards.length, 1);
     });
 
+    test('删掉看板，清单里那一行也跟着没', () async {
+      final store = LocalStore(accountId: 'acc', root: dir);
+      addTearDown(store.close);
+
+      await store.writeBoards(const [
+        DeckBoard(id: 1, title: 'A'),
+        DeckBoard(id: 2, title: 'B'),
+      ]);
+      await store.writeBoard(const DeckBoard(id: 1, title: 'A'));
+      await store.writeBoard(const DeckBoard(id: 2, title: 'B'));
+
+      await store.deleteBoard(1);
+
+      final boards = (await store.readBoards())!.boards;
+      expect(boards.map((b) => b.title), ['B']);
+      expect(await store.readBoard(1), isNull);
+      expect((await store.readBoard(2))!.board.title, 'B');
+    });
+
     test('到期查询只返回没完成、没归档、到期的卡', () async {
       final store = LocalStore(accountId: 'acc', root: dir);
       addTearDown(store.close);

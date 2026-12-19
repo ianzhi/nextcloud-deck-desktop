@@ -142,6 +142,7 @@ class SyncController extends StateNotifier<SyncState> {
   }
 
   void markOffline() {
+    if (!mounted) return;
     if (!state.offline) state = state.copyWith(offline: true);
     if (state.pending > 0) _scheduleRetry();
   }
@@ -286,6 +287,14 @@ final boardProvider = StreamProvider<DeckBoard?>((ref) async* {
   final cached = await store?.readBoard(boardId);
   if (cached != null) {
     yield cached.board;
+  } else {
+    // 缓存里没有这块板：多半是刚被删掉，或者别的客户端删了它。
+    // 清单里已经没有这个 id 时，别再去服务器找，直接当作「没有当前看板」。
+    final list = await store?.readBoards();
+    if (list != null && list.boards.every((b) => b.id != boardId)) {
+      yield null;
+      return;
+    }
   }
 
   // 有没发出去的本地改动时，先把它们推上去再拉，否则服务器那份会盖掉本地。
@@ -665,13 +674,31 @@ class DeckActions {
 
   Future<bool> deleteBoard(DeckBoard board) async {
     final ok = await _remote((c) => c.deleteBoard(board.id));
-    if (ok) {
-      await _store?.deleteBoard(board.id);
-      if (_ref.read(selectedBoardIdProvider) == board.id) {
-        _ref.read(selectedBoardIdProvider.notifier).state = null;
+    if (!ok) return false;
+
+    final store = _store;
+    await store?.deleteBoard(board.id);
+    if (store != null) {
+      // 清单缓存里也要摘掉这一行：删完立刻重开应用，不能还看到它。
+      final cached = await store.readBoards();
+      if (cached != null) {
+        await store.writeBoards(
+          cached.boards.where((b) => b.id != board.id).toList(),
+          fetchedAt: cached.fetchedAt,
+        );
       }
     }
-    return ok;
+    if (_ref.read(selectedBoardIdProvider) == board.id) {
+      _ref.read(selectedBoardIdProvider.notifier).state = null;
+    }
+    // 账号记忆里如果存的是刚删掉的看板，顺手清掉，免得下次启动落到一个空壳。
+    final account = _ref.read(activeAccountProvider);
+    if (account != null && account.lastBoardId == board.id) {
+      await _ref.read(accountActionsProvider).rememberBoard(account.id, null);
+    }
+    _ref.invalidate(boardsProvider);
+    _ref.invalidate(boardProvider);
+    return true;
   }
 
   // --- 列（本地优先） ---

@@ -444,6 +444,8 @@ class LocalStore {
       db.execute('DELETE FROM stacks WHERE board_id = ?', [boardId]);
       db.execute('DELETE FROM labels WHERE board_id = ?', [boardId]);
       db.execute('DELETE FROM board_details WHERE board_id = ?', [boardId]);
+      // 看板清单里的那一行也要删，否则列表还会显示一个已经没了的看板。
+      db.execute('DELETE FROM boards WHERE id = ?', [boardId]);
       db.execute('COMMIT');
     } catch (_) {
       db.execute('ROLLBACK');
