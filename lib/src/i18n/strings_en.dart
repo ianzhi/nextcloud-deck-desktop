@@ -90,6 +90,22 @@ class EnStrings extends DeckStrings {
   String lastSync(String ago) => 'Synced $ago';
   @override
   String get syncNow => 'Sync now';
+
+  @override
+  String get forceSync => 'Force sync';
+
+  @override
+  String get syncSection => 'Sync';
+
+  @override
+  String get syncHint =>
+      'Push local changes first, then pull boards and the open board from the server.';
+
+  @override
+  String get syncNever => 'Not synced yet';
+
+  @override
+  String get syncing => 'Syncing…';
   @override
   String pendingSync(int count) => '$count pending';
   @override

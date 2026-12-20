@@ -81,6 +81,21 @@ class ZhStrings extends DeckStrings {
   String lastSync(String ago) => '上次同步 $ago';
   @override
   String get syncNow => '立即同步';
+
+  @override
+  String get forceSync => '强制同步';
+
+  @override
+  String get syncSection => '同步';
+
+  @override
+  String get syncHint => '先把本地改动推上去，再把看板清单和当前看板整份从服务器拉回来。';
+
+  @override
+  String get syncNever => '还没同步过';
+
+  @override
+  String get syncing => '同步中…';
   @override
   String pendingSync(int count) => '$count 项待同步';
   @override

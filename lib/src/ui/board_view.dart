@@ -131,18 +131,27 @@ class _BoardBody extends ConsumerWidget {
                         fontSize: DeckType.caption, color: DeckPalette.warn)),
               ],
               const Spacer(),
-              IconBtn(
-                icon: Icons.refresh,
-                tooltip: context.s.refresh,
-                onTap: () async {
-                  ref.read(panelErrorProvider.notifier).state = null;
-                  // 先补发离线操作，再拉最新数据，顺序反了会把旧数据盖回去。
-                  await ref.read(syncControllerProvider.notifier).flush();
-                  if (!context.mounted) return;
-                  ref.invalidate(boardProvider);
-                  ref.invalidate(boardsProvider);
-                },
-              ),
+              // 手动强制同步：先补发离线操作，再把看板清单 + 当前看板整份拉一遍。
+              // 同步中换成转圈并挡住重复点击。
+              if (ref.watch(syncControllerProvider.select((s) => s.syncing)))
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 5),
+                  child: SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                )
+              else
+                IconBtn(
+                  icon: Icons.sync,
+                  tooltip: context.s.forceSync,
+                  onTap: () {
+                    ref.read(panelErrorProvider.notifier).state = null;
+                    unawaited(
+                        ref.read(syncControllerProvider.notifier).syncNow());
+                  },
+                ),
               IconBtn(
                 icon: Icons.open_in_new,
                 tooltip: context.s.openBoardInWeb,
@@ -337,12 +346,13 @@ class _SyncBar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final sync = ref.watch(syncControllerProvider);
-    if (!sync.needsAttention) return const SizedBox.shrink();
+    if (!sync.needsAttention && !sync.syncing) return const SizedBox.shrink();
 
     final last = sync.lastSyncedAt;
     final parts = <String>[
+      if (sync.syncing) DeckStrings.current.syncing,
       if (sync.offline) DeckStrings.current.offlineShowingCache,
-      if (last != null) DeckStrings.current.lastSync(_ago(last)),
+      if (last != null && !sync.syncing) DeckStrings.current.lastSync(_ago(last)),
       if (sync.pending > 0) DeckStrings.current.pendingSync(sync.pending),
     ];
 
@@ -368,7 +378,7 @@ class _SyncBar extends ConsumerWidget {
                   TextStyle(fontSize: DeckType.caption, color: DeckPalette.sub),
             ),
           ),
-          if (sync.flushing)
+          if (sync.flushing || sync.syncing)
             const Padding(
               padding: EdgeInsets.only(right: 10),
               child: SizedBox(
@@ -380,7 +390,7 @@ class _SyncBar extends ConsumerWidget {
           else
             TextButton(
               onPressed: () =>
-                  ref.read(syncControllerProvider.notifier).flush(),
+                  ref.read(syncControllerProvider.notifier).syncNow(),
               style: TextButton.styleFrom(
                 foregroundColor: DeckPalette.sub,
                 minimumSize: const Size(0, 24),

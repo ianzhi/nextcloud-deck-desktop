@@ -71,6 +71,17 @@ abstract class DeckStrings {
   String get offlineShowingCache;
   String lastSync(String ago);
   String get syncNow;
+
+  /// 顶部刷新按钮：立刻把本地改动推上去、再把服务器数据整份拉回来。
+  String get forceSync;
+
+  /// 设置页的同步分组标题与说明。
+  String get syncSection;
+  String get syncHint;
+  String get syncNever;
+
+  /// 同步进行中（按钮转圈时的提示）。
+  String get syncing;
   String pendingSync(int count);
   String get addCardHint;
   String get stackNameHint;

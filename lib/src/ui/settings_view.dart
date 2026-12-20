@@ -151,6 +151,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                     height: 1.5),
               ),
               const SizedBox(height: 26),
+              const _SyncSection(),
               DeckSection(
                 title: context.s.accounts,
                 trailing: _adding
@@ -715,5 +716,72 @@ class _UpdateSection extends ConsumerWidget {
         .take(8)
         .toList();
     return lines.isEmpty ? DeckStrings.current.updateNoNotes : lines.join('\n');
+  }
+}
+
+/// 同步分组：显示当前同步状态，并提供「立即同步」——推本地改动、拉服务器数据。
+class _SyncSection extends ConsumerWidget {
+  const _SyncSection();
+
+  static String _ago(DateTime at) {
+    final s = DeckStrings.current;
+    final diff = DateTime.now().difference(at);
+    if (diff.inMinutes < 1) return s.justNow;
+    if (diff.inMinutes < 60) return s.minutesAgo(diff.inMinutes);
+    if (diff.inHours < 24) return s.hoursAgo(diff.inHours);
+    return s.daysAgo(diff.inDays);
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final sync = ref.watch(syncControllerProvider);
+    final last = sync.lastSyncedAt;
+
+    final status = <String>[
+      if (sync.syncing) context.s.syncing,
+      if (sync.offline) context.s.offlineShowingCache,
+      if (last != null && !sync.syncing) context.s.lastSync(_ago(last)),
+      if (sync.pending > 0) context.s.pendingSync(sync.pending),
+    ];
+    final text = status.isEmpty ? context.s.syncNever : status.join(' · ');
+
+    return DeckSection(
+      title: context.s.syncSection,
+      description: context.s.syncHint,
+      gap: 26,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                text,
+                style: TextStyle(
+                  fontSize: DeckType.body,
+                  color: DeckPalette.sub,
+                  height: 1.5,
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            if (sync.syncing)
+              const SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            else
+              DeckButton(
+                label: context.s.syncNow,
+                icon: Icons.sync,
+                dense: true,
+                onTap: () {
+                  ref.read(panelErrorProvider.notifier).state = null;
+                  ref.read(syncControllerProvider.notifier).syncNow();
+                },
+              ),
+          ],
+        ),
+      ],
+    );
   }
 }

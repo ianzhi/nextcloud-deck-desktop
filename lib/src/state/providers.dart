@@ -68,12 +68,16 @@ class SyncState {
     this.lastSyncedAt,
     this.pending = 0,
     this.flushing = false,
+    this.syncing = false,
   });
 
   final bool offline;
   final DateTime? lastSyncedAt;
   final int pending;
   final bool flushing;
+
+  /// 手动强制同步正在进行：界面据此转圈，并挡住重复点击。
+  final bool syncing;
 
   bool get needsAttention => offline || pending > 0;
 
@@ -82,12 +86,14 @@ class SyncState {
     DateTime? lastSyncedAt,
     int? pending,
     bool? flushing,
+    bool? syncing,
   }) =>
       SyncState(
         offline: offline ?? this.offline,
         lastSyncedAt: lastSyncedAt ?? this.lastSyncedAt,
         pending: pending ?? this.pending,
         flushing: flushing ?? this.flushing,
+        syncing: syncing ?? this.syncing,
       );
 }
 
@@ -98,6 +104,7 @@ class SyncController extends StateNotifier<SyncState> {
 
   final Ref _ref;
   bool _flushing = false;
+  bool _syncing = false;
   Timer? _retry;
 
   LocalStore? get _store => _ref.read(localStoreProvider);
@@ -213,6 +220,54 @@ class SyncController extends StateNotifier<SyncState> {
     if (done > 0) {
       _ref.invalidate(boardsProvider);
       _ref.invalidate(boardProvider);
+    }
+  }
+
+  /// 手动强制同步：先补发离线写操作，再把看板清单和当前看板整份从服务器拉一遍。
+  ///
+  /// 走的是同一个 [DeckClient]（带 Basic 认证与 UA），所以和自动同步没有任何
+  /// 数据口径差异；区别只是不看缓存、不看节流，用户点一次就一定打到服务器。
+  /// 离线或出错只更新 [SyncState] / 全局横幅，不抛异常给界面。
+  Future<void> syncNow() async {
+    if (_syncing) return;
+    final client = _client;
+    if (client == null) return;
+
+    _syncing = true;
+    if (mounted) state = state.copyWith(syncing: true);
+
+    try {
+      // 顺序不能反：先把本地写操作推上去，再拉，否则刚拉到的数据会被旧操作覆盖。
+      await flush();
+
+      final store = _store;
+      final boards = await client.fetchBoards();
+      await store?.writeBoards(boards);
+
+      final boardId = _ref.read(currentBoardIdProvider);
+      if (boardId != null) {
+        final board = await client.fetchBoard(boardId);
+        await store?.writeBoard(board);
+      }
+
+      if (!mounted) return;
+      state = state.copyWith(
+        syncing: false,
+        offline: false,
+        lastSyncedAt: DateTime.now(),
+      );
+      _ref.invalidate(boardsProvider);
+      _ref.invalidate(boardProvider);
+    } on DeckOfflineException {
+      if (!mounted) return;
+      state = state.copyWith(syncing: false, offline: true);
+      _scheduleRetry();
+    } on DeckException catch (e) {
+      if (!mounted) return;
+      state = state.copyWith(syncing: false);
+      _ref.read(panelErrorProvider.notifier).state = e.message;
+    } finally {
+      _syncing = false;
     }
   }
 }
