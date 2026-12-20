@@ -229,6 +229,9 @@ abstract class DeckStrings {
   String get manageAccounts;
   String get tapToConnect;
   String get accountAndSettings;
+
+  /// 窄屏底部标签栏第二个入口：账号与设置。
+  String get tabMe;
   String get newStack;
   String get newStackEllipsis;
   String get noStacks;

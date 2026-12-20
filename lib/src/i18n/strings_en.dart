@@ -423,6 +423,9 @@ class EnStrings extends DeckStrings {
   String get tapToConnect => 'Tap to connect';
   @override
   String get accountAndSettings => 'Account & settings';
+
+  @override
+  String get tabMe => 'Me';
   @override
   String get newStack => 'New column';
   @override

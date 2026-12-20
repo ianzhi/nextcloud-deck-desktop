@@ -380,6 +380,9 @@ class ZhStrings extends DeckStrings {
   String get tapToConnect => '点这里连接';
   @override
   String get accountAndSettings => '账号与设置';
+
+  @override
+  String get tabMe => '我的';
   @override
   String get newStack => '新建列';
   @override

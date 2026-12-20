@@ -8,6 +8,7 @@ import '../i18n/strings_scope.dart';
 import '../state/providers.dart';
 import 'board_view.dart';
 import 'login_view.dart';
+import 'mobile_tabs.dart';
 import 'settings_view.dart';
 import 'sidebar.dart';
 import 'theme.dart';
@@ -101,7 +102,25 @@ class DeckShell extends ConsumerWidget {
           if (!settings.hasAccounts) {
             return const LoginView();
           }
-          if (view == PanelView.settings) {
+          return LayoutBuilder(builder: (context, constraints) {
+            // 窄屏（手机）：内容区 + 底部标签栏；宽屏：维持左右分栏、无标签栏。
+            final narrow = constraints.maxWidth < 720;
+            final Widget body;
+            if (narrow) {
+              // IndexedStack 让切标签时看板保持挂着：滚动位置、正在输入的卡片
+              // 都不会因为去「我的」看一眼再回来就被重建。
+              body = IndexedStack(
+                index: view == PanelView.settings ? 1 : 0,
+                children: const [
+                  _BoardWithSidebar(),
+                  SettingsView(),
+                ],
+              );
+            } else {
+              body = view == PanelView.settings
+                  ? const SettingsView()
+                  : const _BoardWithSidebar();
+            }
             return Column(
               children: [
                 if (banner != null)
@@ -109,20 +128,11 @@ class DeckShell extends ConsumerWidget {
                     message: banner,
                     onClose: () => _dismiss(ref),
                   ),
-                const Expanded(child: SettingsView()),
+                Expanded(child: body),
+                if (narrow) const DeckTabBar(),
               ],
             );
-          }
-          return Column(
-            children: [
-              if (banner != null)
-                ErrorBanner(
-                  message: banner,
-                  onClose: () => _dismiss(ref),
-                ),
-              const Expanded(child: _BoardWithSidebar()),
-            ],
-          );
+          });
         },
       ),
     );
