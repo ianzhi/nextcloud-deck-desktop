@@ -4,6 +4,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'src/core/app_identity.dart';
@@ -112,10 +113,22 @@ class DeckApp extends ConsumerWidget {
         themeMode: dark ? ThemeMode.dark : ThemeMode.light,
         theme: buildDeckTheme(dark: dark),
         // 配色是全局可变状态，切亮暗时靠这个 key 整棵树重建。
-        home: Scaffold(
-          key: ValueKey('theme-${dark ? 'd' : 'l'}'),
-          backgroundColor: DeckPalette.bg,
-          body: const DeckShell(),
+        home: AnnotatedRegion<SystemUiOverlayStyle>(
+          // 没有 AppBar，系统栏（状态栏 / 手势条）的图标颜色得自己声明，
+          // 否则深色主题上会出现深色图标配深色背景。
+          value: SystemUiOverlayStyle(
+            statusBarColor: Colors.transparent,
+            statusBarIconBrightness: dark ? Brightness.light : Brightness.dark,
+            statusBarBrightness: dark ? Brightness.dark : Brightness.light,
+            systemNavigationBarColor: DeckPalette.bg,
+            systemNavigationBarIconBrightness:
+                dark ? Brightness.light : Brightness.dark,
+          ),
+          child: Scaffold(
+            key: ValueKey('theme-${dark ? 'd' : 'l'}'),
+            backgroundColor: DeckPalette.bg,
+            body: const DeckShell(),
+          ),
         ),
       ),
     );

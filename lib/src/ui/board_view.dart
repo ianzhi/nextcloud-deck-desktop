@@ -15,6 +15,7 @@ import '../i18n/strings_scope.dart';
 import '../state/providers.dart';
 import 'card_detail.dart';
 import 'dialogs.dart';
+import 'responsive.dart';
 import 'theme.dart';
 import 'widgets.dart';
 import 'design/components.dart';
@@ -82,10 +83,13 @@ class _BoardBody extends ConsumerWidget {
     final client = ref.watch(deckClientProvider);
     final stacks = board.activeStacks;
 
+    final compact = isCompactWidth(context);
     return Column(
       children: [
         Container(
-          padding: const EdgeInsets.fromLTRB(16, 10, 10, 10),
+          padding: compact
+              ? const EdgeInsets.fromLTRB(10, 6, 4, 6)
+              : const EdgeInsets.fromLTRB(16, 10, 10, 10),
           child: Row(
             children: [
               if (MediaQuery.sizeOf(context).width < 720) ...[
@@ -118,12 +122,16 @@ class _BoardBody extends ConsumerWidget {
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
-              Text(
-                context.s.columnsAndCards(stacks.length, board.activeCardCount),
-                style: TextStyle(
-                    fontSize: DeckType.caption, color: DeckPalette.faint),
-              ),
+              // 手机上标题和前后的按钮已经占满一行，这个统计只会被挤成省略号。
+              if (!compact) ...[
+                const SizedBox(width: 8),
+                Text(
+                  context.s
+                      .columnsAndCards(stacks.length, board.activeCardCount),
+                  style: TextStyle(
+                      fontSize: DeckType.caption, color: DeckPalette.faint),
+                ),
+              ],
               if (board.archived) ...[
                 const SizedBox(width: 8),
                 Text(context.s.archived,
@@ -239,17 +247,21 @@ class _StackRailState extends State<_StackRail> {
   @override
   Widget build(BuildContext context) {
     final stacks = widget.board.activeStacks;
+    final touch = isTouchPlatform(context);
+    final columnWidth = kanbanColumnWidth(context);
     return Listener(
-      onPointerSignal: _onPointerSignal,
+      onPointerSignal: touch ? null : _onPointerSignal,
       child: Scrollbar(
         controller: _controller,
-        thumbVisibility: true,
+        // 触屏没有悬停态，常显的滚动条只会压住底部内容。
+        thumbVisibility: !touch,
         scrollbarOrientation: ScrollbarOrientation.bottom,
         child: ListView.separated(
           controller: _controller,
           scrollDirection: Axis.horizontal,
           // 底部留出滚动条的位置，避免最后一张卡片被压住。
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 22),
+          padding: EdgeInsets.fromLTRB(touch ? 10 : 14, touch ? 8 : 12,
+              touch ? 10 : 14, touch ? 12 : 22),
           itemCount: stacks.length + 1,
           separatorBuilder: (_, __) => const SizedBox(width: 12),
           itemBuilder: (context, index) {
@@ -262,7 +274,7 @@ class _StackRailState extends State<_StackRail> {
                 builder: (context, candidates, _) => Row(
                   children: [
                     _InsertLine(visible: candidates.isNotEmpty),
-                    _AddStackTile(board: widget.board),
+                    _AddStackTile(board: widget.board, width: columnWidth),
                   ],
                 ),
               );
@@ -281,7 +293,8 @@ class _StackRailState extends State<_StackRail> {
                     child: _StackColumn(
                       board: widget.board,
                       stack: stack,
-                      railScrollBy: scrollBy,
+                      width: columnWidth,
+                      railScrollBy: touch ? null : scrollBy,
                     ),
                   ),
                 ],
@@ -352,7 +365,8 @@ class _SyncBar extends ConsumerWidget {
     final parts = <String>[
       if (sync.syncing) DeckStrings.current.syncing,
       if (sync.offline) DeckStrings.current.offlineShowingCache,
-      if (last != null && !sync.syncing) DeckStrings.current.lastSync(_ago(last)),
+      if (last != null && !sync.syncing)
+        DeckStrings.current.lastSync(_ago(last)),
       if (sync.pending > 0) DeckStrings.current.pendingSync(sync.pending),
     ];
 
@@ -463,14 +477,15 @@ Future<void> _newStack(
 }
 
 class _AddStackTile extends StatelessWidget {
-  const _AddStackTile({required this.board});
+  const _AddStackTile({required this.board, required this.width});
 
   final DeckBoard board;
+  final double width;
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      width: 180,
+      width: width.clamp(180.0, 268.0),
       child: Align(
         alignment: Alignment.topCenter,
         child: Consumer(
@@ -500,11 +515,15 @@ class _StackColumn extends ConsumerStatefulWidget {
   const _StackColumn({
     required this.board,
     required this.stack,
+    required this.width,
     this.railScrollBy,
   });
 
   final DeckBoard board;
   final DeckStack stack;
+
+  /// 列宽：桌面 268，手机随屏宽走（见 [kanbanColumnWidth]）。
+  final double width;
 
   /// 卡片列表已经滚到底时，把剩下的竖向滚轮让给整列（横向滚列）。
   final void Function(double delta)? railScrollBy;
@@ -673,7 +692,7 @@ class _StackColumnState extends ConsumerState<_StackColumn> {
             opacity: _dragging ? 0.3 : 1,
             child: DeckSurface(
               key: _columnKey,
-              width: 268,
+              width: widget.width,
               radius: DeckRadius.lg,
               padding: EdgeInsets.zero,
               child: Column(
@@ -693,17 +712,40 @@ class _StackColumnState extends ConsumerState<_StackColumn> {
 
   /// 列头是拖动把手；拖起来时跟着走的虚影是整列，不是一个标题块。
   Widget _buildHeaderDrag(List<DeckCard> cards) {
+    final data = _DraggedStack(board: widget.board, stack: widget.stack);
+    final feedback =
+        _ColumnGhost(stack: widget.stack, size: _size, width: widget.width);
+    final child = _header(cards);
+    final touch = isTouchPlatform(context);
+
+    void started() => setState(() => _dragging = true);
+    void ended() => setState(() => _dragging = false);
+
+    // 触屏上普通 Draggable 会在按下的瞬间抢走手势，竖着滑一下就被理解成拖列；
+    // 长按才拖符合手机上的拖拽习惯。鼠标端维持按下即拖。
+    if (touch) {
+      return LongPressDraggable<_DraggedStack>(
+        data: data,
+        dragAnchorStrategy: _columnAnchor,
+        onDragStarted: started,
+        onDragEnd: (_) => ended(),
+        onDragCompleted: ended,
+        onDraggableCanceled: (_, __) => ended(),
+        feedback: feedback,
+        child: child,
+      );
+    }
     return Draggable<_DraggedStack>(
-      data: _DraggedStack(board: widget.board, stack: widget.stack),
+      data: data,
       dragAnchorStrategy: _columnAnchor,
-      onDragStarted: () => setState(() => _dragging = true),
-      onDragEnd: (_) => setState(() => _dragging = false),
-      onDragCompleted: () => setState(() => _dragging = false),
-      onDraggableCanceled: (_, __) => setState(() => _dragging = false),
-      feedback: _ColumnGhost(stack: widget.stack, size: _size),
+      onDragStarted: started,
+      onDragEnd: (_) => ended(),
+      onDragCompleted: ended,
+      onDraggableCanceled: (_, __) => ended(),
+      feedback: feedback,
       child: MouseRegion(
         cursor: SystemMouseCursors.grab,
-        child: _header(cards),
+        child: child,
       ),
     );
   }
@@ -808,10 +850,15 @@ class _StackColumnState extends ConsumerState<_StackColumn> {
 
 /// 拖列时跟着光标走的那层「整列虚影」：和真实列同尺寸，卡片压成灰色块。
 class _ColumnGhost extends StatelessWidget {
-  const _ColumnGhost({required this.stack, required this.size});
+  const _ColumnGhost({
+    required this.stack,
+    required this.size,
+    required this.width,
+  });
 
   final DeckStack stack;
   final Size size;
+  final double width;
 
   @override
   Widget build(BuildContext context) {
@@ -823,7 +870,7 @@ class _ColumnGhost extends StatelessWidget {
       child: Opacity(
         opacity: 0.94,
         child: Container(
-          width: 268,
+          width: width,
           height: height,
           decoration: BoxDecoration(
             color: DeckPalette.surface.withOpacity(0.96),
@@ -1177,26 +1224,38 @@ class _DraggableCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tile = _CardTile(board: board, card: card);
-    // 用立即拖：ImmediateMultiDrag 在第一次移动就表态，比列表的
-    // VerticalDrag（要过 18px slop 才认）先拿到手势，所以按住就能拖。
-    // 换成 LongPressDraggable 等于要求用户先按住停顿，鼠标操作很难受。
-    return Draggable<_DraggedCard>(
-      data: _DraggedCard(board: board, card: card),
-      // 拖动时跟手的是整块磁贴的缩略版，不是系统截图，跨列时显示更干净。
-      feedback: Material(
-        color: Colors.transparent,
-        child: Opacity(
-          opacity: 0.92,
-          child: Container(
-            width: 252,
-            decoration: BoxDecoration(
-              borderRadius: DeckRadius.mdAll,
-              boxShadow: DeckShadow.floating,
-            ),
-            child: _CardTile(board: board, card: card, interactive: false),
+    final data = _DraggedCard(board: board, card: card);
+    // 拖动时跟手的是整块磁贴的缩略版，不是系统截图，跨列时显示更干净。
+    final feedback = Material(
+      color: Colors.transparent,
+      child: Opacity(
+        opacity: 0.92,
+        child: Container(
+          width: kanbanColumnWidth(context) - 16,
+          decoration: BoxDecoration(
+            borderRadius: DeckRadius.mdAll,
+            boxShadow: DeckShadow.floating,
           ),
+          child: _CardTile(board: board, card: card, interactive: false),
         ),
       ),
+    );
+
+    // 触屏：长按才拖。否则一次竖向滑动列表就被当成拖卡片，手机上一列永远滚不动。
+    if (isTouchPlatform(context)) {
+      return LongPressDraggable<_DraggedCard>(
+        data: data,
+        feedback: feedback,
+        childWhenDragging: Opacity(opacity: 0.3, child: tile),
+        child: tile,
+      );
+    }
+
+    // 鼠标：用立即拖。ImmediateMultiDrag 在第一次移动就表态，比列表的
+    // VerticalDrag（要过 18px slop 才认）先拿到手势，所以按住就能拖。
+    return Draggable<_DraggedCard>(
+      data: data,
+      feedback: feedback,
       childWhenDragging: Opacity(opacity: 0.3, child: tile),
       child: MouseRegion(
         cursor: SystemMouseCursors.grab,

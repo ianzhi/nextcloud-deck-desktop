@@ -9,6 +9,7 @@ import '../state/providers.dart';
 import 'board_view.dart';
 import 'login_view.dart';
 import 'mobile_tabs.dart';
+import 'responsive.dart';
 import 'settings_view.dart';
 import 'sidebar.dart';
 import 'theme.dart';
@@ -27,7 +28,7 @@ class _BoardWithSidebar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return LayoutBuilder(builder: (context, constraints) {
-      if (constraints.maxWidth >= 720) {
+      if (constraints.maxWidth >= kCompactBreakpoint) {
         return const Row(
           children: [
             Sidebar(),
@@ -46,7 +47,7 @@ class _BoardWithSidebar extends ConsumerWidget {
               child: GestureDetector(
                 onTap: () =>
                     ref.read(sidebarDrawerProvider.notifier).state = false,
-                child: ColoredBox(color: Colors.black.withOpacity(0.45)),
+                child: ColoredBox(color: Colors.black.withOpacity(0.5)),
               ),
             ),
             Align(
@@ -54,10 +55,15 @@ class _BoardWithSidebar extends ConsumerWidget {
               child: Material(
                 color: DeckPalette.bg,
                 elevation: 12,
-                child: SizedBox(
-                  width: (constraints.maxWidth * 0.86).clamp(240.0, 320.0),
-                  height: double.infinity,
-                  child: const Sidebar(),
+                // 抽屉从状态栏下面开始，不然顶部「看板」标题会被刘海压住。
+                child: SafeArea(
+                  right: false,
+                  bottom: false,
+                  child: SizedBox(
+                    width: (constraints.maxWidth * 0.88).clamp(260.0, 340.0),
+                    height: double.infinity,
+                    child: const Sidebar(width: double.infinity),
+                  ),
                 ),
               ),
             ),
@@ -76,6 +82,7 @@ class DeckShell extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final settingsAsync = ref.watch(settingsProvider);
     final view = ref.watch(panelViewProvider);
+    final drawerOpen = ref.watch(sidebarDrawerProvider);
     final error = ref.watch(panelErrorProvider);
     final notice = ref.watch(dataNoticeProvider);
 
@@ -104,7 +111,7 @@ class DeckShell extends ConsumerWidget {
           }
           return LayoutBuilder(builder: (context, constraints) {
             // 窄屏（手机）：内容区 + 底部标签栏；宽屏：维持左右分栏、无标签栏。
-            final narrow = constraints.maxWidth < 720;
+            final narrow = constraints.maxWidth < kCompactBreakpoint;
             final Widget body;
             if (narrow) {
               // IndexedStack 让切标签时看板保持挂着：滚动位置、正在输入的卡片
@@ -121,16 +128,46 @@ class DeckShell extends ConsumerWidget {
                   ? const SettingsView()
                   : const _BoardWithSidebar();
             }
-            return Column(
+
+            final content = Column(
               children: [
                 if (banner != null)
                   ErrorBanner(
                     message: banner,
                     onClose: () => _dismiss(ref),
                   ),
-                Expanded(child: body),
+                Expanded(
+                  child: narrow
+                      // 状态栏 / 刘海：桌面上这里 inset 为 0，不影响布局。
+                      ? SafeArea(
+                          top: true,
+                          bottom: false,
+                          left: false,
+                          right: false,
+                          child: body,
+                        )
+                      : body,
+                ),
                 if (narrow) const DeckTabBar(),
               ],
+            );
+
+            if (!narrow) return content;
+
+            // Android / iOS 的返回键：先收抽屉，再退设置页，最后才交给系统退出。
+            return PopScope(
+              canPop: !drawerOpen && view != PanelView.settings,
+              onPopInvoked: (didPop) {
+                if (didPop) return;
+                if (drawerOpen) {
+                  ref.read(sidebarDrawerProvider.notifier).state = false;
+                  return;
+                }
+                if (view == PanelView.settings) {
+                  ref.read(panelViewProvider.notifier).state = PanelView.board;
+                }
+              },
+              child: content,
             );
           });
         },

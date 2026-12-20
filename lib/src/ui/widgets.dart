@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../core/models.dart';
 import '../i18n/deck_strings.dart';
 import '../i18n/strings_scope.dart';
+import 'responsive.dart';
 import 'theme.dart';
 import 'design/components.dart';
 
@@ -67,13 +68,15 @@ class IconBtn extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tint = color ?? DeckPalette.sub;
+    // 触屏没有鼠标的精确度，16px 的图标配 5px 内边距只有 26px 热区，太难点中。
+    final pad = isTouchPlatform(context) ? 8.0 : 5.0;
     return Tooltip(
       message: tooltip,
       child: InkWell(
         borderRadius: DeckRadius.smAll,
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(5),
+          padding: EdgeInsets.all(pad),
           child: Icon(icon,
               size: size, color: onTap == null ? DeckPalette.faint : tint),
         ),

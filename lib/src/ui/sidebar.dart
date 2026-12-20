@@ -15,7 +15,10 @@ import 'design/components.dart';
 
 /// 左侧看板列表。Deck 的一级对象就是 Board，这里就是全部看板。
 class Sidebar extends ConsumerStatefulWidget {
-  const Sidebar({super.key});
+  const Sidebar({super.key, this.width = 236});
+
+  /// 分栏里固定 236；窄屏抽屉里给 [double.infinity]，铺满抽屉宽度。
+  final double width;
 
   @override
   ConsumerState<Sidebar> createState() => _SidebarState();
@@ -69,7 +72,7 @@ class _SidebarState extends ConsumerState<Sidebar> {
     final selected = ref.watch(currentBoardIdProvider);
 
     return Container(
-      width: 236,
+      width: widget.width,
       color: DeckPalette.surface.withOpacity(0.55),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

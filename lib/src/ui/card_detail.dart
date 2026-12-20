@@ -9,6 +9,7 @@ import '../core/models.dart';
 import '../i18n/strings_scope.dart';
 import '../state/providers.dart';
 import 'dialogs.dart';
+import 'responsive.dart';
 import 'theme.dart';
 import 'widgets.dart';
 import 'design/components.dart';
@@ -19,17 +20,51 @@ Future<void> showCardDetail(
   required DeckBoard board,
   required DeckCard card,
 }) {
+  // 手机上不弹出框：整页打开，带系统返回手势，键盘弹出也不会把内容压成一条。
+  if (isCompactWidth(context)) {
+    return Navigator.of(context).push<void>(MaterialPageRoute(
+      fullscreenDialog: true,
+      builder: (_) => CardDetailPage(board: board, card: card),
+    ));
+  }
   return showDialog<void>(
     context: context,
     builder: (context) => CardDetailDialog(board: board, card: card),
   );
 }
 
-class CardDetailDialog extends ConsumerStatefulWidget {
-  const CardDetailDialog({super.key, required this.board, required this.card});
+/// 窄屏下卡片详情的整页外壳。
+class CardDetailPage extends StatelessWidget {
+  const CardDetailPage({super.key, required this.board, required this.card});
 
   final DeckBoard board;
   final DeckCard card;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: DeckPalette.surface,
+      body: SafeArea(
+        bottom: false,
+        child: CardDetailDialog(board: board, card: card, fullScreen: true),
+      ),
+    );
+  }
+}
+
+class CardDetailDialog extends ConsumerStatefulWidget {
+  const CardDetailDialog({
+    super.key,
+    required this.board,
+    required this.card,
+    this.fullScreen = false,
+  });
+
+  final DeckBoard board;
+  final DeckCard card;
+
+  /// 由 [CardDetailPage] 打开时铺满整屏，不再套一层 Dialog。
+  final bool fullScreen;
 
   @override
   ConsumerState<CardDetailDialog> createState() => _CardDetailDialogState();
@@ -158,282 +193,294 @@ class _CardDetailDialogState extends ConsumerState<CardDetailDialog>
     final commentCount =
         ref.watch(commentsProvider(card.id)).valueOrNull?.length ??
             card.commentCount;
+    final sheet = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: EdgeInsets.fromLTRB(widget.fullScreen ? 6 : 18, 10, 10, 6),
+          child: Row(
+            children: [
+              // 整页打开时左上角换成返回箭头，和系统返回手势同一个语义。
+              if (widget.fullScreen) ...[
+                IconBtn(
+                  icon: Icons.arrow_back,
+                  tooltip: context.s.close,
+                  onTap: () => Navigator.of(context).pop(),
+                ),
+                const SizedBox(width: 2),
+              ],
+              Text(
+                context.s.cardSheetTitle,
+                style: TextStyle(
+                  fontSize: DeckType.body,
+                  fontWeight: FontWeight.w600,
+                  color: DeckPalette.faint,
+                ),
+              ),
+              const Spacer(),
+              IconBtn(
+                icon: Icons.open_in_new,
+                tooltip: context.s.openInWeb,
+                onTap: _openWeb,
+              ),
+              if (!widget.fullScreen)
+                IconBtn(
+                  icon: Icons.close,
+                  tooltip: context.s.close,
+                  onTap: () => Navigator.of(context).pop(),
+                ),
+            ],
+          ),
+        ),
+        TabBar(
+          controller: _tabs,
+          isScrollable: true,
+          tabAlignment: TabAlignment.start,
+          dividerColor: DeckPalette.border,
+          labelColor: DeckPalette.text,
+          unselectedLabelColor: DeckPalette.faint,
+          indicatorColor: DeckPalette.accent,
+          indicatorSize: TabBarIndicatorSize.label,
+          labelStyle: const TextStyle(
+              fontSize: DeckType.body, fontWeight: FontWeight.w600),
+          unselectedLabelStyle: const TextStyle(fontSize: DeckType.body),
+          tabs: [
+            Tab(height: 36, text: context.s.tabDetails),
+            Tab(
+              height: 36,
+              text: context.s.tabAttachments(attachmentCount),
+            ),
+            Tab(
+              height: 36,
+              text: context.s.tabComments(commentCount),
+            ),
+            Tab(height: 36, text: context.s.tabActivity),
+          ],
+        ),
+        Expanded(
+          child: TabBarView(
+            controller: _tabs,
+            children: [
+              SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(18, 10, 18, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    TextField(
+                      controller: _title,
+                      style: TextStyle(
+                        fontSize: DeckType.title,
+                        fontWeight: FontWeight.w600,
+                        color: DeckPalette.text,
+                      ),
+                      decoration: InputDecoration(
+                        hintText: context.s.cardTitleHint,
+                        hintStyle: TextStyle(color: DeckPalette.faint),
+                        border: InputBorder.none,
+                        isDense: true,
+                      ),
+                    ),
+                    const Divider(height: 16),
+                    DeckField(
+                      controller: _description,
+                      minLines: 5,
+                      maxLines: 12,
+                      hint: context.s.descriptionHint,
+                    ),
+                    const SizedBox(height: 14),
+                    _Row(
+                      label: context.s.stackField,
+                      child: DropdownButton<int>(
+                        value: _stackId,
+                        isDense: true,
+                        underline: const SizedBox.shrink(),
+                        dropdownColor: DeckPalette.surfaceHi,
+                        style: TextStyle(
+                            fontSize: DeckType.body, color: DeckPalette.text),
+                        items: [
+                          for (final stack in stacks)
+                            DropdownMenuItem(
+                                value: stack.id, child: Text(stack.title)),
+                        ],
+                        onChanged: (value) =>
+                            setState(() => _stackId = value ?? _stackId),
+                      ),
+                    ),
+                    _Row(
+                      label: context.s.dueField,
+                      child: Row(
+                        children: [
+                          Text(
+                            _due == null
+                                ? context.s.notSet
+                                : '${_due!.year}/${_due!.month}/${_due!.day}',
+                            style: TextStyle(
+                              fontSize: DeckType.body,
+                              color: _due == null
+                                  ? DeckPalette.faint
+                                  : DeckPalette.text,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          TextButton(
+                            onPressed: _pickDue,
+                            style: TextButton.styleFrom(
+                              minimumSize: const Size(0, 26),
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 8),
+                              foregroundColor: DeckPalette.accent,
+                              textStyle:
+                                  const TextStyle(fontSize: DeckType.body),
+                            ),
+                            child: Text(context.s.pickDate),
+                          ),
+                          if (_due != null)
+                            TextButton(
+                              onPressed: () => setState(() => _due = null),
+                              style: TextButton.styleFrom(
+                                minimumSize: const Size(0, 26),
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 8),
+                                foregroundColor: DeckPalette.sub,
+                                textStyle:
+                                    const TextStyle(fontSize: DeckType.body),
+                              ),
+                              child: Text(context.s.clearDate),
+                            ),
+                        ],
+                      ),
+                    ),
+                    _Row(
+                      label: context.s.statusField,
+                      child: Expanded(
+                        child: Row(
+                          children: [
+                            _isDone
+                                ? DoneChip(at: card.done ?? DateTime.now())
+                                : Text(
+                                    context.s.statusOpen,
+                                    style: TextStyle(
+                                        fontSize: DeckType.body,
+                                        color: DeckPalette.faint),
+                                  ),
+                            const Spacer(),
+                            TextButton(
+                              onPressed: () =>
+                                  setState(() => _isDone = !_isDone),
+                              style: TextButton.styleFrom(
+                                minimumSize: const Size(0, 26),
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 8),
+                                foregroundColor:
+                                    _isDone ? DeckPalette.sub : DeckPalette.ok,
+                                textStyle:
+                                    const TextStyle(fontSize: DeckType.body),
+                              ),
+                              child: Text(_isDone
+                                  ? context.s.markUndone
+                                  : context.s.markDone),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      context.s.colorField,
+                      style: TextStyle(
+                          fontSize: DeckType.caption, color: DeckPalette.faint),
+                    ),
+                    const SizedBox(height: 6),
+                    _ColorPicker(
+                      selected: _color,
+                      onPick: (value) => setState(() => _color = value),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      context.s.labelsField,
+                      style: TextStyle(
+                          fontSize: DeckType.caption, color: DeckPalette.faint),
+                    ),
+                    const SizedBox(height: 6),
+                    if (widget.board.labels.isEmpty)
+                      Text(
+                        context.s.noLabelsInBoard,
+                        style: TextStyle(
+                            fontSize: DeckType.caption,
+                            color: DeckPalette.faint),
+                      )
+                    else
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          for (final label in widget.board.labels)
+                            _LabelChip(
+                              label: label,
+                              selected: _labelIds.contains(label.id),
+                              onTap: () => setState(() {
+                                if (!_labelIds.remove(label.id)) {
+                                  _labelIds.add(label.id);
+                                }
+                              }),
+                            ),
+                        ],
+                      ),
+                  ],
+                ),
+              ),
+              _AttachmentsSection(board: widget.board, card: card),
+              _CommentsSection(cardId: card.id),
+              _ActivitySection(cardId: card.id),
+            ],
+          ),
+        ),
+        const Divider(height: 1),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+          child: Row(
+            children: [
+              IconBtn(
+                icon: Icons.archive_outlined,
+                tooltip: context.s.archiveCardAction,
+                onTap: _busy ? null : _archive,
+              ),
+              IconBtn(
+                icon: Icons.delete_outline,
+                tooltip: context.s.delete,
+                color: DeckPalette.danger,
+                onTap: _busy ? null : _delete,
+              ),
+              const Spacer(),
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: Text(context.s.cancel,
+                    style: TextStyle(
+                        fontSize: DeckType.body, color: DeckPalette.sub)),
+              ),
+              const SizedBox(width: 8),
+              PrimaryButton(
+                  label: context.s.save,
+                  onTap: _save,
+                  busy: _busy,
+                  dense: true),
+            ],
+          ),
+        ),
+      ],
+    );
+
+    if (widget.fullScreen) {
+      // 页面已经由 [CardDetailPage] 提供了 Scaffold 和安全区。
+      return sheet;
+    }
     return Dialog(
       backgroundColor: DeckPalette.surface,
       insetPadding: const EdgeInsets.all(40),
       shape: RoundedRectangleBorder(borderRadius: DeckRadius.lgAll),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 620, maxHeight: 680),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(18, 14, 10, 6),
-              child: Row(
-                children: [
-                  Text(
-                    context.s.cardSheetTitle,
-                    style: TextStyle(
-                      fontSize: DeckType.body,
-                      fontWeight: FontWeight.w600,
-                      color: DeckPalette.faint,
-                    ),
-                  ),
-                  const Spacer(),
-                  IconBtn(
-                    icon: Icons.open_in_new,
-                    tooltip: context.s.openInWeb,
-                    onTap: _openWeb,
-                  ),
-                  IconBtn(
-                    icon: Icons.close,
-                    tooltip: context.s.close,
-                    onTap: () => Navigator.of(context).pop(),
-                  ),
-                ],
-              ),
-            ),
-            TabBar(
-              controller: _tabs,
-              isScrollable: true,
-              tabAlignment: TabAlignment.start,
-              dividerColor: DeckPalette.border,
-              labelColor: DeckPalette.text,
-              unselectedLabelColor: DeckPalette.faint,
-              indicatorColor: DeckPalette.accent,
-              indicatorSize: TabBarIndicatorSize.label,
-              labelStyle: const TextStyle(
-                  fontSize: DeckType.body, fontWeight: FontWeight.w600),
-              unselectedLabelStyle: const TextStyle(fontSize: DeckType.body),
-              tabs: [
-                Tab(height: 36, text: context.s.tabDetails),
-                Tab(
-                  height: 36,
-                  text: context.s.tabAttachments(attachmentCount),
-                ),
-                Tab(
-                  height: 36,
-                  text: context.s.tabComments(commentCount),
-                ),
-                Tab(height: 36, text: context.s.tabActivity),
-              ],
-            ),
-            Expanded(
-              child: TabBarView(
-                controller: _tabs,
-                children: [
-                  SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(18, 10, 18, 8),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        TextField(
-                          controller: _title,
-                          style: TextStyle(
-                            fontSize: DeckType.title,
-                            fontWeight: FontWeight.w600,
-                            color: DeckPalette.text,
-                          ),
-                          decoration: InputDecoration(
-                            hintText: context.s.cardTitleHint,
-                            hintStyle: TextStyle(color: DeckPalette.faint),
-                            border: InputBorder.none,
-                            isDense: true,
-                          ),
-                        ),
-                        const Divider(height: 16),
-                        DeckField(
-                          controller: _description,
-                          minLines: 5,
-                          maxLines: 12,
-                          hint: context.s.descriptionHint,
-                        ),
-                        const SizedBox(height: 14),
-                        _Row(
-                          label: context.s.stackField,
-                          child: DropdownButton<int>(
-                            value: _stackId,
-                            isDense: true,
-                            underline: const SizedBox.shrink(),
-                            dropdownColor: DeckPalette.surfaceHi,
-                            style: TextStyle(
-                                fontSize: DeckType.body,
-                                color: DeckPalette.text),
-                            items: [
-                              for (final stack in stacks)
-                                DropdownMenuItem(
-                                    value: stack.id, child: Text(stack.title)),
-                            ],
-                            onChanged: (value) =>
-                                setState(() => _stackId = value ?? _stackId),
-                          ),
-                        ),
-                        _Row(
-                          label: context.s.dueField,
-                          child: Row(
-                            children: [
-                              Text(
-                                _due == null
-                                    ? context.s.notSet
-                                    : '${_due!.year}/${_due!.month}/${_due!.day}',
-                                style: TextStyle(
-                                  fontSize: DeckType.body,
-                                  color: _due == null
-                                      ? DeckPalette.faint
-                                      : DeckPalette.text,
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              TextButton(
-                                onPressed: _pickDue,
-                                style: TextButton.styleFrom(
-                                  minimumSize: const Size(0, 26),
-                                  padding:
-                                      const EdgeInsets.symmetric(horizontal: 8),
-                                  foregroundColor: DeckPalette.accent,
-                                  textStyle:
-                                      const TextStyle(fontSize: DeckType.body),
-                                ),
-                                child: Text(context.s.pickDate),
-                              ),
-                              if (_due != null)
-                                TextButton(
-                                  onPressed: () => setState(() => _due = null),
-                                  style: TextButton.styleFrom(
-                                    minimumSize: const Size(0, 26),
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 8),
-                                    foregroundColor: DeckPalette.sub,
-                                    textStyle: const TextStyle(
-                                        fontSize: DeckType.body),
-                                  ),
-                                  child: Text(context.s.clearDate),
-                                ),
-                            ],
-                          ),
-                        ),
-                        _Row(
-                          label: context.s.statusField,
-                          child: Expanded(
-                            child: Row(
-                              children: [
-                                _isDone
-                                    ? DoneChip(at: card.done ?? DateTime.now())
-                                    : Text(
-                                        context.s.statusOpen,
-                                        style: TextStyle(
-                                            fontSize: DeckType.body,
-                                            color: DeckPalette.faint),
-                                      ),
-                                const Spacer(),
-                                TextButton(
-                                  onPressed: () =>
-                                      setState(() => _isDone = !_isDone),
-                                  style: TextButton.styleFrom(
-                                    minimumSize: const Size(0, 26),
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 8),
-                                    foregroundColor: _isDone
-                                        ? DeckPalette.sub
-                                        : DeckPalette.ok,
-                                    textStyle: const TextStyle(
-                                        fontSize: DeckType.body),
-                                  ),
-                                  child: Text(_isDone
-                                      ? context.s.markUndone
-                                      : context.s.markDone),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          context.s.colorField,
-                          style: TextStyle(
-                              fontSize: DeckType.caption,
-                              color: DeckPalette.faint),
-                        ),
-                        const SizedBox(height: 6),
-                        _ColorPicker(
-                          selected: _color,
-                          onPick: (value) => setState(() => _color = value),
-                        ),
-                        const SizedBox(height: 10),
-                        Text(
-                          context.s.labelsField,
-                          style: TextStyle(
-                              fontSize: DeckType.caption,
-                              color: DeckPalette.faint),
-                        ),
-                        const SizedBox(height: 6),
-                        if (widget.board.labels.isEmpty)
-                          Text(
-                            context.s.noLabelsInBoard,
-                            style: TextStyle(
-                                fontSize: DeckType.caption,
-                                color: DeckPalette.faint),
-                          )
-                        else
-                          Wrap(
-                            spacing: 6,
-                            runSpacing: 6,
-                            children: [
-                              for (final label in widget.board.labels)
-                                _LabelChip(
-                                  label: label,
-                                  selected: _labelIds.contains(label.id),
-                                  onTap: () => setState(() {
-                                    if (!_labelIds.remove(label.id)) {
-                                      _labelIds.add(label.id);
-                                    }
-                                  }),
-                                ),
-                            ],
-                          ),
-                      ],
-                    ),
-                  ),
-                  _AttachmentsSection(board: widget.board, card: card),
-                  _CommentsSection(cardId: card.id),
-                  _ActivitySection(cardId: card.id),
-                ],
-              ),
-            ),
-            const Divider(height: 1),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
-              child: Row(
-                children: [
-                  IconBtn(
-                    icon: Icons.archive_outlined,
-                    tooltip: context.s.archiveCardAction,
-                    onTap: _busy ? null : _archive,
-                  ),
-                  IconBtn(
-                    icon: Icons.delete_outline,
-                    tooltip: context.s.delete,
-                    color: DeckPalette.danger,
-                    onTap: _busy ? null : _delete,
-                  ),
-                  const Spacer(),
-                  TextButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    child: Text(context.s.cancel,
-                        style: TextStyle(
-                            fontSize: DeckType.body, color: DeckPalette.sub)),
-                  ),
-                  const SizedBox(width: 8),
-                  PrimaryButton(
-                      label: context.s.save,
-                      onTap: _save,
-                      busy: _busy,
-                      dense: true),
-                ],
-              ),
-            ),
-          ],
-        ),
+        child: sheet,
       ),
     );
   }

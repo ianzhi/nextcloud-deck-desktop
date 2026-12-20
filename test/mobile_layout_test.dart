@@ -1,0 +1,77 @@
+// SPDX-FileCopyrightText: 2026 Ian Zhi
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import 'package:flutter/material.dart';
+import 'package:flutter_nc_deck/src/core/models.dart';
+import 'package:flutter_nc_deck/src/state/providers.dart';
+import 'package:flutter_nc_deck/src/ui/board_view.dart';
+import 'package:flutter_nc_deck/src/ui/card_detail.dart';
+import 'package:flutter_nc_deck/src/ui/design/components.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+/// 窄屏（手机）上的布局契约：列宽跟着屏宽走、卡片详情整页打开。
+void main() {
+  const board = DeckBoard(
+    id: 7,
+    title: '移动端看板',
+    stacks: [
+      DeckStack(id: 11, title: '待办', boardId: 7, order: 1, cards: [
+        DeckCard(
+          id: 101,
+          stackId: 11,
+          title: 'A',
+          description: '',
+          type: 'plain',
+          order: 1,
+          lastModified: 1,
+          archived: false,
+        ),
+      ]),
+    ],
+  );
+
+  ProviderContainer container() {
+    final c = ProviderContainer(overrides: [
+      boardProvider.overrideWith((ref) => Stream.value(board)),
+      currentBoardIdProvider.overrideWith((ref) => 7),
+    ]);
+    addTearDown(c.dispose);
+    return c;
+  }
+
+  Future<void> pumpBoard(WidgetTester tester, ProviderContainer c) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: c,
+        child: MaterialApp(
+          theme: ThemeData(platform: TargetPlatform.android),
+          home: const Scaffold(body: BoardView()),
+        ),
+      ),
+    );
+    await tester.pump();
+  }
+
+  testWidgets('390 宽的屏上列宽跟着屏宽走，右边留出下一列的边', (tester) async {
+    await pumpBoard(tester, container());
+
+    final column = tester.getSize(find.byType(DeckSurface).first);
+    // 屏宽的 86%，上限 320：既读得完一张卡，又露出一点下一列。
+    expect(column.width, closeTo((390 * 0.86).clamp(252.0, 320.0), 1));
+    expect(column.width, lessThan(390));
+  });
+
+  testWidgets('窄屏点开卡片是整页，不是弹出框', (tester) async {
+    await pumpBoard(tester, container());
+
+    await tester.tap(find.text('A'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(CardDetailPage), findsOneWidget);
+    expect(find.byType(Dialog), findsNothing);
+  });
+}

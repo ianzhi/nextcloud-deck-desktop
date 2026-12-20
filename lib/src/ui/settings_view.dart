@@ -15,6 +15,7 @@ import '../core/platform.dart';
 import '../state/updater_state.dart';
 import 'avatar.dart';
 import 'dialogs.dart';
+import 'responsive.dart';
 import 'theme.dart';
 import 'widgets.dart';
 import 'design/components.dart';
@@ -113,9 +114,12 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
       });
     }
 
+    // 手机上左右各留 16 就够，40 的留白会把内容挤成一条。
+    final compact = isCompactWidth(context);
     return Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(40, 30, 40, 40),
+        padding: EdgeInsets.fromLTRB(
+            compact ? 16 : 40, compact ? 18 : 30, compact ? 16 : 40, 30),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 620),
           child: Column(
@@ -132,14 +136,16 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                     ),
                   ),
                   const Spacer(),
-                  DeckButton(
-                    label: context.s.backToBoard,
-                    icon: Icons.arrow_back,
-                    kind: DeckButtonKind.ghost,
-                    dense: true,
-                    onTap: () => ref.read(panelViewProvider.notifier).state =
-                        PanelView.board,
-                  ),
+                  // 窄屏靠底部标签栏回看板，这里再放一个「返回看板」是重复入口。
+                  if (!compact)
+                    DeckButton(
+                      label: context.s.backToBoard,
+                      icon: Icons.arrow_back,
+                      kind: DeckButtonKind.ghost,
+                      dense: true,
+                      onTap: () => ref.read(panelViewProvider.notifier).state =
+                          PanelView.board,
+                    ),
                 ],
               ),
               const SizedBox(height: 6),
