@@ -169,6 +169,28 @@ class LocalStore {
     return db;
   }
 
+  /// 缓存库打不开时（比如 Android 上缺 `libsqlite3`）不要把整个应用拖死：
+  /// 记下原因、之后所有读写都变成空操作，界面退回纯在线模式。
+  bool _unavailable = false;
+  Object? _unavailableReason;
+
+  /// 这个账号的本地缓存是否已经降级为「不可用」。
+  bool get isBroken => _unavailable;
+
+  /// 打不开缓存时的原因，给设置页/日志用。
+  Object? get unavailableReason => _unavailableReason;
+
+  Future<Database?> _databaseOrNull() async {
+    if (_unavailable) return null;
+    try {
+      return await _database();
+    } catch (e) {
+      _unavailable = true;
+      _unavailableReason = e;
+      return null;
+    }
+  }
+
   void _configure(Database db) {
     // WAL：进程被杀 / 断电时已提交的事务不会丢，也不会写坏文件。
     db.execute('PRAGMA journal_mode = WAL');
@@ -292,7 +314,8 @@ class LocalStore {
   // --- 看板清单 ---
 
   Future<CachedBoards?> readBoards() async {
-    final db = await _database();
+    final db = await _databaseOrNull();
+    if (db == null) return null;
     final fetchedAt = _readMeta(db, 'boards_fetched_at');
     if (fetchedAt == null) return null;
     final rows = db.select('SELECT json FROM boards ORDER BY position, id');
@@ -310,7 +333,8 @@ class LocalStore {
     List<DeckBoard> boards, {
     DateTime? fetchedAt,
   }) async {
-    final db = await _database();
+    final db = await _databaseOrNull();
+    if (db == null) return;
     db.execute('BEGIN');
     try {
       db.execute('DELETE FROM boards');
@@ -336,7 +360,8 @@ class LocalStore {
   // --- 单个看板详情 ---
 
   Future<CachedBoard?> readBoard(int boardId) async {
-    final db = await _database();
+    final db = await _databaseOrNull();
+    if (db == null) return null;
     final rows = db.select(
       'SELECT json, fetched_at FROM board_details WHERE board_id = ?',
       [boardId],
@@ -352,7 +377,8 @@ class LocalStore {
 
   /// 写一份看板快照：整份 JSON + 摊平出来的列/卡片/标签，一个事务。
   Future<void> writeBoard(DeckBoard board, {DateTime? fetchedAt}) async {
-    final db = await _database();
+    final db = await _databaseOrNull();
+    if (db == null) return;
     db.execute('BEGIN');
     try {
       db.execute(
@@ -432,7 +458,8 @@ class LocalStore {
   }
 
   Future<void> deleteBoard(int boardId) async {
-    final db = await _database();
+    final db = await _databaseOrNull();
+    if (db == null) return;
     db.execute('BEGIN');
     try {
       db.execute(
@@ -461,7 +488,8 @@ class LocalStore {
     int? boardId,
     bool includeDone = false,
   }) async {
-    final db = await _database();
+    final db = await _databaseOrNull();
+    if (db == null) return const [];
     final rows = db.select(
       'SELECT json FROM cards WHERE archived = 0 AND due_date IS NOT NULL '
       'AND due_date < ? '
@@ -481,7 +509,8 @@ class LocalStore {
   Future<List<DeckCard>> searchCards(String query, {int? boardId}) async {
     final keyword = query.trim();
     if (keyword.isEmpty) return const [];
-    final db = await _database();
+    final db = await _databaseOrNull();
+    if (db == null) return const [];
     final pattern = '%${keyword.replaceAll('%', r'\%').replaceAll('_', r'\_')}%';
     final rows = db.select(
       'SELECT json FROM cards WHERE archived = 0 '
@@ -500,7 +529,8 @@ class LocalStore {
   // --- 卡片评论 ---
 
   Future<CachedComments?> readComments(int cardId) async {
-    final db = await _database();
+    final db = await _databaseOrNull();
+    if (db == null) return null;
     final sync =
         db.select('SELECT fetched_at FROM comment_sync WHERE card_id = ?', [
       cardId,
@@ -526,7 +556,8 @@ class LocalStore {
     List<DeckComment> comments, {
     DateTime? fetchedAt,
   }) async {
-    final db = await _database();
+    final db = await _databaseOrNull();
+    if (db == null) return;
     db.execute('BEGIN');
     try {
       db.execute('DELETE FROM comments WHERE card_id = ?', [cardId]);
@@ -561,7 +592,8 @@ class LocalStore {
   // --- 离线操作队列 ---
 
   Future<List<PendingOp>> readQueue() async {
-    final db = await _database();
+    final db = await _databaseOrNull();
+    if (db == null) return const [];
     final rows = db.select(
       'SELECT method, path, body, created_at, local_id, ocs, legacy '
       'FROM pending_ops ORDER BY seq',
@@ -583,7 +615,8 @@ class LocalStore {
   }
 
   Future<void> writeQueue(List<PendingOp> ops) async {
-    final db = await _database();
+    final db = await _databaseOrNull();
+    if (db == null) return;
     db.execute('BEGIN');
     try {
       db.execute('DELETE FROM pending_ops');
@@ -615,7 +648,8 @@ class LocalStore {
   }
 
   Future<int> enqueue(PendingOp op) async {
-    final db = await _database();
+    final db = await _databaseOrNull();
+    if (db == null) return 0;
     _insertOp(db, op);
     final rows = db.select('SELECT COUNT(*) AS n FROM pending_ops');
     return (rows.first['n'] as int?) ?? 0;
@@ -623,7 +657,8 @@ class LocalStore {
 
   /// 找到「离线新建了某个临时对象」的那条排队请求。
   Future<PendingOp?> findQueuedCreate(int localId) async {
-    final db = await _database();
+    final db = await _databaseOrNull();
+    if (db == null) return null;
     final rows = db.select(
       'SELECT method, path, body, created_at, local_id, ocs, legacy '
       'FROM pending_ops WHERE local_id = ? ORDER BY seq LIMIT 1',
@@ -651,7 +686,8 @@ class LocalStore {
     Map<String, dynamic>? body,
   }) async {
     if (path == null && body == null) return;
-    final db = await _database();
+    final db = await _databaseOrNull();
+    if (db == null) return;
     final sets = <String>[];
     final args = <Object?>[];
     if (path != null) {
@@ -671,12 +707,14 @@ class LocalStore {
 
   /// 还没推上去的新建又被删了：把那条 POST 撤掉即可，服务器上从没存在过。
   Future<void> dropQueuedCreate(int localId) async {
-    final db = await _database();
+    final db = await _databaseOrNull();
+    if (db == null) return;
     db.execute('DELETE FROM pending_ops WHERE local_id = ?', [localId]);
   }
 
   Future<void> clearQueue() async {
-    final db = await _database();
+    final db = await _databaseOrNull();
+    if (db == null) return;
     db.execute('DELETE FROM pending_ops');
   }
 

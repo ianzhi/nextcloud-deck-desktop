@@ -33,9 +33,10 @@ dependencies:
   crypto: ^3.0.3
   path_provider: ^2.1.5
   # 本地缓存 / 离线队列：SQLite。
-  # macOS / Linux 直接用系统自带的 libsqlite3，先不引 sqlite3_flutter_libs
-  # （它会带一个 CocoaPods 依赖，国内拉 CDN 容易挂）；等做 Windows / 移动端
-  # 需要随包带库时再加回来。
+  # macOS / Linux 用系统自带的 libsqlite3；Android 系统里没有这个 so，
+  # 随包的库放在 android/app/src/main/jniLibs/（见该目录 README）。
+  # 没有用 sqlite3_flutter_libs：它的 macOS pod 依赖 CocoaPods CDN，
+  # 国内取 spec 会卡在 jsDelivr 上，而桌面端本来就不需要随包带库。
   sqlite3: ^2.4.6
 
 dev_dependencies:
