@@ -12,47 +12,60 @@ import 'design/components.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
-/// 面板上方的常驻条：有未能同步的改动时提醒一句，点开进详情。
+/// 面板上方的常驻条：有未能同步的改动或还在队列里的改动时提醒一句。
+///
+/// 两种状态分开说：失败的要用户拍板（可点开），排队的会自己重试（点不开）。
 class UnsyncedBar extends StatelessWidget {
-  const UnsyncedBar({super.key, required this.count, required this.onOpen});
+  const UnsyncedBar({
+    super.key,
+    required this.failed,
+    required this.queued,
+    required this.onOpen,
+  });
 
-  final int count;
+  final int failed;
+  final int queued;
   final VoidCallback onOpen;
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: DeckPalette.warn.withOpacity(0.14),
-      child: InkWell(
-        onTap: onOpen,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
-          child: Row(
-            children: [
-              Icon(Icons.sync_problem, size: 15, color: DeckPalette.warn),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  context.s.unsyncedCount(count),
-                  style: TextStyle(
-                    fontSize: DeckType.body,
-                    color: DeckPalette.text,
-                  ),
-                ),
-              ),
-              Text(
-                context.s.unsyncedRetry,
-                style: TextStyle(
-                  fontSize: DeckType.caption,
-                  color: DeckPalette.accent,
-                ),
-              ),
-              const SizedBox(width: 4),
-              Icon(Icons.chevron_right, size: 16, color: DeckPalette.sub),
-            ],
+    final rejected = failed > 0;
+    final color = rejected ? DeckPalette.warn : DeckPalette.sub;
+    final body = Padding(
+      padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
+      child: Row(
+        children: [
+          Icon(
+            rejected ? Icons.sync_problem : Icons.cloud_upload_outlined,
+            size: 15,
+            color: color,
           ),
-        ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              rejected
+                  ? context.s.unsyncedCount(failed)
+                  : context.s.queuedCount(queued),
+              style:
+                  TextStyle(fontSize: DeckType.body, color: DeckPalette.text),
+            ),
+          ),
+          if (rejected) ...[
+            Text(
+              context.s.unsyncedRetry,
+              style: TextStyle(
+                  fontSize: DeckType.caption, color: DeckPalette.accent),
+            ),
+            const SizedBox(width: 4),
+            Icon(Icons.chevron_right, size: 16, color: DeckPalette.sub),
+          ],
+        ],
       ),
+    );
+
+    return Material(
+      color: color.withOpacity(rejected ? 0.14 : 0.06),
+      child: rejected ? InkWell(onTap: onOpen, child: body) : body,
     );
   }
 }

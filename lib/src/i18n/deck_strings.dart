@@ -341,6 +341,9 @@ abstract class DeckStrings {
 
   // ---------------------------------------------------------------- 未能同步
   String unsyncedCount(int count);
+
+  /// 队里还没发出去的改动：联网后会自动重试，不需要用户做什么。
+  String queuedCount(int count);
   String get unsyncedHint;
   String get unsyncedRetry;
   String get unsyncedDiscard;

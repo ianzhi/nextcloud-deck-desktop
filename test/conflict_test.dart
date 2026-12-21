@@ -153,7 +153,8 @@ class _ConflictsHarness extends ConsumerWidget {
         children: [
           if (count > 0)
             UnsyncedBar(
-              count: count,
+              failed: count,
+              queued: 0,
               onOpen: () => showSyncConflicts(context, ref),
             ),
         ],

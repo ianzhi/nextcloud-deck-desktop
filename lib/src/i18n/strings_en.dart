@@ -641,6 +641,10 @@ class EnStrings extends DeckStrings {
   String unsyncedCount(int count) =>
       count == 1 ? '1 change did not sync' : '$count changes did not sync';
   @override
+  String queuedCount(int count) => count == 1
+      ? '1 change is queued and will retry when online'
+      : '$count changes are queued and will retry when online';
+  @override
   String get unsyncedHint =>
       'The server rejected these changes (usually the same card was edited '
       'elsewhere or already deleted). Retry to push your copy, or discard to '

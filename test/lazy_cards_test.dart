@@ -61,7 +61,13 @@ void main() {
 
   tearDown(() async {
     await store.close();
-    if (await dir.exists()) await dir.delete(recursive: true);
+    // sqflite 的后台 isolate 收尾比这行代码慢一步：删临时目录偶尔会撞上刚写回的
+    // -wal/-shm，报「目录非空」。删不掉就留给系统清 /tmp，不该算用例失败。
+    try {
+      if (await dir.exists()) await dir.delete(recursive: true);
+    } on FileSystemException {
+      // 忽略
+    }
   });
 
   testWidgets('一列 400 张卡只真正构建屏幕内那些', (tester) async {

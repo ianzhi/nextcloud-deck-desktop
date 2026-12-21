@@ -591,6 +591,8 @@ class ZhStrings extends DeckStrings {
   @override
   String unsyncedCount(int count) => '$count 条改动没能同步';
   @override
+  String queuedCount(int count) => '还有 $count 条改动在队列里，联网后自动重试';
+  @override
   String get unsyncedHint => '服务器拒绝了这些改动（多半是同一个卡片在别处被改过或已删除）。'
       '可以重试把本地这份推上去，或者丢弃改用服务器上的内容。';
   @override

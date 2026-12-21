@@ -107,6 +107,8 @@ class DeckShell extends ConsumerWidget {
     final error = ref.watch(panelErrorProvider);
     final notice = ref.watch(dataNoticeProvider);
     final unsynced = ref.watch(conflictsProvider);
+    // 队列里还没发出去的改动：不用用户操心，但得让他知道「不会丢」。
+    final queued = ref.watch(syncControllerProvider.select((s) => s.pending));
 
     // 迁移警告优先显示：它关系到「账号还在不在」。
     final banner = notice ?? error;
@@ -185,9 +187,10 @@ class DeckShell extends ConsumerWidget {
 
             final content = Column(
               children: [
-                if (unsynced.isNotEmpty)
+                if (unsynced.isNotEmpty || queued > 0)
                   UnsyncedBar(
-                    count: unsynced.length,
+                    failed: unsynced.length,
+                    queued: queued,
                     onOpen: () => showSyncConflicts(context, ref),
                   ),
                 if (banner != null)
