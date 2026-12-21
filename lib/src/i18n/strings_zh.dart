@@ -235,6 +235,19 @@ class ZhStrings extends DeckStrings {
   String uploadedAttachment(String name) => '已上传 $name';
 
   @override
+  String get assigneesField => '负责人';
+  @override
+  String get addAssignee => '添加';
+  @override
+  String get noAssignees => '还没有负责人';
+  @override
+  String get noParticipants => '这块板上只有你自己，先在网页端把看板共享给成员';
+  @override
+  String assigneesLoadFailed(String detail) => '成员列表读取失败：$detail';
+  @override
+  String removeAssignee(String name) => '取消 $name';
+
+  @override
   String get settings => '设置';
   @override
   String get accounts => '账号';

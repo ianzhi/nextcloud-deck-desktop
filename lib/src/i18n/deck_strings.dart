@@ -156,6 +156,14 @@ abstract class DeckStrings {
   String get uploadNeedsSyncedCard;
   String uploadedAttachment(String name);
 
+  // ---------------------------------------------------------------- 负责人
+  String get assigneesField;
+  String get addAssignee;
+  String get noAssignees;
+  String get noParticipants;
+  String assigneesLoadFailed(String detail);
+  String removeAssignee(String name);
+
   // ---------------------------------------------------------------- 设置页
   String get settings;
   String get accounts;

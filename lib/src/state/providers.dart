@@ -452,6 +452,22 @@ final attachmentsProvider =
   }
 });
 
+/// 看板成员（只读，服务器为准）。离线时退回空列表：负责人只能改在线，
+/// 显示上宁可少一行，也不要拿过期名单去指派。
+final boardParticipantsProvider =
+    FutureProvider.family<List<DeckBoardParticipant>, int>(
+        (ref, boardId) async {
+  final client = ref.watch(deckClientProvider);
+  if (client == null) return const [];
+  try {
+    final items = await client.fetchParticipants(boardId);
+    ref.read(syncControllerProvider.notifier).markOnline();
+    return items;
+  } on DeckException {
+    return const [];
+  }
+});
+
 final activityProvider = FutureProvider<List<DeckActivity>>((ref) async {
   final client = ref.watch(deckClientProvider);
   if (client == null) return const [];
@@ -1283,6 +1299,64 @@ class DeckActions {
   }
 
   /// 删附件。附件不走离线队列——文件在服务器上，离线删没意义。
+  /// 指派或取消负责人。只能在线做：Deck 的这两个动作不是幂等的，
+  /// 排队重放很容易变成「已经指派过了」的 400，反而更乱。
+  Future<bool> setAssignee(
+    DeckBoard board,
+    DeckCard card,
+    String uid, {
+    required bool assigned,
+  }) async {
+    final client = _client;
+    final store = _store;
+    if (client == null || store == null) {
+      _banner(DeckStrings.current.errorNotLoggedIn);
+      return false;
+    }
+    try {
+      if (assigned) {
+        await client.assignUser(
+          boardId: board.id,
+          stackId: card.stackId,
+          cardId: card.id,
+          userId: uid,
+        );
+      } else {
+        await client.unassignUser(
+          boardId: board.id,
+          stackId: card.stackId,
+          cardId: card.id,
+          userId: uid,
+        );
+      }
+    } on DeckOfflineException {
+      _ref.read(syncControllerProvider.notifier).markOffline();
+      _banner(DeckStrings.current.errorNeedsNetwork);
+      return false;
+    } on DeckException catch (e) {
+      _banner(e.message);
+      return false;
+    }
+    _ref.read(syncControllerProvider.notifier).markOnline();
+    // 负责人不参与 lastModified 冲突检测，本地缓存直接改掉，别等整板刷新。
+    final cached = await store.readBoard(board.id);
+    if (cached != null) {
+      await store.writeBoard(
+        _replaceCard(cached.board, card.stackId, card.id, (c) {
+          final users = [...c.assignedUsers];
+          if (assigned) {
+            if (!users.contains(uid)) users.add(uid);
+          } else {
+            users.remove(uid);
+          }
+          return c.copyWith(assignedUsers: users);
+        }),
+      );
+    }
+    _refresh();
+    return true;
+  }
+
   /// 上传附件。附件不上离线队列：内容是二进制，队列只存 JSON，
   /// 断网时直接提示，别让用户以为传上去了。
   Future<bool> uploadAttachment(

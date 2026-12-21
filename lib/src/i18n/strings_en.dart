@@ -256,6 +256,21 @@ class EnStrings extends DeckStrings {
   String uploadedAttachment(String name) => 'Uploaded $name';
 
   @override
+  String get assigneesField => 'Assigned to';
+  @override
+  String get addAssignee => 'Add';
+  @override
+  String get noAssignees => 'Nobody assigned yet';
+  @override
+  String get noParticipants =>
+      'No other board members yet; share the board with people on the web first';
+  @override
+  String assigneesLoadFailed(String detail) =>
+      'Could not load members: $detail';
+  @override
+  String removeAssignee(String name) => 'Unassign $name';
+
+  @override
   String get settings => 'Settings';
   @override
   String get accounts => 'Accounts';

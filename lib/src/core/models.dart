@@ -55,6 +55,36 @@ class DeckLabel {
 }
 
 /// Deck 卡片。字段与 Deck 的 card 结构一一对应，不做业务化包装。
+/// 看板成员（`GET /boards/{id}/participants`）。卡片的负责人就是这里的 uid。
+class DeckBoardParticipant {
+  const DeckBoardParticipant({
+    required this.uid,
+    required this.displayName,
+    this.owner = false,
+  });
+
+  final String uid;
+  final String displayName;
+
+  /// 看板拥有者。
+  final bool owner;
+
+  factory DeckBoardParticipant.fromJson(Map<String, dynamic> json) {
+    final participant = json['participant'] is Map
+        ? Map<String, dynamic>.from(json['participant'] as Map)
+        : const <String, dynamic>{};
+    final uid = (participant['uid'] ?? json['uid'] ?? '').toString();
+    final name = (participant['displayname'] ?? json['displayname'] ?? '')
+        .toString()
+        .trim();
+    return DeckBoardParticipant(
+      uid: uid,
+      displayName: name.isEmpty ? uid : name,
+      owner: json['owner'] == true,
+    );
+  }
+}
+
 class DeckCard {
   const DeckCard({
     required this.id,
@@ -152,6 +182,7 @@ class DeckCard {
     DateTime? done,
     bool clearDone = false,
     List<DeckLabel>? labels,
+    List<String>? assignedUsers,
     String? color,
     bool clearColor = false,
     List<DeckAttachment>? attachments,
@@ -170,7 +201,7 @@ class DeckCard {
       dueDate: clearDueDate ? null : (dueDate ?? this.dueDate),
       done: clearDone ? null : (done ?? this.done),
       labels: labels ?? this.labels,
-      assignedUsers: assignedUsers,
+      assignedUsers: assignedUsers ?? this.assignedUsers,
       commentCount: commentCount,
       attachmentCount: attachmentCount ?? this.attachmentCount,
       attachments: attachments ?? this.attachments,
