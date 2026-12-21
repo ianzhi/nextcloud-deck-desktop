@@ -978,6 +978,46 @@ class _StackColumnState extends ConsumerState<_StackColumn> {
   }
 }
 
+/// 拖卡片时跟手的那层薄虚影：只要标题和色条，不接手势、不订阅 provider。
+class _CardGhost extends StatelessWidget {
+  const _CardGhost({required this.card});
+
+  final DeckCard card;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: Opacity(
+        opacity: 0.92,
+        child: Container(
+          width: kanbanColumnWidth(context) - 16,
+          padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+          decoration: BoxDecoration(
+            color: DeckPalette.surfaceHi,
+            borderRadius: DeckRadius.mdAll,
+            boxShadow: DeckShadow.floating,
+            border: card.uiColor == null
+                ? null
+                : Border(left: BorderSide(color: card.uiColor!, width: 3)),
+          ),
+          child: Text(
+            card.title.isEmpty ? DeckStrings.current.untitled : card.title,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: DeckType.body,
+              color: DeckPalette.text,
+              decoration: card.isDone ? TextDecoration.lineThrough : null,
+              decorationColor: DeckPalette.faint,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// 拖列时跟着光标走的那层「整列虚影」：和真实列同尺寸，卡片压成灰色块。
 class _ColumnGhost extends StatelessWidget {
   const _ColumnGhost({
@@ -1139,21 +1179,22 @@ class _CardTile extends ConsumerWidget {
   const _CardTile({
     required this.board,
     required this.card,
-    this.interactive = true,
   });
 
   final DeckBoard board;
   final DeckCard card;
 
-  /// 拖动时跟手的那块只是视觉，不要带点击/菜单。
-  final bool interactive;
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final actions = ref.read(deckActionsProvider);
-    final selected = ref.watch(selectedCardsProvider);
+    // 只订阅「是否在多选」和「这张卡是否被选中」：否则勾掉一张卡，
+    // 屏幕上所有卡片都会跟着重建一遍。
+    final selection = ref.watch(selectedCardsProvider.select(
+      (ids) => (empty: ids.isEmpty, mine: ids.contains(card.id)),
+    ));
     // 有任意一张卡被选中就进入多选模式：点卡片改成勾选，不再直接打开详情。
-    final selecting = selected.isNotEmpty;
+    final selecting = !selection.empty;
+    final selected = selection.mine;
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
       child: Material(
@@ -1161,11 +1202,9 @@ class _CardTile extends ConsumerWidget {
         borderRadius: DeckRadius.mdAll,
         child: InkWell(
           borderRadius: DeckRadius.mdAll,
-          onTap: !interactive
-              ? null
-              : selecting
-                  ? () => toggleCardSelection(ref, card.id)
-                  : () => showCardDetail(context, board: board, card: card),
+          onTap: selecting
+              ? () => toggleCardSelection(ref, card.id)
+              : () => showCardDetail(context, board: board, card: card),
           child: Container(
             // Deck 的卡片颜色：左侧一条竖色条，未设置就不画。
             decoration: BoxDecoration(
@@ -1185,13 +1224,12 @@ class _CardTile extends ConsumerWidget {
                     Padding(
                       padding: const EdgeInsets.only(right: 4, top: 1),
                       child: Icon(
-                        selected.contains(card.id)
+                        selected
                             ? Icons.check_circle
                             : Icons.radio_button_unchecked,
                         size: 15,
-                        color: selected.contains(card.id)
-                            ? DeckPalette.accent
-                            : DeckPalette.faint,
+                        color:
+                            selected ? DeckPalette.accent : DeckPalette.faint,
                       ),
                     ),
                   Expanded(
@@ -1380,20 +1418,9 @@ class _DraggableCard extends StatelessWidget {
     final tile = _CardTile(board: board, card: card);
     final data = _DraggedCard(board: board, card: card);
     // 拖动时跟手的是整块磁贴的缩略版，不是系统截图，跨列时显示更干净。
-    final feedback = Material(
-      color: Colors.transparent,
-      child: Opacity(
-        opacity: 0.92,
-        child: Container(
-          width: kanbanColumnWidth(context) - 16,
-          decoration: BoxDecoration(
-            borderRadius: DeckRadius.mdAll,
-            boxShadow: DeckShadow.floating,
-          ),
-          child: _CardTile(board: board, card: card, interactive: false),
-        ),
-      ),
-    );
+    // 这里刻意不用完整 _CardTile：它是个 ConsumerWidget，每张卡都为虚影建一份
+    // 就是白白多订阅一次 provider，卡片一多就是成百上千次。
+    final feedback = _CardGhost(card: card);
 
     // 触屏：长按才拖。否则一次竖向滑动列表就被当成拖卡片，手机上一列永远滚不动。
     if (isTouchPlatform(context)) {

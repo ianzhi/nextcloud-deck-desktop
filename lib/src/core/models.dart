@@ -85,6 +85,12 @@ class DeckBoardParticipant {
   }
 }
 
+/// 派生列表的缓存：模型对象不可变，用 [Expando] 挂在实例上，
+/// 不占字段、不影响 const 构造，也不会阻止对象被回收。
+final Expando<List<DeckCard>> _activeCardsMemo = Expando('activeCards');
+final Expando<List<DeckStack>> _activeStacksMemo = Expando('activeStacks');
+final Expando<int> _activeCardCountMemo = Expando('activeCardCount');
+
 class DeckCard {
   const DeckCard({
     required this.id,
@@ -299,9 +305,16 @@ class DeckStack {
     return maxOrder + 1;
   }
 
+  /// 未归档的卡片，按 order 排序。
+  ///
+  /// 结果按实例缓存：模型是不可变的，同一份 [DeckStack] 反复算同一个列表纯属浪费，
+  /// 而看板一帧里会问好几次（列头张数、列表、拖拽虚影……）。列表只读，别改它。
   List<DeckCard> get activeCards {
+    final cached = _activeCardsMemo[this];
+    if (cached != null) return cached;
     final list = cards.where((c) => !c.archived).toList()
       ..sort((a, b) => a.order.compareTo(b.order));
+    _activeCardsMemo[this] = list;
     return list;
   }
 
@@ -367,12 +380,20 @@ class DeckBoard {
   final List<DeckLabel> labels;
   final List<DeckStack> stacks;
 
-  int get activeCardCount =>
-      stacks.fold(0, (sum, s) => sum + s.activeCards.length);
+  int get activeCardCount {
+    final cached = _activeCardCountMemo[this];
+    if (cached != null) return cached;
+    final count = stacks.fold(0, (sum, s) => sum + s.activeCards.length);
+    _activeCardCountMemo[this] = count;
+    return count;
+  }
 
   List<DeckStack> get activeStacks {
+    final cached = _activeStacksMemo[this];
+    if (cached != null) return cached;
     final list = stacks.where((s) => !s.archived).toList()
       ..sort((a, b) => a.order.compareTo(b.order));
+    _activeStacksMemo[this] = list;
     return list;
   }
 
