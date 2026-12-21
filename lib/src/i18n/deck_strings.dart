@@ -164,6 +164,14 @@ abstract class DeckStrings {
   String assigneesLoadFailed(String detail);
   String removeAssignee(String name);
 
+  // ---------------------------------------------------------------- 多选
+  String get selectCards;
+  String selectedCount(int count);
+  String get archiveSelected;
+  String get deleteSelected;
+  String get clearSelection;
+  String get archiveSelectedDone;
+
   // ---------------------------------------------------------------- 设置页
   String get settings;
   String get accounts;

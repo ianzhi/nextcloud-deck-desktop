@@ -126,6 +126,7 @@ class _BoardBody extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final client = ref.watch(deckClientProvider);
     final stacks = board.activeStacks;
+    final selectedCards = ref.watch(selectedCardsProvider);
 
     final compact = isCompactWidth(context);
     if (compact) {
@@ -194,6 +195,7 @@ class _BoardBody extends ConsumerWidget {
                   )
                 : _StackRail(board: board),
           ),
+          if (selectedCards.isNotEmpty) _SelectionBar(board: board),
         ],
       );
     }
@@ -303,6 +305,7 @@ class _BoardBody extends ConsumerWidget {
                 )
               : _StackRail(board: board),
         ),
+        if (selectedCards.isNotEmpty) _SelectionBar(board: board),
       ],
     );
   }
@@ -1148,6 +1151,9 @@ class _CardTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final actions = ref.read(deckActionsProvider);
+    final selected = ref.watch(selectedCardsProvider);
+    // 有任意一张卡被选中就进入多选模式：点卡片改成勾选，不再直接打开详情。
+    final selecting = selected.isNotEmpty;
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
       child: Material(
@@ -1155,9 +1161,11 @@ class _CardTile extends ConsumerWidget {
         borderRadius: DeckRadius.mdAll,
         child: InkWell(
           borderRadius: DeckRadius.mdAll,
-          onTap: interactive
-              ? () => showCardDetail(context, board: board, card: card)
-              : null,
+          onTap: !interactive
+              ? null
+              : selecting
+                  ? () => toggleCardSelection(ref, card.id)
+                  : () => showCardDetail(context, board: board, card: card),
           child: Container(
             // Deck 的卡片颜色：左侧一条竖色条，未设置就不画。
             decoration: BoxDecoration(
@@ -1173,6 +1181,19 @@ class _CardTile extends ConsumerWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  if (selecting)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 4, top: 1),
+                      child: Icon(
+                        selected.contains(card.id)
+                            ? Icons.check_circle
+                            : Icons.radio_button_unchecked,
+                        size: 15,
+                        color: selected.contains(card.id)
+                            ? DeckPalette.accent
+                            : DeckPalette.faint,
+                      ),
+                    ),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1265,6 +1286,8 @@ class _CardTile extends ConsumerWidget {
                               board: board, card: card);
                         case 'done':
                           await actions.setCardDone(board, card, !card.isDone);
+                        case 'select':
+                          toggleCardSelection(ref, card.id);
                         case 'archive':
                           await actions.archiveCard(board, card);
                         case 'delete':
@@ -1297,6 +1320,10 @@ class _CardTile extends ConsumerWidget {
                             ? context.s.markUndone
                             : context.s.markDone),
                       ),
+                      PopupMenuItem(
+                          value: 'select',
+                          height: 34,
+                          child: Text(context.s.selectCards)),
                       for (final stack in board.activeStacks)
                         PopupMenuItem(
                           value: 'move:${stack.id}',
@@ -1539,6 +1566,99 @@ class _ArchivedCardsDialog extends ConsumerWidget {
           onTap: () => Navigator.of(context).pop(),
         ),
       ],
+    );
+  }
+}
+
+/// 切换一张卡的选中态。全部取消后自然退出多选模式。
+void toggleCardSelection(WidgetRef ref, int cardId) {
+  final next = {...ref.read(selectedCardsProvider)};
+  if (!next.remove(cardId)) next.add(cardId);
+  ref.read(selectedCardsProvider.notifier).state = next;
+}
+
+/// 多选模式下的底部操作条：归档 / 删除选中的卡片。
+class _SelectionBar extends ConsumerWidget {
+  const _SelectionBar({required this.board});
+
+  final DeckBoard board;
+
+  List<DeckCard> _selectedOf(WidgetRef ref) {
+    final ids = ref.watch(selectedCardsProvider);
+    return [
+      for (final stack in board.stacks)
+        for (final card in stack.cards)
+          if (ids.contains(card.id)) card,
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final cards = _selectedOf(ref);
+    final actions = ref.read(deckActionsProvider);
+
+    return Container(
+      decoration: BoxDecoration(
+        color: DeckPalette.surface,
+        border: Border(top: BorderSide(color: DeckPalette.border)),
+      ),
+      padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
+      child: Row(
+        children: [
+          Text(
+            context.s.selectedCount(cards.length),
+            style:
+                TextStyle(fontSize: DeckType.caption, color: DeckPalette.sub),
+          ),
+          const Spacer(),
+          TextButton(
+            onPressed: () async {
+              // 一张一张发：批量接口 Deck 没有，逐条走同一套本地应用 + 排队逻辑
+              // 反而不会因为中间失败整批回滚。
+              for (final card in cards) {
+                await actions.archiveCard(board, card);
+              }
+              ref.read(selectedCardsProvider.notifier).state = const {};
+            },
+            style: TextButton.styleFrom(
+              minimumSize: const Size(0, 30),
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              foregroundColor: DeckPalette.text,
+              textStyle: const TextStyle(fontSize: DeckType.body),
+            ),
+            child: Text(context.s.archiveSelected),
+          ),
+          TextButton(
+            onPressed: () async {
+              final ok = await confirm(
+                context,
+                title: context.s.selectedCount(cards.length),
+                detail: context.s.deleteCardDetail,
+                danger: true,
+              );
+              if (!ok) return;
+              for (final card in cards) {
+                await actions.deleteCard(board, card);
+              }
+              ref.read(selectedCardsProvider.notifier).state = const {};
+            },
+            style: TextButton.styleFrom(
+              minimumSize: const Size(0, 30),
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              foregroundColor: DeckPalette.danger,
+              textStyle: const TextStyle(fontSize: DeckType.body),
+            ),
+            child: Text(context.s.deleteSelected),
+          ),
+          const SizedBox(width: 2),
+          IconBtn(
+            icon: Icons.close,
+            tooltip: context.s.clearSelection,
+            onTap: () =>
+                ref.read(selectedCardsProvider.notifier).state = const {},
+          ),
+        ],
+      ),
     );
   }
 }

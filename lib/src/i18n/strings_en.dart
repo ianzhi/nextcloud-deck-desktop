@@ -271,6 +271,19 @@ class EnStrings extends DeckStrings {
   String removeAssignee(String name) => 'Unassign $name';
 
   @override
+  String get selectCards => 'Select';
+  @override
+  String selectedCount(int count) => '$count selected';
+  @override
+  String get archiveSelected => 'Archive';
+  @override
+  String get deleteSelected => 'Delete';
+  @override
+  String get clearSelection => 'Clear selection';
+  @override
+  String get archiveSelectedDone => 'Archived the selected cards';
+
+  @override
   String get settings => 'Settings';
   @override
   String get accounts => 'Accounts';

@@ -248,6 +248,19 @@ class ZhStrings extends DeckStrings {
   String removeAssignee(String name) => '取消 $name';
 
   @override
+  String get selectCards => '多选';
+  @override
+  String selectedCount(int count) => '已选 $count 张';
+  @override
+  String get archiveSelected => '归档';
+  @override
+  String get deleteSelected => '删除';
+  @override
+  String get clearSelection => '取消选择';
+  @override
+  String get archiveSelectedDone => '已归档选中的卡片';
+
+  @override
   String get settings => '设置';
   @override
   String get accounts => '账号';

@@ -283,6 +283,10 @@ final dataNoticeProvider = StateProvider<String?>((ref) => null);
 
 /// 请求打开搜索面板：托盘菜单没有 BuildContext，只能往这里放一个自增令牌，
 /// 界面侧监听到变化就弹面板。
+/// 批量操作模式：非空表示正在多选，集合里是卡片 id。
+/// 放在 provider 里而不是页面 state，切到别的标签再回来选中状态还在。
+final selectedCardsProvider = StateProvider<Set<int>>((ref) => const {});
+
 final searchRequestProvider = StateProvider<int>((ref) => 0);
 
 /// 账号切换菜单里点「添加账号…」时置 true，账号页看到后直接把登录表单展开。
