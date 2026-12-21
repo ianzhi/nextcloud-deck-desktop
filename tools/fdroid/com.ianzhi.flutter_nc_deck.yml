@@ -1,0 +1,46 @@
+# 提给 fdroiddata 的元数据草稿：
+#   fork https://gitlab.com/fdroid/fdroiddata → 放到 metadata/com.ianzhi.flutter_nc_deck.yml
+#   → fdroid lint / fdroid build → MR 打 "New App" 标签。
+# 发版后把 commit 换成对应 tag 的 SHA（这里先写 tag 名，方便读）。
+Categories:
+  - Task
+
+License: AGPL-3.0-or-later
+
+AuthorName: Ian Zhi
+
+SourceCode: https://github.com/ianzhi/nextcloud-deck-desktop
+
+IssueTracker: https://github.com/ianzhi/nextcloud-deck-desktop/issues
+
+Changelog: https://github.com/ianzhi/nextcloud-deck-desktop/blob/HEAD/CHANGELOG.md
+
+AutoName: Deck Desktop
+
+RepoType: git
+Repo: https://github.com/ianzhi/nextcloud-deck-desktop.git
+
+Builds:
+  - versionName: 0.1.0
+    versionCode: 1
+    commit: v0.1.0
+    output: build/app/outputs/flutter-apk/app-release.apk
+    srclibs:
+      - flutter@stable
+    rm:
+      - macos
+    prebuild:
+      - git -C $$flutter$$ checkout -f 3.22.1
+      - export PUB_CACHE=$(pwd)/.pub-cache
+      - $$flutter$$/bin/flutter config --no-analytics
+      - $$flutter$$/bin/flutter pub get --enforce-lockfile
+    scandelete:
+      - .pub-cache
+    build:
+      - export PUB_CACHE=$(pwd)/.pub-cache
+      - $$flutter$$/bin/flutter build apk --release
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags
+CurrentVersion: 0.1.0
+CurrentVersionCode: 1

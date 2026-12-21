@@ -68,7 +68,7 @@ void main() {
         body: const {'title': '改名'},
         createdAt: DateTime(2026, 1, 1),
       ));
-      store.close();
+      await store.close();
 
       // 新连接（等价于重启进程）能读回同一份数据。
       final reopened = LocalStore(accountId: 'acc', root: dir);

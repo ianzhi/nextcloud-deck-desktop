@@ -33,11 +33,11 @@ dependencies:
   crypto: ^3.0.3
   path_provider: ^2.1.5
   # 本地缓存 / 离线队列：SQLite。
-  # macOS / Linux 用系统自带的 libsqlite3；Android 系统里没有这个 so，
-  # 随包的库放在 android/app/src/main/jniLibs/（见该目录 README）。
-  # 没有用 sqlite3_flutter_libs：它的 macOS pod 依赖 CocoaPods CDN，
-  # 国内取 spec 会卡在 jsDelivr 上，而桌面端本来就不需要随包带库。
-  sqlite3: ^2.4.6
+  # Android / iOS 走系统自带的 SQLite（sqflite 平台通道），桌面与测试走
+  # sqflite_common_ffi（同样读系统 libsqlite3）。APK 里不再带 libsqlite3.so，
+  # 既省体积，也让 F-Droid 能纯源码构建、不会被二进制扫描拦。
+  sqflite: ^2.3.3
+  sqflite_common_ffi: ^2.3.3
 
 dev_dependencies:
   flutter_test:

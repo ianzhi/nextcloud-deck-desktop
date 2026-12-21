@@ -6,6 +6,12 @@
 
 ### 变更
 
+- 本地数据库换成系统 SQLite：Android 走 `sqflite` 平台通道，桌面与测试走
+  `sqflite_common_ffi`，APK 里不再带 `libsqlite3.so`（体积少 2.2MB），
+  F-Droid 也能纯源码构建；SQL 同步改成老系统也认的写法（`INSERT OR REPLACE`）
+- 补 F-Droid 素材：`fastlane/metadata/android/{en-US,zh-CN}` 描述、图标、changelog，
+  以及 `tools/fdroid/` 里的 fdroiddata 构建元数据草稿
+
 - 本地缓存与离线队列从一堆 JSON 文件换成单账号一个 SQLite 库（`cache.db`）：
   缓存和队列一个事务写完，卡片按行摊平并带到期日索引，为后续搜索 / 到期视图打底
 - 升级时自动把旧的 `boards.json` / `board-N.json` / `comments-N.json` / `queue.json`

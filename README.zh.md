@@ -123,7 +123,7 @@ tools/mock-nextcloud.mjs        本地假 Nextcloud（两个假账号，无服�
 ## 已知限制
 
 - 只适配了 macOS 与 Android；Windows / Linux / iOS 需要补各自的平台目录与平台相关代码。
-- Android 用系统自带的 `libsqlite3.so`，并允许明文 HTTP（自建 Nextcloud 常常是内网 `http://`），
+- Android 通过 `sqflite` 用系统自带的 SQLite（APK 里不带任何 so），并允许明文 HTTP（自建 Nextcloud 常常是内网 `http://`），
   与桌面版行为一致。
 - 附件只能查看和删除，**上传要回网页端**：Deck 的附件必须引用网盘里的文件，绕不开文件选择器。
 - 成员分配、依赖卡片还没做。

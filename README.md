@@ -133,7 +133,7 @@ tools/mock-nextcloud.mjs        local fake Nextcloud (two fake accounts, no serv
 
 - Only macOS and Android are wired up; Windows / Linux / iOS still need their platform folders
   plus the platform-specific code.
-- Android uses the system `libsqlite3.so` and allows cleartext HTTP (self-hosted servers often run
+- Android uses the system SQLite through `sqflite` (no bundled native library) and allows cleartext HTTP (self-hosted servers often run
   on `http://` inside a LAN). Both match the desktop build's behaviour.
 - Attachments can be viewed and deleted but **uploading has to happen in the web app**: Deck
   attachments must reference a file in the Nextcloud file storage, which needs a file picker.

@@ -5,7 +5,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:path_provider/path_provider.dart';
-import 'package:sqlite3/sqlite3.dart';
+import 'package:sqflite/sqflite.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart' as ffi;
 
 import '../i18n/deck_strings.dart';
 import 'models.dart';
@@ -121,6 +122,10 @@ class PendingOp {
 /// 的真实改动，所以缓存和队列写在同一个库里、同一个事务里，不会出现「缓存
 /// 写进去了、队列没写进去」的半截状态。
 ///
+/// 引擎选择：Android / iOS 走系统自带的 SQLite（`sqflite` 平台通道），桌面和
+/// 测试走 `sqflite_common_ffi`（同样用系统库）。这样 APK 里不用塞一份
+/// `libsqlite3.so`，F-Droid 的源码构建和二进制扫描都不会卡。
+///
 /// 表结构（`PRAGMA user_version = 1`）：
 /// - `boards` / `board_details`：看板清单与看板详情快照（整份 JSON）
 /// - `stacks` / `cards` / `labels` / `card_labels`：从快照里摊平出来的行，
@@ -138,8 +143,20 @@ class LocalStore {
   static const String databaseFile = 'cache.db';
 
   /// 当前库结构版本（`PRAGMA user_version`）。加字段就加一，并在
-  /// [_migrateSchema] 里写对应的 `ALTER TABLE`。
+  /// [_upgradeSchema] 里写对应的 `ALTER TABLE`。
   static const int schemaVersion = 1;
+
+  /// 测试可以把库换成内存库，不用落盘。
+  static DatabaseFactory? debugFactoryOverride;
+
+  static DatabaseFactory get _factory {
+    final override = debugFactoryOverride;
+    if (override != null) return override;
+    if (Platform.isAndroid || Platform.isIOS) return databaseFactory;
+    // 桌面和 `flutter test`：FFI 直接读系统的 libsqlite3。
+    ffi.sqfliteFfiInit();
+    return ffi.databaseFactoryFfi;
+  }
 
   static String _safeName(String id) =>
       id.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
@@ -157,19 +174,20 @@ class LocalStore {
     final existing = _db;
     if (existing != null) return existing;
     final dir = await _dir();
-    final db = sqlite3.open('${dir.path}/$databaseFile');
-    try {
-      _configure(db);
-      _migrateSchema(db);
-    } catch (_) {
-      db.dispose();
-      rethrow;
-    }
+    final db = await _factory.openDatabase(
+      '${dir.path}/$databaseFile',
+      options: OpenDatabaseOptions(
+        version: schemaVersion,
+        onConfigure: _configure,
+        onCreate: (db, _) => _createSchema(db),
+        onUpgrade: _upgradeSchema,
+      ),
+    );
     _db = db;
     return db;
   }
 
-  /// 缓存库打不开时（比如 Android 上缺 `libsqlite3`）不要把整个应用拖死：
+  /// 缓存库打不开时（磁盘满、库文件损坏等）不要把整个应用拖死：
   /// 记下原因、之后所有读写都变成空操作，界面退回纯在线模式。
   bool _unavailable = false;
   Object? _unavailableReason;
@@ -191,44 +209,46 @@ class LocalStore {
     }
   }
 
-  void _configure(Database db) {
+  Future<void> _configure(Database db) async {
     // WAL：进程被杀 / 断电时已提交的事务不会丢，也不会写坏文件。
-    db.execute('PRAGMA journal_mode = WAL');
-    db.execute('PRAGMA synchronous = NORMAL');
-    db.execute('PRAGMA foreign_keys = ON');
+    await db.rawQuery('PRAGMA journal_mode = WAL');
+    await db.execute('PRAGMA synchronous = NORMAL');
+    await db.execute('PRAGMA foreign_keys = ON');
   }
 
-  void _migrateSchema(Database db) {
-    final current = db.select('PRAGMA user_version').first.values.first as int;
-    if (current >= schemaVersion) return;
-    db.execute('BEGIN');
-    try {
-      if (current < 1) _createSchema(db);
-      db.execute('PRAGMA user_version = $schemaVersion');
-      db.execute('COMMIT');
-    } catch (_) {
-      db.execute('ROLLBACK');
-      rethrow;
+  Future<void> _upgradeSchema(Database db, int from, int to) async {
+    // 目前只有 v1；以后加字段在这里按 from 逐级 ALTER。
+  }
+
+  Future<void> _createSchema(Database db) async {
+    // sqflite 的 execute 一次只能跑一条语句，所以逐条来（整包放进一个 batch）。
+    final batch = db.batch();
+    for (final statement in _schemaStatements) {
+      batch.execute(statement);
     }
+    await batch.commit(noResult: true);
   }
 
-  void _createSchema(Database db) {
-    db.execute('''
+  static const List<String> _schemaStatements = [
+    '''
       CREATE TABLE IF NOT EXISTS meta (
         key   TEXT PRIMARY KEY,
         value TEXT NOT NULL
-      );
+      )''',
+    '''
       CREATE TABLE IF NOT EXISTS boards (
         id       INTEGER PRIMARY KEY,
         title    TEXT NOT NULL DEFAULT '',
         position INTEGER NOT NULL DEFAULT 0,
         json     TEXT NOT NULL
-      );
+      )''',
+    '''
       CREATE TABLE IF NOT EXISTS board_details (
         board_id   INTEGER PRIMARY KEY,
         fetched_at TEXT NOT NULL,
         json       TEXT NOT NULL
-      );
+      )''',
+    '''
       CREATE TABLE IF NOT EXISTS stacks (
         id       INTEGER PRIMARY KEY,
         board_id INTEGER NOT NULL,
@@ -236,7 +256,8 @@ class LocalStore {
         position INTEGER NOT NULL DEFAULT 0,
         archived INTEGER NOT NULL DEFAULT 0,
         json     TEXT NOT NULL
-      );
+      )''',
+    '''
       CREATE TABLE IF NOT EXISTS cards (
         id          INTEGER PRIMARY KEY,
         board_id    INTEGER NOT NULL,
@@ -248,18 +269,21 @@ class LocalStore {
         position    INTEGER NOT NULL DEFAULT 0,
         archived    INTEGER NOT NULL DEFAULT 0,
         json        TEXT NOT NULL
-      );
+      )''',
+    '''
       CREATE TABLE IF NOT EXISTS labels (
         id       INTEGER PRIMARY KEY,
         board_id INTEGER NOT NULL,
         title    TEXT NOT NULL DEFAULT '',
         color    TEXT NOT NULL DEFAULT ''
-      );
+      )''',
+    '''
       CREATE TABLE IF NOT EXISTS card_labels (
         card_id  INTEGER NOT NULL,
         label_id INTEGER NOT NULL,
         PRIMARY KEY (card_id, label_id)
-      );
+      )''',
+    '''
       CREATE TABLE IF NOT EXISTS comments (
         card_id    INTEGER NOT NULL,
         id         INTEGER NOT NULL,
@@ -268,11 +292,13 @@ class LocalStore {
         created_at TEXT NOT NULL DEFAULT '',
         json       TEXT NOT NULL,
         PRIMARY KEY (card_id, id)
-      );
+      )''',
+    '''
       CREATE TABLE IF NOT EXISTS comment_sync (
         card_id    INTEGER PRIMARY KEY,
         fetched_at TEXT NOT NULL
-      );
+      )''',
+    '''
       CREATE TABLE IF NOT EXISTS pending_ops (
         seq        INTEGER PRIMARY KEY AUTOINCREMENT,
         method     TEXT NOT NULL,
@@ -282,43 +308,49 @@ class LocalStore {
         local_id   INTEGER,
         ocs        INTEGER NOT NULL DEFAULT 0,
         legacy     INTEGER NOT NULL DEFAULT 0
-      );
-      CREATE INDEX IF NOT EXISTS idx_stacks_board ON stacks (board_id);
-      CREATE INDEX IF NOT EXISTS idx_cards_board ON cards (board_id);
-      CREATE INDEX IF NOT EXISTS idx_cards_stack ON cards (stack_id);
-      CREATE INDEX IF NOT EXISTS idx_cards_due ON cards (due_date);
-      CREATE INDEX IF NOT EXISTS idx_pending_local ON pending_ops (local_id);
-    ''');
-  }
+      )''',
+    'CREATE INDEX IF NOT EXISTS idx_stacks_board ON stacks (board_id)',
+    'CREATE INDEX IF NOT EXISTS idx_cards_board ON cards (board_id)',
+    'CREATE INDEX IF NOT EXISTS idx_cards_stack ON cards (stack_id)',
+    'CREATE INDEX IF NOT EXISTS idx_cards_due ON cards (due_date)',
+    'CREATE INDEX IF NOT EXISTS idx_pending_local ON pending_ops (local_id)',
+  ];
 
   // --- meta ---
 
-  String? _readMeta(Database db, String key) {
-    final rows = db.select('SELECT value FROM meta WHERE key = ?', [key]);
+  Future<String?> _readMeta(DatabaseExecutor db, String key) async {
+    final rows = await db.rawQuery('SELECT value FROM meta WHERE key = ?', [
+      key,
+    ]);
     if (rows.isEmpty) return null;
     return rows.first['value'] as String?;
   }
 
-  void _writeMeta(Database db, String key, String value) {
-    db.execute(
-      'INSERT INTO meta (key, value) VALUES (?, ?) '
-      'ON CONFLICT(key) DO UPDATE SET value = excluded.value',
+  Future<void> _writeMeta(
+    DatabaseExecutor db,
+    String key,
+    String value,
+  ) async {
+    // 整行替换，不用 `ON CONFLICT`：老的系统 SQLite（Android 8 及以前）
+    // 还不支持 upsert 语法。
+    await db.rawInsert(
+      'INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)',
       [key, value],
     );
   }
 
   DateTime _dateOf(String? raw) =>
-      DateTime.tryParse(raw ?? '') ??
-      DateTime.fromMillisecondsSinceEpoch(0);
+      DateTime.tryParse(raw ?? '') ?? DateTime.fromMillisecondsSinceEpoch(0);
 
   // --- 看板清单 ---
 
   Future<CachedBoards?> readBoards() async {
     final db = await _databaseOrNull();
     if (db == null) return null;
-    final fetchedAt = _readMeta(db, 'boards_fetched_at');
+    final fetchedAt = await _readMeta(db, 'boards_fetched_at');
     if (fetchedAt == null) return null;
-    final rows = db.select('SELECT json FROM boards ORDER BY position, id');
+    final rows =
+        await db.rawQuery('SELECT json FROM boards ORDER BY position, id');
     return CachedBoards(
       boards: rows
           .map((row) => DeckBoard.fromJson(
@@ -335,26 +367,18 @@ class LocalStore {
   }) async {
     final db = await _databaseOrNull();
     if (db == null) return;
-    db.execute('BEGIN');
-    try {
-      db.execute('DELETE FROM boards');
+    final stamp = (fetchedAt ?? DateTime.now()).toIso8601String();
+    await db.transaction((txn) async {
+      await txn.execute('DELETE FROM boards');
       for (var i = 0; i < boards.length; i++) {
         final board = boards[i];
-        db.execute(
+        await txn.rawInsert(
           'INSERT INTO boards (id, title, position, json) VALUES (?, ?, ?, ?)',
           [board.id, board.title, i, jsonEncode(board.toJson())],
         );
       }
-      _writeMeta(
-        db,
-        'boards_fetched_at',
-        (fetchedAt ?? DateTime.now()).toIso8601String(),
-      );
-      db.execute('COMMIT');
-    } catch (_) {
-      db.execute('ROLLBACK');
-      rethrow;
-    }
+      await _writeMeta(txn, 'boards_fetched_at', stamp);
+    });
   }
 
   // --- 单个看板详情 ---
@@ -362,7 +386,7 @@ class LocalStore {
   Future<CachedBoard?> readBoard(int boardId) async {
     final db = await _databaseOrNull();
     if (db == null) return null;
-    final rows = db.select(
+    final rows = await db.rawQuery(
       'SELECT json, fetched_at FROM board_details WHERE board_id = ?',
       [boardId],
     );
@@ -379,29 +403,24 @@ class LocalStore {
   Future<void> writeBoard(DeckBoard board, {DateTime? fetchedAt}) async {
     final db = await _databaseOrNull();
     if (db == null) return;
-    db.execute('BEGIN');
-    try {
-      db.execute(
-        'INSERT INTO board_details (board_id, fetched_at, json) '
-        'VALUES (?, ?, ?) ON CONFLICT(board_id) DO UPDATE SET '
-        'fetched_at = excluded.fetched_at, json = excluded.json',
-        [
-          board.id,
-          (fetchedAt ?? DateTime.now()).toIso8601String(),
-          jsonEncode(board.toJson()),
-        ],
+    final stamp = (fetchedAt ?? DateTime.now()).toIso8601String();
+    await db.transaction((txn) async {
+      await txn.rawInsert(
+        'INSERT OR REPLACE INTO board_details (board_id, fetched_at, json) '
+        'VALUES (?, ?, ?)',
+        [board.id, stamp, jsonEncode(board.toJson())],
       );
-      db.execute(
+      await txn.execute(
         'DELETE FROM card_labels WHERE card_id IN '
         '(SELECT id FROM cards WHERE board_id = ?)',
         [board.id],
       );
-      db.execute('DELETE FROM cards WHERE board_id = ?', [board.id]);
-      db.execute('DELETE FROM stacks WHERE board_id = ?', [board.id]);
-      db.execute('DELETE FROM labels WHERE board_id = ?', [board.id]);
+      await txn.execute('DELETE FROM cards WHERE board_id = ?', [board.id]);
+      await txn.execute('DELETE FROM stacks WHERE board_id = ?', [board.id]);
+      await txn.execute('DELETE FROM labels WHERE board_id = ?', [board.id]);
 
       for (final label in board.labels) {
-        db.execute(
+        await txn.rawInsert(
           'INSERT OR REPLACE INTO labels (id, board_id, title, color) '
           'VALUES (?, ?, ?, ?)',
           [label.id, board.id, label.title, label.color],
@@ -410,7 +429,7 @@ class LocalStore {
       final stacks = [...board.stacks]
         ..sort((a, b) => a.order.compareTo(b.order));
       for (final stack in stacks) {
-        db.execute(
+        await txn.rawInsert(
           'INSERT OR REPLACE INTO stacks '
           '(id, board_id, title, position, archived, json) '
           'VALUES (?, ?, ?, ?, ?, ?)',
@@ -424,7 +443,7 @@ class LocalStore {
           ],
         );
         for (final card in stack.cards) {
-          db.execute(
+          await txn.rawInsert(
             'INSERT OR REPLACE INTO cards (id, board_id, stack_id, title, '
             'description, due_date, done, position, archived, json) '
             'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
@@ -442,7 +461,7 @@ class LocalStore {
             ],
           );
           for (final label in card.labels) {
-            db.execute(
+            await txn.rawInsert(
               'INSERT OR IGNORE INTO card_labels (card_id, label_id) '
               'VALUES (?, ?)',
               [card.id, label.id],
@@ -450,34 +469,27 @@ class LocalStore {
           }
         }
       }
-      db.execute('COMMIT');
-    } catch (_) {
-      db.execute('ROLLBACK');
-      rethrow;
-    }
+    });
   }
 
   Future<void> deleteBoard(int boardId) async {
     final db = await _databaseOrNull();
     if (db == null) return;
-    db.execute('BEGIN');
-    try {
-      db.execute(
+    await db.transaction((txn) async {
+      await txn.execute(
         'DELETE FROM card_labels WHERE card_id IN '
         '(SELECT id FROM cards WHERE board_id = ?)',
         [boardId],
       );
-      db.execute('DELETE FROM cards WHERE board_id = ?', [boardId]);
-      db.execute('DELETE FROM stacks WHERE board_id = ?', [boardId]);
-      db.execute('DELETE FROM labels WHERE board_id = ?', [boardId]);
-      db.execute('DELETE FROM board_details WHERE board_id = ?', [boardId]);
+      await txn.execute('DELETE FROM cards WHERE board_id = ?', [boardId]);
+      await txn.execute('DELETE FROM stacks WHERE board_id = ?', [boardId]);
+      await txn.execute('DELETE FROM labels WHERE board_id = ?', [boardId]);
+      await txn.execute('DELETE FROM board_details WHERE board_id = ?', [
+        boardId,
+      ]);
       // 看板清单里的那一行也要删，否则列表还会显示一个已经没了的看板。
-      db.execute('DELETE FROM boards WHERE id = ?', [boardId]);
-      db.execute('COMMIT');
-    } catch (_) {
-      db.execute('ROLLBACK');
-      rethrow;
-    }
+      await txn.execute('DELETE FROM boards WHERE id = ?', [boardId]);
+    });
   }
 
   // --- 查询（给搜索 / 到期视图用） ---
@@ -490,7 +502,7 @@ class LocalStore {
   }) async {
     final db = await _databaseOrNull();
     if (db == null) return const [];
-    final rows = db.select(
+    final rows = await db.rawQuery(
       'SELECT json FROM cards WHERE archived = 0 AND due_date IS NOT NULL '
       'AND due_date < ? '
       '${includeDone ? '' : 'AND done IS NULL '}'
@@ -511,8 +523,9 @@ class LocalStore {
     if (keyword.isEmpty) return const [];
     final db = await _databaseOrNull();
     if (db == null) return const [];
-    final pattern = '%${keyword.replaceAll('%', r'\%').replaceAll('_', r'\_')}%';
-    final rows = db.select(
+    final pattern =
+        '%${keyword.replaceAll('%', r'\%').replaceAll('_', r'\_')}%';
+    final rows = await db.rawQuery(
       'SELECT json FROM cards WHERE archived = 0 '
       "AND (title LIKE ? ESCAPE '\\' OR description LIKE ? ESCAPE '\\') "
       '${boardId == null ? '' : 'AND board_id = ? '}'
@@ -531,12 +544,12 @@ class LocalStore {
   Future<CachedComments?> readComments(int cardId) async {
     final db = await _databaseOrNull();
     if (db == null) return null;
-    final sync =
-        db.select('SELECT fetched_at FROM comment_sync WHERE card_id = ?', [
-      cardId,
-    ]);
+    final sync = await db.rawQuery(
+      'SELECT fetched_at FROM comment_sync WHERE card_id = ?',
+      [cardId],
+    );
     if (sync.isEmpty) return null;
-    final rows = db.select(
+    final rows = await db.rawQuery(
       'SELECT json FROM comments WHERE card_id = ? ORDER BY position, id',
       [cardId],
     );
@@ -558,12 +571,12 @@ class LocalStore {
   }) async {
     final db = await _databaseOrNull();
     if (db == null) return;
-    db.execute('BEGIN');
-    try {
-      db.execute('DELETE FROM comments WHERE card_id = ?', [cardId]);
+    final stamp = (fetchedAt ?? DateTime.now()).toIso8601String();
+    await db.transaction((txn) async {
+      await txn.execute('DELETE FROM comments WHERE card_id = ?', [cardId]);
       for (var i = 0; i < comments.length; i++) {
         final comment = comments[i];
-        db.execute(
+        await txn.rawInsert(
           'INSERT OR REPLACE INTO comments '
           '(card_id, id, position, message, created_at, json) '
           'VALUES (?, ?, ?, ?, ?, ?)',
@@ -577,16 +590,12 @@ class LocalStore {
           ],
         );
       }
-      db.execute(
-        'INSERT INTO comment_sync (card_id, fetched_at) VALUES (?, ?) '
-        'ON CONFLICT(card_id) DO UPDATE SET fetched_at = excluded.fetched_at',
-        [cardId, (fetchedAt ?? DateTime.now()).toIso8601String()],
+      await txn.rawInsert(
+        'INSERT OR REPLACE INTO comment_sync (card_id, fetched_at) '
+        'VALUES (?, ?)',
+        [cardId, stamp],
       );
-      db.execute('COMMIT');
-    } catch (_) {
-      db.execute('ROLLBACK');
-      rethrow;
-    }
+    });
   }
 
   // --- 离线操作队列 ---
@@ -594,7 +603,7 @@ class LocalStore {
   Future<List<PendingOp>> readQueue() async {
     final db = await _databaseOrNull();
     if (db == null) return const [];
-    final rows = db.select(
+    final rows = await db.rawQuery(
       'SELECT method, path, body, created_at, local_id, ocs, legacy '
       'FROM pending_ops ORDER BY seq',
     );
@@ -617,21 +626,16 @@ class LocalStore {
   Future<void> writeQueue(List<PendingOp> ops) async {
     final db = await _databaseOrNull();
     if (db == null) return;
-    db.execute('BEGIN');
-    try {
-      db.execute('DELETE FROM pending_ops');
+    await db.transaction((txn) async {
+      await txn.execute('DELETE FROM pending_ops');
       for (final op in ops) {
-        _insertOp(db, op);
+        await _insertOp(txn, op);
       }
-      db.execute('COMMIT');
-    } catch (_) {
-      db.execute('ROLLBACK');
-      rethrow;
-    }
+    });
   }
 
-  void _insertOp(Database db, PendingOp op) {
-    db.execute(
+  Future<void> _insertOp(DatabaseExecutor db, PendingOp op) async {
+    await db.rawInsert(
       'INSERT INTO pending_ops '
       '(method, path, body, created_at, local_id, ocs, legacy) '
       'VALUES (?, ?, ?, ?, ?, ?, ?)',
@@ -650,8 +654,8 @@ class LocalStore {
   Future<int> enqueue(PendingOp op) async {
     final db = await _databaseOrNull();
     if (db == null) return 0;
-    _insertOp(db, op);
-    final rows = db.select('SELECT COUNT(*) AS n FROM pending_ops');
+    await _insertOp(db, op);
+    final rows = await db.rawQuery('SELECT COUNT(*) AS n FROM pending_ops');
     return (rows.first['n'] as int?) ?? 0;
   }
 
@@ -659,7 +663,7 @@ class LocalStore {
   Future<PendingOp?> findQueuedCreate(int localId) async {
     final db = await _databaseOrNull();
     if (db == null) return null;
-    final rows = db.select(
+    final rows = await db.rawQuery(
       'SELECT method, path, body, created_at, local_id, ocs, legacy '
       'FROM pending_ops WHERE local_id = ? ORDER BY seq LIMIT 1',
       [localId],
@@ -670,8 +674,9 @@ class LocalStore {
     return PendingOp(
       method: row['method'] as String,
       path: row['path'] as String,
-      body:
-          body == null ? null : Map<String, dynamic>.from(jsonDecode(body) as Map),
+      body: body == null
+          ? null
+          : Map<String, dynamic>.from(jsonDecode(body) as Map),
       createdAt: _dateOf(row['created_at'] as String?),
       localId: row['local_id'] as int?,
       ocs: (row['ocs'] as int) == 1,
@@ -699,7 +704,7 @@ class LocalStore {
       args.add(jsonEncode(body));
     }
     args.add(localId);
-    db.execute(
+    await db.execute(
       'UPDATE pending_ops SET ${sets.join(', ')} WHERE local_id = ?',
       args,
     );
@@ -709,27 +714,28 @@ class LocalStore {
   Future<void> dropQueuedCreate(int localId) async {
     final db = await _databaseOrNull();
     if (db == null) return;
-    db.execute('DELETE FROM pending_ops WHERE local_id = ?', [localId]);
+    await db.execute('DELETE FROM pending_ops WHERE local_id = ?', [localId]);
   }
 
   Future<void> clearQueue() async {
     final db = await _databaseOrNull();
     if (db == null) return;
-    db.execute('DELETE FROM pending_ops');
+    await db.execute('DELETE FROM pending_ops');
   }
 
   /// 切账号 / 退出登录时清干净这个账号的副本。
   Future<void> wipe() async {
-    close();
+    await close();
     final dir = await _dir();
     if (await dir.exists()) await dir.delete(recursive: true);
     _root = null;
   }
 
   /// 释放连接（切账号、测试收尾、迁移前都要调）。
-  void close() {
-    _db?.dispose();
+  Future<void> close() async {
+    final db = _db;
     _db = null;
+    await db?.close();
   }
 }
 
@@ -787,8 +793,7 @@ Future<List<String>> importLegacyJsonCache(Directory dir) async {
         }
         continue;
       }
-      final commentsMatch =
-          RegExp(r'^comments-(\d+)\.json$').firstMatch(name);
+      final commentsMatch = RegExp(r'^comments-(\d+)\.json$').firstMatch(name);
       if (commentsMatch != null && !await _retired(entry)) {
         final cardId = int.parse(commentsMatch.group(1)!);
         try {
@@ -832,15 +837,14 @@ Future<List<String>> importLegacyJsonCache(Directory dir) async {
       }
     }
   } finally {
-    store.close();
+    await store.close();
   }
   return warnings;
 }
 
 Future<bool> _exists(File file) async => file.exists();
 
-Future<bool> _retired(File file) async =>
-    File('${file.path}.bak').exists();
+Future<bool> _retired(File file) async => File('${file.path}.bak').exists();
 
 /// 导入完就改名，别让下次启动重复导入；文件本身留着，出问题还能人工捞。
 Future<void> _retire(File file) async {

@@ -24,9 +24,10 @@ flutter build apk --release         # 产物在 build/app/outputs/flutter-apk/
 
 - `lib/src/core/platform.dart` 是平台判定的唯一入口。托盘、窗口尺寸持久化、自更新
   这些只在桌面存在的功能，都要先问 `isDesktopPlatform`，别直接调 `window_manager`。
-- 本地缓存用系统自带的 `libsqlite3.so`（`sqlite3` 包的默认行为），没有随包带库。
-  如果哪天 Android 上也拿不到这个库，再加 `sqlite3_flutter_libs`——但那会给 macOS
-  带进一个 CocoaPods 依赖，改之前先确认 pod 源可用。
+- 本地缓存：Android / iOS 走系统 SQLite（`sqflite` 平台通道），桌面与测试走
+  `sqflite_common_ffi`。APK 里不带 `libsqlite3.so`，F-Droid 的源码构建与二进制扫描
+  都能过；也正因为用的是系统库，SQL 要保持兼容老版本（别用 `ON CONFLICT ... DO UPDATE`
+  这类 3.24 以后才有的语法，用 `INSERT OR REPLACE`）。
 - 清单里开了 `usesCleartextTraffic`，因为自建 Nextcloud 常在内网 `http://` 上。
 - Release APK 现在用调试签名（`signingConfig = debug`），只够自己装；上架或正式分发
   请补一份 keystore 并在 `android/app/build.gradle` 里换掉。
@@ -115,12 +116,11 @@ DeckDataProvider      boot 阶段跑沙盒搬迁 + 数据版本迁移，报告�
   不用把全部看板读进内存；
 - WAL 模式下进程被杀不会写坏库，排版（migrate schema）走 `PRAGMA user_version`。
 
-库结构版本在 `LocalStore.schemaVersion`（当前 1），加字段就在 `_migrateSchema` 里补
+库结构版本在 `LocalStore.schemaVersion`（当前 1），加字段就在 `_upgradeSchema` 里补
 `ALTER TABLE` 并把版本加一，别改 `_createSchema` 的历史定义。
 
-macOS / Linux 直接链系统自带的 libsqlite3；Windows 与移动端需要随包带库，
-届时把 `sqlite3_flutter_libs` 加回来（它带一个 CocoaPods 依赖，国内拉 CDN 容易挂，
-所以先不加）。
+macOS / Linux 走 `sqflite_common_ffi`，同样读系统自带的 libsqlite3，不随包带库；
+Windows 的 FFI 需要一份 `sqlite3.dll`，那天再说。
 
 加新迁移的规矩：
 

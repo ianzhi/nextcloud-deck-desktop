@@ -127,7 +127,7 @@ void main() {
       expect(await File('${accountDir.path}/queue.json.bak').exists(), isTrue);
       final store = LocalStore(accountId: accountDir.path, root: accountDir);
       final ops = await store.readQueue();
-      store.close();
+      await store.close();
       expect(ops.single.path, '/boards/1/stacks/2/cards/3');
       expect(ops.single.body!['title'], '离线改的标题');
 

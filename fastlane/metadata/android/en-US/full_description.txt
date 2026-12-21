@@ -1,0 +1,19 @@
+An unofficial client for Nextcloud Deck, built with Flutter.
+
+It follows Deck's own data model — Board → Stack → Card → Label — and adds no extra task
+methodology and no invented views like "Today" or "Inbox". If you know the Deck web app, you
+already know this client; it is just faster, works offline, and does not need a browser tab.
+
+Features:
+• Boards: list, switch, create, rename, recolor, delete, archive, open in browser
+• Stacks: horizontal layout, drag to reorder, create, rename, archive, delete
+• Cards: create as you type, drag across stacks, edit title, description, due date, color,
+  labels and stack; archive, delete, open in browser
+• Card detail with four tabs: details, attachments, comments, activity
+• Login Flow v2: authorize once in the browser and the server hands out the app password
+• Multiple accounts, each remembering its last board
+• Local-first: cache and outgoing writes share one SQLite database, so nothing is lost offline;
+  boards render from cache first, then refresh from the network
+• Dark, light or follow-system theme; Chinese and English UI
+
+This is a community client, not affiliated with Nextcloud.

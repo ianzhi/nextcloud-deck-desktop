@@ -1,0 +1,3 @@
+First public build of the Android client: boards, stacks, cards with drag and drop, labels,
+comments and attachments, offline cache with a write queue, multiple accounts, Login Flow v2,
+dark mode, and a Chinese/English UI.
