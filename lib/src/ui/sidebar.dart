@@ -10,6 +10,7 @@ import '../i18n/strings_scope.dart';
 import '../state/providers.dart';
 import 'avatar.dart';
 import 'theme.dart';
+import 'responsive.dart';
 import 'widgets.dart';
 import 'design/components.dart';
 
@@ -172,8 +173,11 @@ class _SidebarState extends ConsumerState<Sidebar> {
               },
             ),
           ),
-          const Divider(height: 1),
-          const AccountSwitcher(),
+          // 窄屏的抽屉只是看板列表：账号在「我的」里，这里不必再放一份。
+          if (!isCompactWidth(context)) ...[
+            const Divider(height: 1),
+            const AccountSwitcher(),
+          ],
         ],
       ),
     );

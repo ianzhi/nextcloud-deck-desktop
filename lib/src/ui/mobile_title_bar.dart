@@ -241,14 +241,24 @@ class TitleBarAction extends StatelessWidget {
     required this.icon,
     required this.tooltip,
     required this.onTap,
+    this.color,
   });
 
   final IconData icon;
   final String tooltip;
   final VoidCallback onTap;
 
+  /// 主色图标（如唤出抽屉的菜单键），默认用次要文字色。
+  final Color? color;
+
   @override
   Widget build(BuildContext context) {
-    return IconBtn(icon: icon, tooltip: tooltip, onTap: onTap, size: 24);
+    return IconBtn(
+      icon: icon,
+      tooltip: tooltip,
+      onTap: onTap,
+      size: 24,
+      color: color,
+    );
   }
 }

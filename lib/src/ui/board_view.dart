@@ -36,6 +36,7 @@ class BoardView extends ConsumerWidget {
           leading: TitleBarAction(
             icon: Icons.menu,
             tooltip: context.s.boards,
+            color: DeckPalette.text,
             onTap: () => ref.read(sidebarDrawerProvider.notifier).state =
                 !ref.read(sidebarDrawerProvider),
           ),
@@ -56,6 +57,11 @@ class BoardView extends ConsumerWidget {
           icon: Icons.dashboard_customize_outlined,
           title: context.s.selectBoard,
           detail: context.s.selectBoardHint,
+          action: PrimaryButton(
+            label: context.s.boards,
+            dense: true,
+            onTap: () => ref.read(sidebarDrawerProvider.notifier).state = true,
+          ),
         ),
       );
     }
@@ -131,6 +137,7 @@ class _BoardBody extends ConsumerWidget {
             leading: TitleBarAction(
               icon: Icons.menu,
               tooltip: context.s.boards,
+              color: DeckPalette.text,
               onTap: () => ref.read(sidebarDrawerProvider.notifier).state =
                   !ref.read(sidebarDrawerProvider),
             ),
