@@ -123,6 +123,16 @@ class DeckShell extends ConsumerWidget {
       showCardSearch(context, ref);
     });
 
+    // 看板清单变一次（启动、刷新、同步完）就重排一次到期提醒。
+    // 只在登录状态下做，否则没有 localStore 可读。
+    ref.listen(boardsProvider, (previous, next) {
+      if (!next.hasValue) return;
+      if (!(ref.read(settingsProvider).valueOrNull?.hasAccounts ?? false)) {
+        return;
+      }
+      ref.read(dueReminderServiceProvider).scheduleSync();
+    });
+
     ref.listen<int>(quickAddRequestProvider, (previous, next) {
       if (previous == next) return;
       if (!(ref.read(settingsProvider).valueOrNull?.hasAccounts ?? false)) {

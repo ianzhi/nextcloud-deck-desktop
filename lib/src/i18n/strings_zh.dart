@@ -109,7 +109,7 @@ class ZhStrings extends DeckStrings {
   @override
   String deleteBoardTitle(String board) => '删除看板「$board」？';
   @override
-  String get deleteBoardDetail => '看板里的所有列和卡片都会一起删除，无法撤销。';
+  String get deleteBoardDetail => '看板会移入服务器回收站，之后可以从侧栏的「看板回收站」恢复。';
   @override
   String deleteStackTitle(String stack) => '删除列「$stack」？';
   @override
@@ -132,6 +132,24 @@ class ZhStrings extends DeckStrings {
   String get archivedCardsEmpty => '这个看板里没有已归档的卡片。';
   @override
   String get restore => '恢复';
+  @override
+  String get boardTrash => '看板回收站';
+  @override
+  String get boardTrashEmpty => '回收站是空的';
+  @override
+  String get boardTrashEmptyHint => '删掉的看板会先放在这里，可以直接恢复。';
+  @override
+  String deletedAt(String when) => '删除于 $when';
+  @override
+  String dueReminderBody(String board, String stack) => '$board · $stack';
+  @override
+  String get remindersSection => '到期提醒';
+  @override
+  String get remindersHint => '在卡片到期日发本地通知；只选了日期的卡片在当天 9:00 提醒。';
+  @override
+  String get remindersEnabled => '开启到期提醒';
+  @override
+  String get remindersDenied => '系统没有授予通知权限，可以在系统设置里手动打开。';
   @override
   String get searchTitle => '搜索卡片';
   @override

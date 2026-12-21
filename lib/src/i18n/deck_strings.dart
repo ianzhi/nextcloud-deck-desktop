@@ -100,6 +100,15 @@ abstract class DeckStrings {
   String get archivedCards;
   String get archivedCardsEmpty;
   String get restore;
+  String get boardTrash;
+  String get boardTrashEmpty;
+  String get boardTrashEmptyHint;
+  String deletedAt(String when);
+  String dueReminderBody(String board, String stack);
+  String get remindersSection;
+  String get remindersHint;
+  String get remindersEnabled;
+  String get remindersDenied;
   String get searchTitle;
   String get viewColumns;
   String get viewDue;

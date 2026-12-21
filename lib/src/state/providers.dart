@@ -10,11 +10,13 @@ import '../core/config.dart';
 import '../di/deck_kernel.dart';
 import '../core/deck_client.dart';
 import '../i18n/deck_strings.dart';
+import '../core/local_reminders.dart';
 import '../core/local_store.dart';
 import 'conflicts.dart';
 import '../core/login_flow.dart';
 import '../core/models.dart';
 import '../core/nextcloud_files.dart';
+import '../core/reminders.dart';
 
 /// 应用内核：服务容器 + 服务提供者。
 ///
@@ -64,6 +66,97 @@ final filesBrowserProvider = Provider<NextcloudFiles?>((ref) {
 });
 
 /// 当前账号的本地副本（看板缓存 + 离线队列）。切账号自动换目录。
+/// 系统通知调度器。浏览器/Windows 等没有实现的平台是 null。
+final reminderSchedulerProvider =
+    Provider<ReminderScheduler?>((ref) => createReminderScheduler());
+
+/// 把缓存里有到期日的卡片排成系统通知。
+///
+/// 触发点很朴素：看板清单变一次（启动、刷新、同步完）就整体重排一次，
+/// 新旧提醒全量替换，所以不会出现删了卡片还在响、或者同一张卡排两条。
+class DueReminderService {
+  DueReminderService(this._ref);
+
+  final Ref _ref;
+  Timer? _debounce;
+  bool _running = false;
+  bool _dirty = false;
+
+  ReminderScheduler? get _scheduler => _ref.read(reminderSchedulerProvider);
+
+  /// 攒一下再排：启动时缓存和网络会连着触发两三次。
+  void scheduleSync({Duration delay = const Duration(seconds: 3)}) {
+    // 没实现通知的平台（测试、Web、Windows）连定时器都别留。
+    if (_scheduler == null) return;
+    _debounce?.cancel();
+    _debounce = Timer(delay, () => unawaited(sync()));
+  }
+
+  Future<void> sync({bool askPermission = false}) async {
+    if (_running) {
+      _dirty = true;
+      return;
+    }
+    _running = true;
+    try {
+      await _syncOnce(askPermission: askPermission);
+    } catch (_) {
+      // 通知只是锦上添花：插件不可用（测试、Web、权限异常）时绝不能让
+      // 同步流程跟着挂掉。
+    } finally {
+      _running = false;
+      if (_dirty) {
+        _dirty = false;
+        unawaited(sync(askPermission: askPermission));
+      }
+    }
+  }
+
+  Future<void> _syncOnce({required bool askPermission}) async {
+    final scheduler = _scheduler;
+    if (scheduler == null) return;
+
+    final settings = await _ref.read(settingsProvider.future);
+    final store = _ref.read(localStoreProvider);
+    if (!settings.dueReminders || store == null) {
+      await scheduler.cancelAll();
+      return;
+    }
+
+    final boards = <DeckBoard>[];
+    final cached = await store.readBoards();
+    for (final entry in cached?.boards ?? const <DeckBoard>[]) {
+      final board = await store.readBoard(entry.id);
+      if (board != null) boards.add(board.board);
+    }
+
+    final strings = DeckStrings.current;
+    final reminders = collectDueReminders(
+      boards,
+      now: DateTime.now(),
+      bodyOf: (board, stack) =>
+          strings.dueReminderBody(board.title, stack.title),
+    );
+    if (reminders.isEmpty) {
+      await scheduler.cancelAll();
+      return;
+    }
+    if (askPermission && !await scheduler.requestPermission()) {
+      // 拒绝了就什么都别排，免得每次启动都白跑一趟。
+      return;
+    }
+    await scheduler.replaceAll(reminders);
+  }
+
+  void dispose() => _debounce?.cancel();
+}
+
+final dueReminderServiceProvider = Provider<DueReminderService>((ref) {
+  final service = DueReminderService(ref);
+  ref.onDispose(service.dispose);
+  return service;
+});
+
 final localStoreProvider = Provider<LocalStore?>((ref) {
   final account = ref.watch(activeAccountProvider);
   if (account == null) return null;
@@ -685,6 +778,25 @@ class AccountActions {
     await _save(settings.copyWith(textSize: size));
   }
 
+  /// 到期提醒开关。打开时顺便申请通知权限并立刻重排一次。
+  Future<bool> setDueReminders(bool enabled) async {
+    final settings = await _load();
+    if (settings.dueReminders == enabled) return true;
+    await _save(settings.copyWith(dueReminders: enabled));
+    final scheduler = _ref.read(reminderSchedulerProvider);
+    if (!enabled) {
+      await scheduler?.cancelAll();
+      return true;
+    }
+    final granted = await scheduler?.requestPermission() ?? false;
+    if (!granted) {
+      await _save(settings.copyWith(dueReminders: false));
+      return false;
+    }
+    await _ref.read(dueReminderServiceProvider).sync();
+    return true;
+  }
+
   /// 记下这个账号最后看的看板，下次切换回来直接回到同一块。
   Future<void> rememberBoard(String accountId, int? boardId) async {
     final settings = await _load();
@@ -921,6 +1033,16 @@ class DeckActions {
     }
     _ref.invalidate(boardsProvider);
     _ref.invalidate(boardProvider);
+    return true;
+  }
+
+  /// 从回收站恢复一块看板。
+  ///
+  /// 恢复后清单要重拉：服务端那块板的 stacks 还都在，但本地缓存早被删掉了。
+  Future<bool> restoreBoard(DeckBoard board) async {
+    final ok = await _remote((c) => c.restoreBoard(board.id));
+    if (!ok) return false;
+    _ref.invalidate(boardsProvider);
     return true;
   }
 

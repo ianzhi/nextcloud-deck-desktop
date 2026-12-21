@@ -189,6 +189,7 @@ class DeckSettings {
     this.themeMode = DeckThemeMode.system,
     this.language = DeckLanguage.system,
     this.textSize = DeckTextSize.system,
+    this.dueReminders = true,
   });
 
   final List<DeckAccount> accounts;
@@ -203,6 +204,9 @@ class DeckSettings {
   /// 文字大小偏好，默认跟随系统。
   final DeckTextSize textSize;
 
+  /// 到期提醒（本地通知）开关。默认开，用户拒绝系统权限时由界面关掉。
+  final bool dueReminders;
+
   bool get hasAccounts => accounts.isNotEmpty;
 
   @override
@@ -213,11 +217,17 @@ class DeckSettings {
           themeMode == other.themeMode &&
           language == other.language &&
           textSize == other.textSize &&
+          dueReminders == other.dueReminders &&
           _listEquals(accounts, other.accounts);
 
   @override
   int get hashCode => Object.hash(
-      activeAccountId, themeMode, language, textSize, Object.hashAll(accounts));
+      activeAccountId,
+      themeMode,
+      language,
+      textSize,
+      dueReminders,
+      Object.hashAll(accounts));
 
   /// 当前账号；activeAccountId 失效时退回第一个，避免界面空掉。
   DeckAccount? get active {
@@ -234,6 +244,7 @@ class DeckSettings {
     DeckThemeMode? themeMode,
     DeckLanguage? language,
     DeckTextSize? textSize,
+    bool? dueReminders,
   }) =>
       DeckSettings(
         accounts: accounts ?? this.accounts,
@@ -241,6 +252,7 @@ class DeckSettings {
         themeMode: themeMode ?? this.themeMode,
         language: language ?? this.language,
         textSize: textSize ?? this.textSize,
+        dueReminders: dueReminders ?? this.dueReminders,
       );
 
   /// 同 id 则替换，否则追加。
@@ -262,6 +274,7 @@ class DeckSettings {
       themeMode: themeMode,
       language: language,
       textSize: textSize,
+      dueReminders: dueReminders,
     );
   }
 
@@ -277,6 +290,7 @@ class DeckSettings {
       themeMode: themeMode,
       language: language,
       textSize: textSize,
+      dueReminders: dueReminders,
     );
   }
 
@@ -288,6 +302,7 @@ class DeckSettings {
         'themeMode': themeMode.id,
         'language': language.id,
         'textSize': textSize.id,
+        'dueReminders': dueReminders,
       };
 
   factory DeckSettings.fromJson(Map<String, dynamic> json) {
@@ -306,6 +321,7 @@ class DeckSettings {
       themeMode: DeckThemeMode.fromId(json['themeMode'] as String?),
       language: DeckLanguage.fromId(json['language'] as String?),
       textSize: DeckTextSize.fromId(json['textSize'] as String?),
+      dueReminders: json['dueReminders'] as bool? ?? true,
     );
   }
 }

@@ -9,6 +9,7 @@ import '../core/models.dart';
 import '../i18n/strings_scope.dart';
 import '../state/providers.dart';
 import 'avatar.dart';
+import 'board_trash.dart';
 import 'theme.dart';
 import 'responsive.dart';
 import 'widgets.dart';
@@ -103,6 +104,11 @@ class _SidebarState extends ConsumerState<Sidebar> {
                   orElse: () => const SizedBox.shrink(),
                 ),
                 const Spacer(),
+                IconBtn(
+                  icon: Icons.delete_outline,
+                  tooltip: context.s.boardTrash,
+                  onTap: () => showBoardTrash(context),
+                ),
                 IconBtn(
                   icon: Icons.refresh,
                   tooltip: context.s.refreshBoards,

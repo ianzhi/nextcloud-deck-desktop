@@ -238,6 +238,36 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                   ),
                 ],
               ),
+              DeckSection(
+                title: context.s.remindersSection,
+                description: context.s.remindersHint,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          context.s.remindersEnabled,
+                          style: TextStyle(
+                              fontSize: DeckType.body, color: DeckPalette.text),
+                        ),
+                      ),
+                      Switch.adaptive(
+                        value: settings?.dueReminders ?? true,
+                        onChanged: (enabled) async {
+                          final ok = await ref
+                              .read(accountActionsProvider)
+                              .setDueReminders(enabled);
+                          if (ok || !enabled || !context.mounted) return;
+                          // 权限被拒：开关会自己弹回去，这里说清楚为什么。
+                          ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+                            SnackBar(content: Text(context.s.remindersDenied)),
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+                ],
+              ),
               if (isDesktopPlatform) const UpdateSection(),
             ],
           ),

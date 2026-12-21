@@ -187,6 +187,31 @@ class DeckClient {
     return boards;
   }
 
+  /// 回收站里的看板。
+  ///
+  /// 和 [fetchBoards] 同一个接口的另一半：`DELETE /boards/{id}` 只是打上
+  /// `deletedAt`，这些记录仍然会随 `/boards` 一起返回，只是被上面过滤掉了。
+  Future<List<DeckBoard>> fetchDeletedBoards() async {
+    final data = await _get('/boards');
+    final boards = _asList(data)
+        .map(_asMap)
+        .where((m) {
+          final deleted = m['deletedAt'];
+          return deleted != null && deleted != 0 && deleted != '0';
+        })
+        .map((m) => DeckBoard.fromJson(m, withStacks: false))
+        .toList()
+      // 最近删的排前面，方便找回刚手滑删掉的那块。
+      ..sort((a, b) => (b.deletedAt ?? DateTime(0))
+          .compareTo(a.deletedAt ?? DateTime(0)));
+    return boards;
+  }
+
+  /// 撤销删除（服务端 `board_api#undo_delete`）。
+  Future<void> restoreBoard(int boardId) async {
+    await _post('/boards/$boardId/undo_delete');
+  }
+
   /// 看板详情。
   ///
   /// 注意：Deck 的 `GET /boards/{id}` **只返回看板元数据**（title / color /

@@ -1,0 +1,75 @@
+// SPDX-FileCopyrightText: 2026 Ian Zhi
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import 'models.dart';
+
+/// 一条要排进系统的到期提醒。
+///
+/// 纯数据，不碰平台通道：怎么收集（[collectDueReminders]）和怎么发出去
+/// （[ReminderScheduler] 的实现）是两件事，前者可以单测。
+class DueReminder {
+  const DueReminder({
+    required this.id,
+    required this.title,
+    required this.body,
+    required this.at,
+  });
+
+  /// 系统通知 id：直接用卡片 id，服务端全局唯一，重排时同一张卡不会重复提醒。
+  final int id;
+  final String title;
+  final String body;
+
+  /// 触发时刻（本地时区）。已经过去的不会被收集。
+  final DateTime at;
+}
+
+/// 把看板里所有「有到期日、还没完成」的卡片摊成待排的提醒。
+///
+/// Deck 的到期日经常只选日期（服务端存成 UTC 零点），直接按零点提醒会在
+/// 半夜响，所以只带日期的统一挪到当天早上 [morningHour] 点。
+List<DueReminder> collectDueReminders(
+  Iterable<DeckBoard> boards, {
+  required DateTime now,
+  int horizonDays = 30,
+  int morningHour = 9,
+  String Function(DeckBoard board, DeckStack stack)? bodyOf,
+}) {
+  final horizon = now.add(Duration(days: horizonDays));
+  final byId = <int, DueReminder>{};
+  for (final board in boards) {
+    if (board.deletedAt != null) continue;
+    for (final stack in board.stacks) {
+      if (stack.archived) continue;
+      for (final card in stack.cards) {
+        final due = card.dueDate;
+        if (due == null || card.done != null || card.archived) continue;
+        final local = due.toLocal();
+        final at = (local.hour == 0 && local.minute == 0)
+            ? DateTime(local.year, local.month, local.day, morningHour)
+            : local;
+        if (!at.isAfter(now) || at.isAfter(horizon)) continue;
+        byId[card.id] = DueReminder(
+          id: card.id,
+          title: card.title,
+          body: bodyOf?.call(board, stack) ?? board.title,
+          at: at,
+        );
+      }
+    }
+  }
+  final list = byId.values.toList()..sort((a, b) => a.at.compareTo(b.at));
+  return list;
+}
+
+/// 平台通知的抽象：桌面和手机上实现不同，测试里直接换成假的。
+abstract class ReminderScheduler {
+  /// 申请通知权限。用户拒绝时返回 false，调用方据此把开关关掉。
+  Future<bool> requestPermission();
+
+  /// 用给定的一批提醒整体替换系统里已排的（先全清再重排）。
+  Future<void> replaceAll(List<DueReminder> reminders);
+
+  /// 清掉所有已排的提醒（关掉开关、退出登录时用）。
+  Future<void> cancelAll();
+}

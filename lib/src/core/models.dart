@@ -371,12 +371,17 @@ class DeckBoard {
     this.archived = false,
     this.labels = const [],
     this.stacks = const [],
+    this.deletedAt,
   });
 
   final int id;
   final String title;
   final String color;
   final bool archived;
+
+  /// Deck 删看板是软删除，`deletedAt` 有值就表示它躺在服务器回收站里。
+  /// 正常清单里的看板恒为 null。
+  final DateTime? deletedAt;
   final List<DeckLabel> labels;
   final List<DeckStack> stacks;
 
@@ -417,6 +422,8 @@ class DeckBoard {
         'title': title,
         'color': color,
         'archived': archived,
+        if (deletedAt != null)
+          'deletedAt': deletedAt!.millisecondsSinceEpoch ~/ 1000,
         'labels': labels.map((l) => l.toJson()).toList(),
         'stacks': stacks.map((s) => s.toJson()).toList(),
       };
@@ -424,11 +431,19 @@ class DeckBoard {
   factory DeckBoard.fromJson(Map<String, dynamic> json,
       {bool withStacks = true}) {
     final id = (json['id'] as num?)?.toInt() ?? 0;
+    // 服务端给的是整数秒，但不同版本/序列化下可能是字符串，都认。
+    final rawDeleted = json['deletedAt'];
+    final deleted = rawDeleted is num
+        ? rawDeleted.toInt()
+        : int.tryParse('${rawDeleted ?? ''}') ?? 0;
     return DeckBoard(
       id: id,
       title: json['title'] as String? ?? '',
       color: json['color'] as String? ?? '',
       archived: _asBool(json['archived']),
+      deletedAt: deleted > 0
+          ? DateTime.fromMillisecondsSinceEpoch(deleted * 1000)
+          : null,
       labels: (json['labels'] as List?)
               ?.whereType<Map>()
               .map((e) => DeckLabel.fromJson(Map<String, dynamic>.from(e)))

@@ -543,6 +543,38 @@ class MeAppearancePage extends ConsumerWidget {
               color: DeckPalette.faint,
               height: 1.55),
         ),
+        const SizedBox(height: 22),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                context.s.remindersEnabled,
+                style: TextStyle(
+                    fontSize: DeckType.body, color: DeckPalette.text),
+              ),
+            ),
+            Switch.adaptive(
+              value: settings?.dueReminders ?? true,
+              onChanged: (enabled) async {
+                final ok = await ref
+                    .read(accountActionsProvider)
+                    .setDueReminders(enabled);
+                if (ok || !enabled || !context.mounted) return;
+                ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+                  SnackBar(content: Text(context.s.remindersDenied)),
+                );
+              },
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        Text(
+          context.s.remindersHint,
+          style: TextStyle(
+              fontSize: DeckType.caption,
+              color: DeckPalette.faint,
+              height: 1.55),
+        ),
       ],
     );
   }

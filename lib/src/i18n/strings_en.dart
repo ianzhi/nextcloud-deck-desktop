@@ -120,7 +120,7 @@ class EnStrings extends DeckStrings {
   String deleteBoardTitle(String board) => 'Delete board "$board"?';
   @override
   String get deleteBoardDetail =>
-      'Every column and card on this board is deleted. This cannot be undone.';
+      'The board moves to the server trash and can be restored later from "Board trash" in the sidebar.';
   @override
   String deleteStackTitle(String stack) => 'Delete column "$stack"?';
   @override
@@ -146,6 +146,27 @@ class EnStrings extends DeckStrings {
   String get archivedCardsEmpty => 'No archived cards in this board.';
   @override
   String get restore => 'Restore';
+  @override
+  String get boardTrash => 'Board trash';
+  @override
+  String get boardTrashEmpty => 'Trash is empty';
+  @override
+  String get boardTrashEmptyHint =>
+      'Deleted boards stay here for a while and can be restored.';
+  @override
+  String deletedAt(String when) => 'Deleted $when';
+  @override
+  String dueReminderBody(String board, String stack) => '$board · $stack';
+  @override
+  String get remindersSection => 'Due reminders';
+  @override
+  String get remindersHint =>
+      'Local notifications on the due date. Cards with a date only fire at 9:00 that day.';
+  @override
+  String get remindersEnabled => 'Enable due reminders';
+  @override
+  String get remindersDenied =>
+      'Notification permission is off; enable it in system settings.';
   @override
   String get searchTitle => 'Search cards';
   @override

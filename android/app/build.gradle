@@ -25,12 +25,15 @@ if (flutterVersionName == null) {
 
 android {
     namespace = "com.ianzhi.flutter_nc_deck"
-    compileSdk = flutter.compileSdkVersion
+    // flutter_local_notifications 19 需要 35。
+    compileSdk = 35
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_1_8
-        targetCompatibility = JavaVersion.VERSION_1_8
+        // flutter_local_notifications 用 java.time，必须开 desugaring。
+        coreLibraryDesugaringEnabled = true
+        sourceCompatibility = JavaVersion.VERSION_11
+        targetCompatibility = JavaVersion.VERSION_11
     }
 
     defaultConfig {
@@ -49,6 +52,10 @@ android {
             signingConfig = signingConfigs.debug
         }
     }
+}
+
+dependencies {
+    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'
 }
 
 flutter {
