@@ -135,6 +135,30 @@ class ZhStrings extends DeckStrings {
   @override
   String get searchTitle => '搜索卡片';
   @override
+  String get viewColumns => '看板';
+  @override
+  String get viewDue => '到期';
+  @override
+  String get filterLabels => '标签';
+  @override
+  String get filterAssignees => '负责人';
+  @override
+  String get filterClear => '清除筛选';
+  @override
+  String get dueOverdue => '已逾期';
+  @override
+  String get dueToday => '今天';
+  @override
+  String get dueTomorrow => '明天';
+  @override
+  String get dueThisWeek => '本周内';
+  @override
+  String get dueLater => '更晚';
+  @override
+  String get dueNoDate => '没有到期日';
+  @override
+  String get dueEmpty => '没有符合条件的卡片。';
+  @override
   String get searchHint => '搜索标题和描述';
   @override
   String get searchEmptyHint => '输入关键字，搜到的卡片会按看板分组列出来。';

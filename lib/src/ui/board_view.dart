@@ -13,7 +13,9 @@ import '../core/models.dart';
 import '../i18n/deck_strings.dart';
 import '../i18n/strings_scope.dart';
 import '../state/providers.dart';
+import 'board_filters.dart';
 import 'card_detail.dart';
+import 'due_view.dart';
 import 'dialogs.dart';
 import 'search_sheet.dart';
 import 'mobile_title_bar.dart';
@@ -145,6 +147,21 @@ class _BoardBody extends ConsumerWidget {
             ),
             actions: [
               TitleBarAction(
+                icon: ref.watch(boardViewModeProvider) == BoardViewMode.due
+                    ? Icons.view_column_outlined
+                    : Icons.event_note_outlined,
+                tooltip: ref.watch(boardViewModeProvider) == BoardViewMode.due
+                    ? context.s.viewColumns
+                    : context.s.viewDue,
+                onTap: () {
+                  final next =
+                      ref.read(boardViewModeProvider) == BoardViewMode.due
+                          ? BoardViewMode.columns
+                          : BoardViewMode.due;
+                  ref.read(boardViewModeProvider.notifier).state = next;
+                },
+              ),
+              TitleBarAction(
                 icon: Icons.search,
                 tooltip: context.s.searchTitle,
                 onTap: () => showCardSearch(context, ref),
@@ -181,19 +198,23 @@ class _BoardBody extends ConsumerWidget {
             ],
           ),
           const _SyncBar(),
+          if (ref.watch(boardViewModeProvider) == BoardViewMode.columns)
+            BoardFilterBar(board: board),
           Expanded(
-            child: stacks.isEmpty
-                ? EmptyHint(
-                    icon: Icons.view_column_outlined,
-                    title: context.s.noStacks,
-                    detail: context.s.noStacksHint,
-                    action: PrimaryButton(
-                      label: context.s.newStack,
-                      dense: true,
-                      onTap: () => _newStack(context, ref, board),
-                    ),
-                  )
-                : _StackRail(board: board),
+            child: ref.watch(boardViewModeProvider) == BoardViewMode.due
+                ? DueView(board: board)
+                : stacks.isEmpty
+                    ? EmptyHint(
+                        icon: Icons.view_column_outlined,
+                        title: context.s.noStacks,
+                        detail: context.s.noStacksHint,
+                        action: PrimaryButton(
+                          label: context.s.newStack,
+                          dense: true,
+                          onTap: () => _newStack(context, ref, board),
+                        ),
+                      )
+                    : _StackRail(board: board),
           ),
           if (selectedCards.isNotEmpty) _SelectionBar(board: board),
         ],
@@ -251,6 +272,21 @@ class _BoardBody extends ConsumerWidget {
               ],
               const Spacer(),
               IconBtn(
+                icon: ref.watch(boardViewModeProvider) == BoardViewMode.due
+                    ? Icons.view_column_outlined
+                    : Icons.event_note_outlined,
+                tooltip: ref.watch(boardViewModeProvider) == BoardViewMode.due
+                    ? context.s.viewColumns
+                    : context.s.viewDue,
+                onTap: () {
+                  final next =
+                      ref.read(boardViewModeProvider) == BoardViewMode.due
+                          ? BoardViewMode.columns
+                          : BoardViewMode.due;
+                  ref.read(boardViewModeProvider.notifier).state = next;
+                },
+              ),
+              IconBtn(
                 icon: Icons.search,
                 tooltip: context.s.searchTitle,
                 onTap: () => showCardSearch(context, ref),
@@ -291,19 +327,23 @@ class _BoardBody extends ConsumerWidget {
         ),
         const Divider(height: 1),
         const _SyncBar(),
+        if (ref.watch(boardViewModeProvider) == BoardViewMode.columns)
+          BoardFilterBar(board: board),
         Expanded(
-          child: stacks.isEmpty
-              ? EmptyHint(
-                  icon: Icons.view_column_outlined,
-                  title: context.s.noStacks,
-                  detail: context.s.noStacksHint,
-                  action: PrimaryButton(
-                    label: context.s.newStack,
-                    dense: true,
-                    onTap: () => _newStack(context, ref, board),
-                  ),
-                )
-              : _StackRail(board: board),
+          child: ref.watch(boardViewModeProvider) == BoardViewMode.due
+              ? DueView(board: board)
+              : stacks.isEmpty
+                  ? EmptyHint(
+                      icon: Icons.view_column_outlined,
+                      title: context.s.noStacks,
+                      detail: context.s.noStacksHint,
+                      action: PrimaryButton(
+                        label: context.s.newStack,
+                        dense: true,
+                        onTap: () => _newStack(context, ref, board),
+                      ),
+                    )
+                  : _StackRail(board: board),
         ),
         if (selectedCards.isNotEmpty) _SelectionBar(board: board),
       ],
@@ -811,7 +851,10 @@ class _StackColumnState extends ConsumerState<_StackColumn> {
 
   @override
   Widget build(BuildContext context) {
-    final cards = widget.stack.activeCards;
+    final filters = ref.watch(cardFiltersProvider);
+    final cards = filters.isEmpty
+        ? widget.stack.activeCards
+        : widget.stack.activeCards.where(filters.matches).toList();
     return Listener(
       onPointerSignal: _onWheel,
       child: LayoutBuilder(

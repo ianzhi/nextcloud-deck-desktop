@@ -101,6 +101,18 @@ abstract class DeckStrings {
   String get archivedCardsEmpty;
   String get restore;
   String get searchTitle;
+  String get viewColumns;
+  String get viewDue;
+  String get filterLabels;
+  String get filterAssignees;
+  String get filterClear;
+  String get dueOverdue;
+  String get dueToday;
+  String get dueTomorrow;
+  String get dueThisWeek;
+  String get dueLater;
+  String get dueNoDate;
+  String get dueEmpty;
   String get searchHint;
   String get searchEmptyHint;
   String get searchNoResults;

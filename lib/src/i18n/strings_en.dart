@@ -149,6 +149,30 @@ class EnStrings extends DeckStrings {
   @override
   String get searchTitle => 'Search cards';
   @override
+  String get viewColumns => 'Board';
+  @override
+  String get viewDue => 'Due';
+  @override
+  String get filterLabels => 'Labels';
+  @override
+  String get filterAssignees => 'Assignees';
+  @override
+  String get filterClear => 'Clear filters';
+  @override
+  String get dueOverdue => 'Overdue';
+  @override
+  String get dueToday => 'Today';
+  @override
+  String get dueTomorrow => 'Tomorrow';
+  @override
+  String get dueThisWeek => 'This week';
+  @override
+  String get dueLater => 'Later';
+  @override
+  String get dueNoDate => 'No due date';
+  @override
+  String get dueEmpty => 'No cards match the filters.';
+  @override
   String get searchHint => 'Search titles and descriptions';
   @override
   String get searchEmptyHint => 'Type a keyword; matches are grouped by board.';

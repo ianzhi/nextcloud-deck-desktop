@@ -313,6 +313,55 @@ final panelViewProvider = StateProvider<PanelView>((ref) => PanelView.board);
 /// 宽屏上这个值不起作用，侧栏一直显示。
 final sidebarDrawerProvider = StateProvider<bool>((ref) => false);
 
+/// 看板的两种看法：列视图（原来的看板）与到期视图（按时限归组）。
+enum BoardViewMode { columns, due }
+
+final boardViewModeProvider =
+    StateProvider<BoardViewMode>((ref) => BoardViewMode.columns);
+
+/// 卡片筛选条件。同一类里多选是「或」，不同类型之间是「且」：
+/// 选了标签 A、B 和负责人 U，命中条件是 (A 或 B) 且 (U)。
+class CardFilters {
+  const CardFilters({this.labels = const {}, this.assignees = const {}});
+
+  final Set<int> labels;
+  final Set<String> assignees;
+
+  bool get isEmpty => labels.isEmpty && assignees.isEmpty;
+
+  bool matches(DeckCard card) {
+    if (labels.isNotEmpty && !card.labels.any((l) => labels.contains(l.id))) {
+      return false;
+    }
+    if (assignees.isNotEmpty && !card.assignedUsers.any(assignees.contains)) {
+      return false;
+    }
+    return true;
+  }
+
+  CardFilters toggleLabel(int id) => CardFilters(
+        labels: labels.contains(id)
+            ? (Set.of(labels)..remove(id))
+            : (Set.of(labels)..add(id)),
+        assignees: assignees,
+      );
+
+  CardFilters toggleAssignee(String uid) => CardFilters(
+        labels: labels,
+        assignees: assignees.contains(uid)
+            ? (Set.of(assignees)..remove(uid))
+            : (Set.of(assignees)..add(uid)),
+      );
+}
+
+final cardFiltersProvider =
+    StateProvider<CardFilters>((ref) => const CardFilters());
+
+/// 负责人 uid → 显示名。只在用户点开负责人选择时填一次，
+/// 免得筛选条为了显示名字常驻一个成员请求。
+final personNamesProvider =
+    StateProvider<Map<String, String>>((ref) => const {});
+
 /// 当前打开的看板。null 时回落到账号记忆的 lastBoardId。
 final selectedBoardIdProvider = StateProvider<int?>((ref) => null);
 
