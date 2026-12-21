@@ -6,11 +6,11 @@
 
 ### 变更
 
-- 附件列表改走 API v1.1：v1.0 的接口会把分享挂载的 `file` 附件过滤掉，
-  从网盘挂上去的文件在应用里看不见
 - 看板列表过滤回收站：Deck 删看板是软删除，`/boards` 仍返回带 `deletedAt`
   的记录，不过滤的话删完刷新又出现
 
+- 附件列表改走 API v1.1：v1.0 的接口会把分享挂载的 `file` 附件过滤掉，
+  从网盘挂上去的文件在应用里看不见
 - 本地数据库换成系统 SQLite：Android 走 `sqflite` 平台通道，桌面与测试走
   `sqflite_common_ffi`，APK 里不再带 `libsqlite3.so`（体积少 2.2MB），
   F-Droid 也能纯源码构建；SQL 同步改成老系统也认的写法（`INSERT OR REPLACE`）

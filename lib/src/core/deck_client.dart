@@ -174,7 +174,14 @@ class DeckClient {
   Future<List<DeckBoard>> fetchBoards() async {
     final data = await _get('/boards');
     final boards = _asList(data)
-        .map((e) => DeckBoard.fromJson(_asMap(e), withStacks: false))
+        .map(_asMap)
+        // Deck 删看板是软删除，`/boards` 仍然把回收站里的看板吐出来，
+        // 只是 `deletedAt` 有值；不过滤的话删完一刷新又回来了。
+        .where((m) {
+          final deleted = m['deletedAt'];
+          return deleted == null || deleted == 0 || deleted == '0';
+        })
+        .map((m) => DeckBoard.fromJson(m, withStacks: false))
         .toList()
       ..sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
     return boards;
