@@ -4,9 +4,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/app_identity.dart';
 import '../i18n/strings_scope.dart';
 import '../state/login_controller.dart';
 import '../state/providers.dart';
+import 'mobile_title_bar.dart';
+import 'responsive.dart';
 import 'theme.dart';
 import 'design/components.dart';
 
@@ -64,111 +67,121 @@ class _LoginViewState extends ConsumerState<LoginView> {
   Widget build(BuildContext context) {
     return Material(
       color: DeckPalette.bg,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          return SingleChildScrollView(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: constraints.maxHeight),
-              child: Center(
-                child: Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 32, vertical: 40),
+      child: Column(
+        children: [
+          // 手机上也要有一条标题栏，否则登录页从状态栏底下直接开始，很怪。
+          if (isCompactWidth(context)) const MobileTitleBar(title: appName),
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                return SingleChildScrollView(
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 360),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const _Brand(),
-                        const SizedBox(height: 26),
-                        Text(
-                          context.s.loginTitle,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: DeckType.title,
-                            fontWeight: FontWeight.w600,
-                            color: DeckPalette.text,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          context.s.loginSubtitle,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: DeckType.body,
-                            height: 1.6,
-                            color: DeckPalette.sub,
-                          ),
-                        ),
-                        const SizedBox(height: 22),
-                        DeckField(
-                          controller: _login.url,
-                          enabled: !_login.waiting && !_login.busy,
-                          textAlign: TextAlign.center,
-                          hint: context.s.loginServerHint,
-                          onSubmitted: (_) => _login.startBrowserLogin(),
-                        ),
-                        const SizedBox(height: 12),
-                        if (_login.waiting)
-                          _WaitingForBrowser(
-                            onReopen: _login.reopenBrowser,
-                            onCancel: _login.cancel,
-                          )
-                        else
-                          DeckButton(
-                            label: context.s.loginInBrowser,
-                            icon: Icons.open_in_browser,
-                            busy: _login.busy,
-                            expand: true,
-                            onTap: _login.startBrowserLogin,
-                          ),
-                        if (_login.error != null) ...[
-                          const SizedBox(height: 14),
-                          DeckSurface(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 10),
-                            color: DeckPalette.danger.withOpacity(0.10),
-                            borderColor: Colors.transparent,
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Icon(Icons.error_outline,
-                                    size: 14, color: DeckPalette.danger),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    _login.error!,
-                                    style: TextStyle(
-                                      fontSize: DeckType.caption,
-                                      height: 1.5,
-                                      color: DeckPalette.text,
-                                    ),
+                    constraints:
+                        BoxConstraints(minHeight: constraints.maxHeight),
+                    child: Center(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 32, vertical: 40),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 360),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              const _Brand(),
+                              const SizedBox(height: 26),
+                              Text(
+                                context.s.loginTitle,
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: DeckType.title,
+                                  fontWeight: FontWeight.w600,
+                                  color: DeckPalette.text,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                context.s.loginSubtitle,
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: DeckType.body,
+                                  height: 1.6,
+                                  color: DeckPalette.sub,
+                                ),
+                              ),
+                              const SizedBox(height: 22),
+                              DeckField(
+                                controller: _login.url,
+                                enabled: !_login.waiting && !_login.busy,
+                                textAlign: TextAlign.center,
+                                hint: context.s.loginServerHint,
+                                onSubmitted: (_) => _login.startBrowserLogin(),
+                              ),
+                              const SizedBox(height: 12),
+                              if (_login.waiting)
+                                _WaitingForBrowser(
+                                  onReopen: _login.reopenBrowser,
+                                  onCancel: _login.cancel,
+                                )
+                              else
+                                DeckButton(
+                                  label: context.s.loginInBrowser,
+                                  icon: Icons.open_in_browser,
+                                  busy: _login.busy,
+                                  expand: true,
+                                  onTap: _login.startBrowserLogin,
+                                ),
+                              if (_login.error != null) ...[
+                                const SizedBox(height: 14),
+                                DeckSurface(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 12, vertical: 10),
+                                  color: DeckPalette.danger.withOpacity(0.10),
+                                  borderColor: Colors.transparent,
+                                  child: Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Icon(Icons.error_outline,
+                                          size: 14, color: DeckPalette.danger),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Text(
+                                          _login.error!,
+                                          style: TextStyle(
+                                            fontSize: DeckType.caption,
+                                            height: 1.5,
+                                            color: DeckPalette.text,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ],
-                            ),
-                          ),
-                        ],
-                        const SizedBox(height: 18),
-                        _ManualFallback(login: _login),
-                        const SizedBox(height: 24),
-                        Text(
-                          context.s.loginBrowserNote,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: DeckType.micro,
-                            height: 1.5,
-                            color: DeckPalette.faint,
+                              const SizedBox(height: 18),
+                              _ManualFallback(login: _login),
+                              const SizedBox(height: 24),
+                              Text(
+                                context.s.loginBrowserNote,
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: DeckType.micro,
+                                  height: 1.5,
+                                  color: DeckPalette.faint,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                      ],
+                      ),
                     ),
                   ),
-                ),
-              ),
+                );
+              },
             ),
-          );
-        },
+          ),
+        ],
       ),
     );
   }

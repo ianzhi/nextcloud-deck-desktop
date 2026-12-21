@@ -74,6 +74,15 @@ void main() {
 
     expect(find.byType(CardDetailPage), findsOneWidget);
     expect(find.byType(Dialog), findsNothing);
+    // 整页详情也有标题栏，标题就是卡片标题。
+    expect(find.byType(MobileTitleBar), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(MobileTitleBar),
+        matching: find.text('A'),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('窄屏顶部是标题栏：看板名只出现一次，状态栏 inset 由它承担', (tester) async {

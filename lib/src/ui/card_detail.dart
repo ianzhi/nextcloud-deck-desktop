@@ -9,6 +9,7 @@ import '../core/models.dart';
 import '../i18n/strings_scope.dart';
 import '../state/providers.dart';
 import 'dialogs.dart';
+import 'mobile_title_bar.dart';
 import 'responsive.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -43,8 +44,9 @@ class CardDetailPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: DeckPalette.surface,
+      backgroundColor: DeckPalette.bg,
       body: SafeArea(
+        top: false,
         bottom: false,
         child: CardDetailDialog(board: board, card: card, fullScreen: true),
       ),
@@ -196,42 +198,55 @@ class _CardDetailDialogState extends ConsumerState<CardDetailDialog>
     final sheet = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: EdgeInsets.fromLTRB(widget.fullScreen ? 6 : 18, 10, 10, 6),
-          child: Row(
-            children: [
-              // 整页打开时左上角换成返回箭头，和系统返回手势同一个语义。
-              if (widget.fullScreen) ...[
+        if (widget.fullScreen)
+          // 整页打开：标题栏用卡片标题，返回箭头和系统返回手势同一个语义。
+          ValueListenableBuilder<TextEditingValue>(
+            valueListenable: _title,
+            builder: (context, value, _) => MobileTitleBar(
+              title: value.text.trim().isEmpty
+                  ? context.s.cardSheetTitle
+                  : value.text,
+              leading: IconBtn(
+                icon: Icons.arrow_back,
+                tooltip: context.s.close,
+                onTap: () => Navigator.of(context).pop(),
+              ),
+              actions: [
                 IconBtn(
-                  icon: Icons.arrow_back,
-                  tooltip: context.s.close,
-                  onTap: () => Navigator.of(context).pop(),
+                  icon: Icons.open_in_new,
+                  tooltip: context.s.openInWeb,
+                  onTap: _openWeb,
                 ),
-                const SizedBox(width: 2),
               ],
-              Text(
-                context.s.cardSheetTitle,
-                style: TextStyle(
-                  fontSize: DeckType.body,
-                  fontWeight: FontWeight.w600,
-                  color: DeckPalette.faint,
+            ),
+          )
+        else
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 10, 10, 6),
+            child: Row(
+              children: [
+                Text(
+                  context.s.cardSheetTitle,
+                  style: TextStyle(
+                    fontSize: DeckType.body,
+                    fontWeight: FontWeight.w600,
+                    color: DeckPalette.faint,
+                  ),
                 ),
-              ),
-              const Spacer(),
-              IconBtn(
-                icon: Icons.open_in_new,
-                tooltip: context.s.openInWeb,
-                onTap: _openWeb,
-              ),
-              if (!widget.fullScreen)
+                const Spacer(),
+                IconBtn(
+                  icon: Icons.open_in_new,
+                  tooltip: context.s.openInWeb,
+                  onTap: _openWeb,
+                ),
                 IconBtn(
                   icon: Icons.close,
                   tooltip: context.s.close,
                   onTap: () => Navigator.of(context).pop(),
                 ),
-            ],
+              ],
+            ),
           ),
-        ),
         TabBar(
           controller: _tabs,
           isScrollable: true,
