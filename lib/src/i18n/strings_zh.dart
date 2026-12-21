@@ -443,6 +443,10 @@ class ZhStrings extends DeckStrings {
   @override
   String get renameBoardEllipsis => '重命名看板…';
   @override
+  String get boardColorEllipsis => '颜色…';
+  @override
+  String get boardColor => '看板颜色';
+  @override
   String get deleteBoardEllipsis => '删除看板…';
   @override
   String get deleteStackEllipsis => '删除列…';

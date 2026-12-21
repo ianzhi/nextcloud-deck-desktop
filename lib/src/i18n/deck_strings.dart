@@ -265,6 +265,8 @@ abstract class DeckStrings {
   String get renameStack;
   String get renameStackEllipsis;
   String get renameBoardEllipsis;
+  String get boardColorEllipsis;
+  String get boardColor;
   String get deleteBoardEllipsis;
   String get deleteStackEllipsis;
   String get loginWaitingTitle;

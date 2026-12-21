@@ -542,6 +542,9 @@ class _BoardMenu extends ConsumerWidget {
             final name = await promptText(context,
                 title: context.s.renameBoard, initial: board.title);
             if (name != null) await actions.renameBoard(board, name);
+          case 'color':
+            final color = await pickBoardColor(context, current: board.color);
+            if (color != null) await actions.setBoardColor(board, color);
           case 'delete':
             final ok = await confirm(
               context,
@@ -561,6 +564,10 @@ class _BoardMenu extends ConsumerWidget {
             value: 'rename',
             height: 34,
             child: Text(context.s.renameBoardEllipsis)),
+        PopupMenuItem(
+            value: 'color',
+            height: 34,
+            child: Text(context.s.boardColorEllipsis)),
         const PopupMenuDivider(),
         PopupMenuItem(
             value: 'delete',

@@ -487,6 +487,10 @@ class EnStrings extends DeckStrings {
   @override
   String get renameBoardEllipsis => 'Rename board…';
   @override
+  String get boardColorEllipsis => 'Color…';
+  @override
+  String get boardColor => 'Board color';
+  @override
   String get deleteBoardEllipsis => 'Delete board…';
   @override
   String get deleteStackEllipsis => 'Delete column…';

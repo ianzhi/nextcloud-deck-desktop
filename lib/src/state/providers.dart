@@ -738,6 +738,15 @@ class DeckActions {
         ),
       );
 
+  Future<bool> setBoardColor(DeckBoard board, String color) => _remote(
+        (c) => c.updateBoard(
+          boardId: board.id,
+          title: board.title,
+          color: color,
+          archived: board.archived,
+        ),
+      );
+
   Future<bool> deleteBoard(DeckBoard board) async {
     final ok = await _remote((c) => c.deleteBoard(board.id));
     if (!ok) return false;

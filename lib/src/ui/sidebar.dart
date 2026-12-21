@@ -52,6 +52,8 @@ class _SidebarState extends ConsumerState<Sidebar> {
 
   void _cancelCreate() {
     _createFocus.unfocus();
+    // 手机上没有 Esc：取消按钮要顺手把软键盘收掉，否则输入框没了键盘还挂着。
+    FocusManager.instance.primaryFocus?.unfocus();
     if (_creating) setState(() => _creating = false);
   }
 
@@ -126,13 +128,26 @@ class _SidebarState extends ConsumerState<Sidebar> {
                   const SingleActivator(LogicalKeyboardKey.escape):
                       _cancelCreate,
                 },
-                child: DeckField(
-                  controller: _controller,
-                  focusNode: _createFocus,
-                  autofocus: true,
-                  dense: true,
-                  hint: context.s.newBoardHint,
-                  onSubmitted: (_) => _create(),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: DeckField(
+                        controller: _controller,
+                        focusNode: _createFocus,
+                        autofocus: true,
+                        dense: true,
+                        hint: context.s.newBoardHint,
+                        onSubmitted: (_) => _create(),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    // 桌面上按 Esc 就行，手机上只有这根明确的「取消」。
+                    IconBtn(
+                      icon: Icons.close,
+                      tooltip: context.s.cancel,
+                      onTap: _cancelCreate,
+                    ),
+                  ],
                 ),
               ),
             ),

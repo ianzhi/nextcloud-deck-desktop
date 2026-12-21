@@ -115,3 +115,82 @@ class _DangerAwareButton extends StatelessWidget {
     );
   }
 }
+
+/// Deck 网页端给看板用的那套颜色，顺序也照它。
+const deckBoardColors = <String>[
+  '0082c9',
+  '31cc7c',
+  '317ccc',
+  'ff7a66',
+  'f34b00',
+  'e93223',
+  'f5a623',
+  'a3a3a3',
+];
+
+/// 选看板颜色，返回不带 `#` 的六位十六进制。
+Future<String?> pickBoardColor(
+  BuildContext context, {
+  required String current,
+}) async {
+  final initial = current.replaceAll('#', '').toLowerCase();
+  var selected = deckBoardColors.contains(initial) ? initial : null;
+  return showDialog<String>(
+    context: context,
+    builder: (context) => StatefulBuilder(
+      builder: (context, setState) => AlertDialog(
+        backgroundColor: DeckPalette.surface,
+        title: Text(
+          context.s.boardColor,
+          style:
+              DeckText.label(color: DeckPalette.text, weight: FontWeight.w600),
+        ),
+        content: Wrap(
+          spacing: 12,
+          runSpacing: 12,
+          children: [
+            for (final hex in deckBoardColors)
+              MouseRegion(
+                cursor: SystemMouseCursors.click,
+                child: GestureDetector(
+                  onTap: () => setState(() => selected = hex),
+                  child: Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: Color(0xFF000000 | int.parse(hex, radix: 16)),
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: selected == hex
+                            ? DeckPalette.text
+                            : Colors.transparent,
+                        width: 2,
+                      ),
+                    ),
+                    child: selected == hex
+                        ? const Icon(Icons.check, size: 18, color: Colors.white)
+                        : null,
+                  ),
+                ),
+              ),
+          ],
+        ),
+        actions: [
+          DeckButton(
+            label: context.s.cancel,
+            kind: DeckButtonKind.ghost,
+            dense: true,
+            onTap: () => Navigator.of(context).pop(),
+          ),
+          DeckButton(
+            label: context.s.save,
+            dense: true,
+            onTap: selected == null
+                ? null
+                : () => Navigator.of(context).pop(selected),
+          ),
+        ],
+      ),
+    ),
+  );
+}
