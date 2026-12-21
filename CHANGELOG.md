@@ -2,6 +2,16 @@
 
 格式按 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号按语义化版本。
 
+## [0.2.1] - 2026-12-22
+
+### 修复
+
+- Android 启动闪退：`androidx.window` 的
+  `NoSuchMethodError: addWindowLayoutInfoListener`。根因是 core library
+  desugaring 把 `java.util.function.Consumer` 改写成 `j$.util.function.Consumer`，
+  系统里的 `androidx.window.extensions` 认不出，于是启动即崩。关掉 desugaring，
+  通知插件在 Android 8.0 以下改为不排（低版本本来也没有通知渠道）
+
 ## [0.2.0] - 2026-12-21
 
 ### 变更
@@ -92,5 +102,6 @@
 - 列排序 405：改走不带 `api/v1.0` 前缀的老路由
 - 连点同一个看板时列表与卡片闪一下：设置写盘导致客户端实例重建，改为值相等 + 实例缓存
 
+[0.2.1]: https://github.com/ianzhi/nextcloud-deck-desktop/releases/tag/v0.2.1
 [0.2.0]: https://github.com/ianzhi/nextcloud-deck-desktop/releases/tag/v0.2.0
 [0.1.0]: https://github.com/ianzhi/nextcloud-deck-desktop/releases/tag/v0.1.0

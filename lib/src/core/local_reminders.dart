@@ -13,9 +13,21 @@ import 'reminders.dart';
 ReminderScheduler? createReminderScheduler() {
   // 测试环境里没有平台通道，也不能留下等 3 秒的定时器：直接当成不支持。
   if (Platform.environment['FLUTTER_TEST'] == 'true') return null;
-  if (Platform.isAndroid || Platform.isMacOS || Platform.isLinux) {
-    return LocalReminderScheduler();
+  if (Platform.isAndroid) {
+    // 工程里刻意**没开** core library desugaring：它会把 androidx.window
+    // 用到的 java.util.function.Consumer 改写成 j$.util.function.Consumer，
+    // 系统里的 androidx.window.extensions 认不出来，启动即
+    // NoSuchMethodError: addWindowLayoutInfoListener。代价是 Java 8 新 API
+    // 只能用系统自带的，所以 Android 8.0 以下不排通知（那时也没有通知渠道）。
+    final sdk = int.tryParse(
+          RegExp(r'SDK (\d+)').firstMatch(Platform.operatingSystemVersion)
+                  ?.group(1) ??
+              '',
+        ) ??
+        0;
+    return sdk >= 26 ? LocalReminderScheduler() : null;
   }
+  if (Platform.isMacOS || Platform.isLinux) return LocalReminderScheduler();
   return null;
 }
 
