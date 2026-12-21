@@ -7,6 +7,7 @@ import 'package:flutter_nc_deck/src/state/providers.dart';
 import 'package:flutter_nc_deck/src/ui/board_view.dart';
 import 'package:flutter_nc_deck/src/ui/card_detail.dart';
 import 'package:flutter_nc_deck/src/ui/design/components.dart';
+import 'package:flutter_nc_deck/src/ui/mobile_title_bar.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -73,5 +74,19 @@ void main() {
 
     expect(find.byType(CardDetailPage), findsOneWidget);
     expect(find.byType(Dialog), findsNothing);
+  });
+
+  testWidgets('窄屏顶部是标题栏：看板名只出现一次，状态栏 inset 由它承担', (tester) async {
+    tester.view.padding = const FakeViewPadding(top: 47 * 1.0);
+    addTearDown(tester.view.resetPadding);
+    await pumpBoard(tester, container());
+
+    expect(find.byType(MobileTitleBar), findsOneWidget);
+    // 之前标题在页面内联头里，现在只由标题栏渲染一次，不会重复。
+    expect(find.text('移动端看板'), findsOneWidget);
+
+    final bar = tester.getRect(find.byType(MobileTitleBar));
+    expect(bar.top, 0);
+    expect(bar.height, greaterThan(52));
   });
 }

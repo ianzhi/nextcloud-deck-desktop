@@ -140,16 +140,9 @@ class DeckShell extends ConsumerWidget {
                     onClose: () => _dismiss(ref),
                   ),
                 Expanded(
-                  child: narrow
-                      // 状态栏 / 刘海：桌面上这里 inset 为 0，不影响布局。
-                      ? SafeArea(
-                          top: true,
-                          bottom: false,
-                          left: false,
-                          right: false,
-                          child: body,
-                        )
-                      : body,
+                  // 窄屏的标题栏自己吃状态栏 inset（并铺 surface 色），这里再包
+                  // 一层 SafeArea 会多出一条空白；宽屏桌面上 inset 本来就是 0。
+                  child: body,
                 ),
                 if (narrow) const DeckTabBar(),
               ],
@@ -161,7 +154,11 @@ class DeckShell extends ConsumerWidget {
             // 否则标签栏下面会多出一条页面底色的带子。
             return AnnotatedRegion<SystemUiOverlayStyle>(
               value: SystemUiOverlayStyle(
-                statusBarColor: Colors.transparent,
+                statusBarColor: DeckPalette.surface,
+                statusBarIconBrightness:
+                    Theme.of(context).brightness == Brightness.dark
+                        ? Brightness.light
+                        : Brightness.dark,
                 systemNavigationBarColor: DeckPalette.surface,
                 systemNavigationBarDividerColor: Colors.transparent,
                 systemNavigationBarContrastEnforced: false,
@@ -176,7 +173,8 @@ class DeckShell extends ConsumerWidget {
                     return;
                   }
                   if (view == PanelView.settings) {
-                    ref.read(panelViewProvider.notifier).state = PanelView.board;
+                    ref.read(panelViewProvider.notifier).state =
+                        PanelView.board;
                   }
                 },
                 child: content,

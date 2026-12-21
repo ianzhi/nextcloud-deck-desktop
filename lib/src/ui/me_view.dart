@@ -20,6 +20,7 @@ import 'settings_view.dart'
         LanguagePicker,
         ThemeModePicker,
         UpdateSection;
+import 'mobile_title_bar.dart';
 import 'theme.dart';
 import 'widgets.dart';
 import 'design/components.dart';
@@ -58,54 +59,66 @@ class MeView extends ConsumerWidget {
       DeckLanguage.zh => context.s.languageChinese,
     };
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+    return Column(
       children: [
-        _AccountHeader(account: account),
-        const SizedBox(height: 18),
-        _CellGroup(
-          children: [
-            _MeCell(
-              icon: Icons.people_outline,
-              title: context.s.accounts,
-              detail: '${settings?.accounts.length ?? 0}',
-              onTap: () => Navigator.of(context).push<void>(MaterialPageRoute(
-                builder: (_) => const MeAccountsPage(),
-              )),
-            ),
-            _MeCell(
-              icon: Icons.sync,
-              title: context.s.syncSection,
-              detail: _syncDetail(context, sync),
-              onTap: () => Navigator.of(context).push<void>(MaterialPageRoute(
-                builder: (_) => const MeSyncPage(),
-              )),
-            ),
-            _MeCell(
-              icon: Icons.palette_outlined,
-              title: context.s.themeSection,
-              detail: theme,
-              onTap: () => Navigator.of(context).push<void>(MaterialPageRoute(
-                builder: (_) => const MeAppearancePage(),
-              )),
-            ),
-            _MeCell(
-              icon: Icons.translate,
-              title: context.s.languageSection,
-              detail: language,
-              onTap: () => Navigator.of(context).push<void>(MaterialPageRoute(
-                builder: (_) => const MeLanguagePage(),
-              )),
-            ),
-            _MeCell(
-              icon: Icons.info_outline,
-              title: context.s.aboutSection,
-              detail: 'v$appVersion',
-              onTap: () => Navigator.of(context).push<void>(MaterialPageRoute(
-                builder: (_) => const MeAboutPage(),
-              )),
-            ),
-          ],
+        MobileTitleBar(title: context.s.me),
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+            children: [
+              _AccountHeader(account: account),
+              const SizedBox(height: 18),
+              _CellGroup(
+                children: [
+                  _MeCell(
+                    icon: Icons.people_outline,
+                    title: context.s.accounts,
+                    detail: '${settings?.accounts.length ?? 0}',
+                    onTap: () =>
+                        Navigator.of(context).push<void>(MaterialPageRoute(
+                      builder: (_) => const MeAccountsPage(),
+                    )),
+                  ),
+                  _MeCell(
+                    icon: Icons.sync,
+                    title: context.s.syncSection,
+                    detail: _syncDetail(context, sync),
+                    onTap: () =>
+                        Navigator.of(context).push<void>(MaterialPageRoute(
+                      builder: (_) => const MeSyncPage(),
+                    )),
+                  ),
+                  _MeCell(
+                    icon: Icons.palette_outlined,
+                    title: context.s.themeSection,
+                    detail: theme,
+                    onTap: () =>
+                        Navigator.of(context).push<void>(MaterialPageRoute(
+                      builder: (_) => const MeAppearancePage(),
+                    )),
+                  ),
+                  _MeCell(
+                    icon: Icons.translate,
+                    title: context.s.languageSection,
+                    detail: language,
+                    onTap: () =>
+                        Navigator.of(context).push<void>(MaterialPageRoute(
+                      builder: (_) => const MeLanguagePage(),
+                    )),
+                  ),
+                  _MeCell(
+                    icon: Icons.info_outline,
+                    title: context.s.aboutSection,
+                    detail: 'v$appVersion',
+                    onTap: () =>
+                        Navigator.of(context).push<void>(MaterialPageRoute(
+                      builder: (_) => const MeAboutPage(),
+                    )),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ],
     );
@@ -264,44 +277,27 @@ class _MePage extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: DeckPalette.bg,
-      body: SafeArea(
-        bottom: false,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(6, 8, 14, 2),
-              child: Row(
-                children: [
-                  IconBtn(
-                    icon: Icons.arrow_back,
-                    tooltip: context.s.close,
-                    onTap: () => Navigator.of(context).pop(),
-                  ),
-                  const SizedBox(width: 2),
-                  Expanded(
-                    child: Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: DeckType.title,
-                        fontWeight: FontWeight.w700,
-                        color: DeckPalette.text,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          MobileTitleBar(
+            title: title,
+            leading: IconBtn(
+              icon: Icons.arrow_back,
+              tooltip: context.s.close,
+              onTap: () => Navigator.of(context).pop(),
             ),
-            Expanded(
+          ),
+          Expanded(
+            child: SafeArea(
+              top: false,
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
                 children: children,
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

@@ -15,6 +15,7 @@ import '../i18n/strings_scope.dart';
 import '../state/providers.dart';
 import 'card_detail.dart';
 import 'dialogs.dart';
+import 'mobile_title_bar.dart';
 import 'responsive.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -84,12 +85,75 @@ class _BoardBody extends ConsumerWidget {
     final stacks = board.activeStacks;
 
     final compact = isCompactWidth(context);
+    if (compact) {
+      // 手机上这条头就是标题栏：自带状态栏 inset 与底色，滚动内容从它下面过。
+      return Column(
+        children: [
+          MobileTitleBar(
+            title: board.title,
+            accent: board.uiColor,
+            leading: IconBtn(
+              icon: Icons.menu,
+              tooltip: context.s.boards,
+              onTap: () => ref.read(sidebarDrawerProvider.notifier).state =
+                  !ref.read(sidebarDrawerProvider),
+            ),
+            actions: [
+              if (ref.watch(syncControllerProvider.select((s) => s.syncing)))
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 5),
+                  child: SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                )
+              else
+                IconBtn(
+                  icon: Icons.sync,
+                  tooltip: context.s.forceSync,
+                  onTap: () {
+                    ref.read(panelErrorProvider.notifier).state = null;
+                    unawaited(
+                        ref.read(syncControllerProvider.notifier).syncNow());
+                  },
+                ),
+              IconBtn(
+                icon: Icons.open_in_new,
+                tooltip: context.s.openBoardInWeb,
+                onTap: () async {
+                  if (client == null) return;
+                  final uri = Uri.parse(client.boardWebUrl(board.id));
+                  await launchUrl(uri, mode: LaunchMode.externalApplication);
+                },
+              ),
+              _BoardMenu(board: board),
+            ],
+          ),
+          const _SyncBar(),
+          Expanded(
+            child: stacks.isEmpty
+                ? EmptyHint(
+                    icon: Icons.view_column_outlined,
+                    title: context.s.noStacks,
+                    detail: context.s.noStacksHint,
+                    action: PrimaryButton(
+                      label: context.s.newStack,
+                      dense: true,
+                      onTap: () => _newStack(context, ref, board),
+                    ),
+                  )
+                : _StackRail(board: board),
+          ),
+        ],
+      );
+    }
+
     return Column(
       children: [
         Container(
-          padding: compact
-              ? const EdgeInsets.fromLTRB(10, 6, 4, 6)
-              : const EdgeInsets.fromLTRB(16, 10, 10, 10),
+          color: DeckPalette.surface,
+          padding: const EdgeInsets.fromLTRB(16, 10, 10, 10),
           child: Row(
             children: [
               if (MediaQuery.sizeOf(context).width < 720) ...[
@@ -122,16 +186,12 @@ class _BoardBody extends ConsumerWidget {
                   ),
                 ),
               ),
-              // 手机上标题和前后的按钮已经占满一行，这个统计只会被挤成省略号。
-              if (!compact) ...[
-                const SizedBox(width: 8),
-                Text(
-                  context.s
-                      .columnsAndCards(stacks.length, board.activeCardCount),
-                  style: TextStyle(
-                      fontSize: DeckType.caption, color: DeckPalette.faint),
-                ),
-              ],
+              const SizedBox(width: 8),
+              Text(
+                context.s.columnsAndCards(stacks.length, board.activeCardCount),
+                style: TextStyle(
+                    fontSize: DeckType.caption, color: DeckPalette.faint),
+              ),
               if (board.archived) ...[
                 const SizedBox(width: 8),
                 Text(context.s.archived,
