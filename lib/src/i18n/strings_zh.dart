@@ -555,6 +555,20 @@ class ZhStrings extends DeckStrings {
   @override
   String get migratedBoardCache => '看板缓存';
 
+  @override
+  String unsyncedCount(int count) => '$count 条改动没能同步';
+  @override
+  String get unsyncedHint => '服务器拒绝了这些改动（多半是同一个卡片在别处被改过或已删除）。'
+      '可以重试把本地这份推上去，或者丢弃改用服务器上的内容。';
+  @override
+  String get unsyncedRetry => '重试';
+  @override
+  String get unsyncedDiscard => '丢弃';
+  @override
+  String get unsyncedDiscardAll => '全部丢弃';
+  @override
+  String get unsyncedEmpty => '没有待处理的改动';
+
   // ---------------------------------------------------------------- 补充 6
   @override
   String get updateGitHubUnreachable => '连不上 GitHub';

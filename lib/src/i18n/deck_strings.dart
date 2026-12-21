@@ -318,6 +318,14 @@ abstract class DeckStrings {
   String migratedPrefs(int count);
   String get migratedBoardCache;
 
+  // ---------------------------------------------------------------- 未能同步
+  String unsyncedCount(int count);
+  String get unsyncedHint;
+  String get unsyncedRetry;
+  String get unsyncedDiscard;
+  String get unsyncedDiscardAll;
+  String get unsyncedEmpty;
+
   // ---------------------------------------------------------------- 补充 6
   String get updateGitHubUnreachable;
   String updateCheckHttp(int status);

@@ -11,6 +11,7 @@ import '../di/deck_kernel.dart';
 import '../core/deck_client.dart';
 import '../i18n/deck_strings.dart';
 import '../core/local_store.dart';
+import 'conflicts.dart';
 import '../core/login_flow.dart';
 import '../core/models.dart';
 
@@ -177,7 +178,6 @@ class SyncController extends StateNotifier<SyncState> {
 
     var done = 0;
     var offline = false;
-    String? conflictNote;
     for (final op in ops) {
       try {
         await client.replay(op);
@@ -186,10 +186,12 @@ class SyncController extends StateNotifier<SyncState> {
         offline = true;
         break;
       } on DeckException catch (e) {
-        // 服务器明确拒绝（冲突、已被删除……）：这条不可能再成功，丢掉，
-        // 但把原因告诉用户，别默默消失。
-        conflictNote = '${op.describe}：${e.message}';
+        // 服务器明确拒绝（版本冲突、卡片已被删……）：这条原地重放不会成功，
+        // 所以从现在起只留在「未能同步」列表里，由用户决定重推还是丢弃。
         done++;
+        _ref.read(conflictsProvider.notifier).add(
+              SyncConflict(op: op, message: e.message, at: DateTime.now()),
+            );
       }
     }
 
@@ -208,9 +210,6 @@ class SyncController extends StateNotifier<SyncState> {
       offline: offline,
       lastSyncedAt: offline ? state.lastSyncedAt : DateTime.now(),
     );
-    if (conflictNote != null) {
-      _ref.read(panelErrorProvider.notifier).state = conflictNote;
-    }
     if (remaining.isEmpty) {
       _retry?.cancel();
       _retry = null;
@@ -764,6 +763,34 @@ class DeckActions {
   /// 本地搜索：直接查账号缓存库里的卡片（标题 + 描述）。
   ///
   /// 不碰网络：断网时也能搜，代价是只覆盖已经缓存过的看板，界面里要写明。
+  // --- 未能同步的改动（冲突选择） ---
+
+  /// 「用我的版本」：把被拒绝的请求原样再排一次队并立刻推。
+  /// 服务器上的内容会被这次 PUT 覆盖成本地这份。
+  Future<void> retryConflict(SyncConflict conflict) async {
+    final store = _store;
+    if (store == null) return;
+    final ops = await store.readQueue();
+    await store.writeQueue([...ops, conflict.op]);
+    _ref.read(conflictsProvider.notifier).remove(conflict);
+    final sync = _ref.read(syncControllerProvider.notifier);
+    await sync.setPending(ops.length + 1);
+    _refresh();
+    await sync.flush();
+  }
+
+  /// 「用服务器版本」：丢掉这条本地改动，再看板重拉一次。
+  Future<void> discardConflict(SyncConflict conflict) async {
+    _ref.read(conflictsProvider.notifier).remove(conflict);
+    _refresh();
+  }
+
+  Future<void> discardAllConflicts() async {
+    if (_ref.read(conflictsProvider).isEmpty) return;
+    _ref.read(conflictsProvider.notifier).clear();
+    _refresh();
+  }
+
   Future<List<CardHit>> searchLocal(String query, {int? boardId}) async {
     final store = _store;
     if (store == null) return const [];

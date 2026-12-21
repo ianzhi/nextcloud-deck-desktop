@@ -6,8 +6,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../i18n/strings_scope.dart';
+import '../state/conflicts.dart';
 import '../state/providers.dart';
 import 'board_view.dart';
+import 'conflict_dialog.dart';
 import 'login_view.dart';
 import 'me_view.dart';
 import 'mobile_tabs.dart';
@@ -103,6 +105,7 @@ class DeckShell extends ConsumerWidget {
     final drawerOpen = ref.watch(sidebarDrawerProvider);
     final error = ref.watch(panelErrorProvider);
     final notice = ref.watch(dataNoticeProvider);
+    final unsynced = ref.watch(conflictsProvider);
 
     // 迁移警告优先显示：它关系到「账号还在不在」。
     final banner = notice ?? error;
@@ -173,6 +176,11 @@ class DeckShell extends ConsumerWidget {
 
             final content = Column(
               children: [
+                if (unsynced.isNotEmpty)
+                  UnsyncedBar(
+                    count: unsynced.length,
+                    onOpen: () => showSyncConflicts(context, ref),
+                  ),
                 if (banner != null)
                   ErrorBanner(
                     message: banner,

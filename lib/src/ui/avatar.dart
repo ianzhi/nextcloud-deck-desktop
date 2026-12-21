@@ -28,7 +28,8 @@ class AccountAvatar extends StatelessWidget {
     final first = String.fromCharCode(label.runes.first);
     // 中文取最后一个字更像人名的缩写，英文取首字母。
     final isCjk = first.codeUnitAt(0) > 0x2E80;
-    return (isCjk ? String.fromCharCode(label.runes.last) : first).toUpperCase();
+    return (isCjk ? String.fromCharCode(label.runes.last) : first)
+        .toUpperCase();
   }
 
   @override

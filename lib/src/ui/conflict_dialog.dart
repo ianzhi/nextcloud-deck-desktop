@@ -1,0 +1,226 @@
+// SPDX-FileCopyrightText: 2026 Ian Zhi
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../i18n/strings_scope.dart';
+import '../state/conflicts.dart';
+import '../state/providers.dart';
+import 'design/components.dart';
+import 'theme.dart';
+import 'widgets.dart';
+
+/// 面板上方的常驻条：有未能同步的改动时提醒一句，点开进详情。
+class UnsyncedBar extends StatelessWidget {
+  const UnsyncedBar({super.key, required this.count, required this.onOpen});
+
+  final int count;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: DeckPalette.warn.withOpacity(0.14),
+      child: InkWell(
+        onTap: onOpen,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
+          child: Row(
+            children: [
+              Icon(Icons.sync_problem, size: 15, color: DeckPalette.warn),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  context.s.unsyncedCount(count),
+                  style: TextStyle(
+                    fontSize: DeckType.body,
+                    color: DeckPalette.text,
+                  ),
+                ),
+              ),
+              Text(
+                context.s.unsyncedRetry,
+                style: TextStyle(
+                  fontSize: DeckType.caption,
+                  color: DeckPalette.accent,
+                ),
+              ),
+              const SizedBox(width: 4),
+              Icon(Icons.chevron_right, size: 16, color: DeckPalette.sub),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 「N 条改动没能同步」的详情面板：逐条给出重试（用我的版本）
+/// 或丢弃（用服务器版本）。
+Future<void> showSyncConflicts(BuildContext context, WidgetRef ref) {
+  return showDialog<void>(
+    context: context,
+    builder: (context) => const _ConflictsDialog(),
+  );
+}
+
+class _ConflictsDialog extends ConsumerWidget {
+  const _ConflictsDialog();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final conflicts = ref.watch(conflictsProvider);
+    final actions = ref.read(deckActionsProvider);
+
+    return Dialog(
+      backgroundColor: DeckPalette.surface,
+      shape: RoundedRectangleBorder(borderRadius: DeckRadius.lgAll),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 520, maxHeight: 520),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      context.s.unsyncedCount(conflicts.length),
+                      style: TextStyle(
+                        fontSize: DeckType.title,
+                        fontWeight: FontWeight.w600,
+                        color: DeckPalette.text,
+                      ),
+                    ),
+                  ),
+                  IconBtn(
+                    icon: Icons.close,
+                    tooltip: context.s.close,
+                    onTap: () => Navigator.of(context).pop(),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                context.s.unsyncedHint,
+                style: TextStyle(
+                  fontSize: DeckType.caption,
+                  height: 1.5,
+                  color: DeckPalette.sub,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Flexible(
+                child: conflicts.isEmpty
+                    ? Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 24),
+                        child: EmptyHint(
+                          icon: Icons.check_circle_outline,
+                          title: context.s.unsyncedEmpty,
+                        ),
+                      )
+                    : ListView.separated(
+                        shrinkWrap: true,
+                        itemCount: conflicts.length,
+                        separatorBuilder: (_, __) => const SizedBox(height: 8),
+                        itemBuilder: (context, index) {
+                          final conflict = conflicts[index];
+                          return _ConflictRow(
+                            conflict: conflict,
+                            onRetry: () => actions.retryConflict(conflict),
+                            onDiscard: () => actions.discardConflict(conflict),
+                          );
+                        },
+                      ),
+              ),
+              if (conflicts.length > 1)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: () async {
+                        await actions.discardAllConflicts();
+                        if (context.mounted) Navigator.of(context).pop();
+                      },
+                      child: Text(context.s.unsyncedDiscardAll),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ConflictRow extends StatelessWidget {
+  const _ConflictRow({
+    required this.conflict,
+    required this.onRetry,
+    required this.onDiscard,
+  });
+
+  final SyncConflict conflict;
+  final VoidCallback onRetry;
+  final VoidCallback onDiscard;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(10, 8, 8, 8),
+      decoration: BoxDecoration(
+        color: DeckPalette.surfaceHi,
+        borderRadius: DeckRadius.smAll,
+        border: Border.all(color: DeckPalette.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            conflict.label,
+            style: TextStyle(
+              fontSize: DeckType.body,
+              fontWeight: FontWeight.w600,
+              color: DeckPalette.text,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            conflict.message,
+            style: TextStyle(
+              fontSize: DeckType.caption,
+              height: 1.4,
+              color: DeckPalette.sub,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              TextButton(
+                onPressed: onDiscard,
+                child: Text(
+                  context.s.unsyncedDiscard,
+                  style: TextStyle(color: DeckPalette.sub),
+                ),
+              ),
+              const SizedBox(width: 4),
+              TextButton(
+                onPressed: onRetry,
+                child: Text(
+                  context.s.unsyncedRetry,
+                  style: TextStyle(color: DeckPalette.accent),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}

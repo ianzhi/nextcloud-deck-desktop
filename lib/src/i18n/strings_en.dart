@@ -151,8 +151,7 @@ class EnStrings extends DeckStrings {
   @override
   String get searchHint => 'Search titles and descriptions';
   @override
-  String get searchEmptyHint =>
-      'Type a keyword; matches are grouped by board.';
+  String get searchEmptyHint => 'Type a keyword; matches are grouped by board.';
   @override
   String get searchNoResults => 'No matching cards.';
   @override
@@ -600,6 +599,23 @@ class EnStrings extends DeckStrings {
   String migratedPrefs(int count) => 'Preferences ($count items)';
   @override
   String get migratedBoardCache => 'Board cache';
+
+  @override
+  String unsyncedCount(int count) =>
+      count == 1 ? '1 change did not sync' : '$count changes did not sync';
+  @override
+  String get unsyncedHint =>
+      'The server rejected these changes (usually the same card was edited '
+      'elsewhere or already deleted). Retry to push your copy, or discard to '
+      'keep what the server has.';
+  @override
+  String get unsyncedRetry => 'Retry';
+  @override
+  String get unsyncedDiscard => 'Discard';
+  @override
+  String get unsyncedDiscardAll => 'Discard all';
+  @override
+  String get unsyncedEmpty => 'Nothing left to resolve';
 
   // ---------------------------------------------------------------- 补充 6
   @override

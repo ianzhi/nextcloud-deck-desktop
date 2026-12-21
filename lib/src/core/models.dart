@@ -121,7 +121,9 @@ class DeckCard {
               .toList() ??
           const [],
       assignedUsers: (json['assignedUsers'] as List?)
-              ?.map((e) => e is Map ? (e['participant']?['uid'] ?? '').toString() : e.toString())
+              ?.map((e) => e is Map
+                  ? (e['participant']?['uid'] ?? '').toString()
+                  : e.toString())
               .where((e) => e.isNotEmpty)
               .toList() ??
           const [],
@@ -296,7 +298,8 @@ class DeckStack {
         'cards': cards.map((c) => c.toJson()).toList(),
       };
 
-  factory DeckStack.fromJson(Map<String, dynamic> json, {int? boardId}) {    final id = (json['id'] as num?)?.toInt() ?? 0;
+  factory DeckStack.fromJson(Map<String, dynamic> json, {int? boardId}) {
+    final id = (json['id'] as num?)?.toInt() ?? 0;
     return DeckStack(
       id: id,
       title: json['title'] as String? ?? '',
@@ -366,7 +369,8 @@ class DeckBoard {
         'stacks': stacks.map((s) => s.toJson()).toList(),
       };
 
-  factory DeckBoard.fromJson(Map<String, dynamic> json, {bool withStacks = true}) {
+  factory DeckBoard.fromJson(Map<String, dynamic> json,
+      {bool withStacks = true}) {
     final id = (json['id'] as num?)?.toInt() ?? 0;
     return DeckBoard(
       id: id,
@@ -425,9 +429,10 @@ class DeckComment {
         cardId: (json['cardId'] as num?)?.toInt() ?? cardId ?? 0,
         message: json['message'] as String? ?? '',
         actorId: (json['actorId'] ?? json['actor'] ?? '').toString(),
-        actorDisplayName: (json['actorDisplayName'] as String?)?.trim().isNotEmpty ?? false
-            ? (json['actorDisplayName'] as String).trim()
-            : (json['actorId'] ?? '').toString(),
+        actorDisplayName:
+            (json['actorDisplayName'] as String?)?.trim().isNotEmpty ?? false
+                ? (json['actorDisplayName'] as String).trim()
+                : (json['actorId'] ?? '').toString(),
         parentId: (json['parentId'] as num?)?.toInt() ??
             (json['replyTo'] as num?)?.toInt() ??
             0,
@@ -523,7 +528,6 @@ class DeckActivityObject {
   final String? link;
 }
 
-
 /// 卡片上的附件。`type` 是 `file`（指向网盘里的一个文件）或 `deck_file`（Deck 自己存的）。
 class DeckAttachment {
   const DeckAttachment({
@@ -562,7 +566,9 @@ class DeckAttachment {
     //   从网盘挑的文件       → data 是 {filename, path, ...} 这样的对象。
     final data = json['data'];
     final extended = json['extendedData'];
-    final dataMap = data is Map ? Map<String, dynamic>.from(data) : const <String, dynamic>{};
+    final dataMap = data is Map
+        ? Map<String, dynamic>.from(data)
+        : const <String, dynamic>{};
     final extMap = extended is Map
         ? Map<String, dynamic>.from(extended)
         : const <String, dynamic>{};
@@ -591,10 +597,11 @@ class DeckAttachment {
               dataMap['mimetype'] ??
               info['mimetype'])
           ?.toString(),
-      size: _looseInt(json['size'] ?? extMap['filesize'] ?? dataMap['filesize']),
+      size:
+          _looseInt(json['size'] ?? extMap['filesize'] ?? dataMap['filesize']),
       createdAt: _parseDate(json['createdAt']),
-      createdBy: (json['createdBy'] ?? info['attachmentCreator']?['id'])
-          ?.toString(),
+      createdBy:
+          (json['createdBy'] ?? info['attachmentCreator']?['id'])?.toString(),
       deletedAt: _parseDate(json['deletedAt']),
     );
   }

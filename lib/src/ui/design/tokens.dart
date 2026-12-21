@@ -57,7 +57,8 @@ class DeckSpace {
   static const EdgeInsets card = EdgeInsets.all(12);
 
   /// 页面左右留白。
-  static const EdgeInsets page = EdgeInsets.symmetric(horizontal: 36, vertical: 26);
+  static const EdgeInsets page =
+      EdgeInsets.symmetric(horizontal: 36, vertical: 26);
 }
 
 /// 圆角：只有四档，够用且看得出层级。

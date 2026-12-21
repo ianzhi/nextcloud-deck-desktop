@@ -17,7 +17,8 @@ class DeckPalette {
 
   static bool get isDark => _dark;
 
-  static Color get bg => _dark ? const Color(0xFF17171B) : const Color(0xFFF6F6F8);
+  static Color get bg =>
+      _dark ? const Color(0xFF17171B) : const Color(0xFFF6F6F8);
   static Color get surface =>
       _dark ? const Color(0xFF202027) : const Color(0xFFFFFFFF);
   static Color get surfaceHi =>
@@ -42,7 +43,9 @@ class DeckPalette {
 
 ThemeData buildDeckTheme({bool dark = true}) {
   DeckPalette.use(dark: dark);
-  final base = dark ? ThemeData.dark(useMaterial3: true) : ThemeData.light(useMaterial3: true);
+  final base = dark
+      ? ThemeData.dark(useMaterial3: true)
+      : ThemeData.light(useMaterial3: true);
   return base.copyWith(
     scaffoldBackgroundColor: DeckPalette.bg,
     canvasColor: DeckPalette.bg,
