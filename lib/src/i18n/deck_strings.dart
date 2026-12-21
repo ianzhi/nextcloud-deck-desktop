@@ -151,6 +151,11 @@ abstract class DeckStrings {
   String attachmentLabel(int id);
   String get uploadNeedsWebHint;
 
+  // ---------------------------------------------------------------- 附件上传
+  String get uploadAttachment;
+  String get uploadNeedsSyncedCard;
+  String uploadedAttachment(String name);
+
   // ---------------------------------------------------------------- 设置页
   String get settings;
   String get accounts;

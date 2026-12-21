@@ -38,6 +38,7 @@ dependencies:
   # 既省体积，也让 F-Droid 能纯源码构建、不会被二进制扫描拦。
   sqflite: ^2.3.3
   sqflite_common_ffi: ^2.3.3
+  file_picker: ^8.3.2
 
 dev_dependencies:
   flutter_test:

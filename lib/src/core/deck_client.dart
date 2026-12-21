@@ -432,6 +432,37 @@ class DeckClient {
     );
   }
 
+  /// 上传附件。走 OCS 组的 `POST /cards/{id}/attachments`（multipart），
+  /// 和列表同一个前缀；服务器返回里有时是裸对象、有时包一层 `attachment`，
+  /// 两种都认。附件不走离线队列：文件内容塞不进队列，断网时直接报错更清楚。
+  Future<DeckAttachment> uploadAttachment({
+    required int cardId,
+    required String fileName,
+    required List<int> bytes,
+    String type = 'deck_file',
+  }) async {
+    final form = FormData.fromMap({
+      'type': type,
+      'file': MultipartFile.fromBytes(bytes, filename: fileName),
+    });
+    try {
+      final res = await _dio.post<dynamic>(
+        _ocs('/cards/$cardId/attachments'),
+        data: form,
+      );
+      final data = _unwrapOcs(res.data);
+      final map = _asMap(
+        data is Map && data['attachment'] is Map ? data['attachment'] : data,
+      );
+      return DeckAttachment.fromJson(map);
+    } on DioException catch (e) {
+      if (_isOffline(e)) {
+        throw DeckException(DeckStrings.current.errorNeedsNetwork);
+      }
+      throw _mapError(e);
+    }
+  }
+
   /// Deck 的活动流（只读）。`since` 传 0 表示取最近的。
   Future<List<DeckActivity>> fetchActivity({
     int since = 0,

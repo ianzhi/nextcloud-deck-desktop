@@ -225,7 +225,14 @@ class ZhStrings extends DeckStrings {
   @override
   String attachmentLabel(int id) => '附件 #$id';
   @override
-  String get uploadNeedsWebHint => 'Deck 的上传要选网盘文件，目前还在网页端添加：';
+  String get uploadNeedsWebHint => '也可以直接在网页端从网盘里挑文件：';
+
+  @override
+  String get uploadAttachment => '上传附件';
+  @override
+  String get uploadNeedsSyncedCard => '这张卡还没同步到服务器，先同步再传附件';
+  @override
+  String uploadedAttachment(String name) => '已上传 $name';
 
   @override
   String get settings => '设置';

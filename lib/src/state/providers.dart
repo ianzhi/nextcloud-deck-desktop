@@ -1283,6 +1283,43 @@ class DeckActions {
   }
 
   /// 删附件。附件不走离线队列——文件在服务器上，离线删没意义。
+  /// 上传附件。附件不上离线队列：内容是二进制，队列只存 JSON，
+  /// 断网时直接提示，别让用户以为传上去了。
+  Future<bool> uploadAttachment(
+    DeckBoard board,
+    DeckCard card, {
+    required String fileName,
+    required List<int> bytes,
+  }) async {
+    final client = _client;
+    if (client == null) {
+      _banner(DeckStrings.current.errorNotLoggedIn);
+      return false;
+    }
+    if (card.id < 0) {
+      _banner(DeckStrings.current.uploadNeedsSyncedCard);
+      return false;
+    }
+    try {
+      await client.uploadAttachment(
+        cardId: card.id,
+        fileName: fileName,
+        bytes: bytes,
+      );
+    } on DeckOfflineException {
+      _ref.read(syncControllerProvider.notifier).markOffline();
+      _banner(DeckStrings.current.errorCommentRequiresNetwork);
+      return false;
+    } on DeckException catch (e) {
+      _banner(e.message);
+      return false;
+    }
+    _ref.read(syncControllerProvider.notifier).markOnline();
+    _ref.invalidate(attachmentsProvider(card.id));
+    _banner(DeckStrings.current.uploadedAttachment(fileName));
+    return true;
+  }
+
   Future<bool> deleteAttachment(
     DeckBoard board,
     DeckCard card,

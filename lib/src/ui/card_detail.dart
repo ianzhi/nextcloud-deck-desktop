@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Ian Zhi
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -1005,7 +1006,7 @@ class _ActivitySection extends ConsumerWidget {
   }
 }
 
-/// 附件页：列表 + 打开 + 删除（上传仍在网页端做）。
+/// 附件页：列表 + 上传 + 打开 + 删除。
 class _AttachmentsSection extends ConsumerWidget {
   const _AttachmentsSection({required this.board, required this.card});
 
@@ -1019,6 +1020,22 @@ class _AttachmentsSection extends ConsumerWidget {
       Uri.parse(client.cardWebUrl(board.id, card.id)),
       mode: LaunchMode.externalApplication,
     );
+  }
+
+  /// 从本机挑文件直接传给 Deck（multipart 到 OCS 的附件接口）。
+  Future<void> _upload(BuildContext context, WidgetRef ref) async {
+    final result = await FilePicker.platform.pickFiles(withData: true);
+    if (result == null || result.files.isEmpty) return;
+    final file = result.files.single;
+    final bytes = file.bytes;
+    // 桌面端 withData 会把内容读进内存；读不到就当用户取消，不折腾临时文件。
+    if (bytes == null) return;
+    await ref.read(deckActionsProvider).uploadAttachment(
+          board,
+          card,
+          fileName: file.name,
+          bytes: bytes,
+        );
   }
 
   Future<void> _delete(
@@ -1056,6 +1073,13 @@ class _AttachmentsSection extends ConsumerWidget {
                     fontSize: DeckType.caption, color: DeckPalette.faint),
               ),
               const Spacer(),
+              IconBtn(
+                icon: Icons.upload_file,
+                tooltip: context.s.uploadAttachment,
+                size: 14,
+                onTap: () => _upload(context, ref),
+              ),
+              const SizedBox(width: 2),
               IconBtn(
                 icon: Icons.refresh,
                 tooltip: context.s.refresh,

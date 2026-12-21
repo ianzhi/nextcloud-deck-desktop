@@ -244,7 +244,16 @@ class EnStrings extends DeckStrings {
   String attachmentLabel(int id) => 'File #$id';
   @override
   String get uploadNeedsWebHint =>
-      'Deck uploads must reference a file on your cloud, so add files on the web:';
+      'Deck can also take a file straight from this device, or you can pick a '
+      'file from your cloud on the web:';
+
+  @override
+  String get uploadAttachment => 'Upload file';
+  @override
+  String get uploadNeedsSyncedCard =>
+      'This card is not on the server yet; sync it before uploading files';
+  @override
+  String uploadedAttachment(String name) => 'Uploaded $name';
 
   @override
   String get settings => 'Settings';
