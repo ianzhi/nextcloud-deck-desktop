@@ -189,9 +189,7 @@ class SyncController extends StateNotifier<SyncState> {
         // 服务器明确拒绝（版本冲突、卡片已被删……）：这条原地重放不会成功，
         // 所以从现在起只留在「未能同步」列表里，由用户决定重推还是丢弃。
         done++;
-        _ref.read(conflictsProvider.notifier).add(
-              SyncConflict(op: op, message: e.message, at: DateTime.now()),
-            );
+        await _ref.read(conflictsProvider.notifier).record(op, e.message);
       }
     }
 
@@ -790,12 +788,14 @@ class DeckActions {
 
   /// 「用我的版本」：把被拒绝的请求原样再排一次队并立刻推。
   /// 服务器上的内容会被这次 PUT 覆盖成本地这份。
-  Future<void> retryConflict(SyncConflict conflict) async {
+  Future<void> retryConflict(FailedOp conflict) async {
     final store = _store;
     if (store == null) return;
     final ops = await store.readQueue();
+    // 先把请求挪回队列，再从失败表里删：中途崩了宁可重复一条待发操作，
+    // 也不要两边都没了。
     await store.writeQueue([...ops, conflict.op]);
-    _ref.read(conflictsProvider.notifier).remove(conflict);
+    await _ref.read(conflictsProvider.notifier).forget(conflict);
     final sync = _ref.read(syncControllerProvider.notifier);
     await sync.setPending(ops.length + 1);
     _refresh();
@@ -803,14 +803,14 @@ class DeckActions {
   }
 
   /// 「用服务器版本」：丢掉这条本地改动，再看板重拉一次。
-  Future<void> discardConflict(SyncConflict conflict) async {
-    _ref.read(conflictsProvider.notifier).remove(conflict);
+  Future<void> discardConflict(FailedOp conflict) async {
+    await _ref.read(conflictsProvider.notifier).forget(conflict);
     _refresh();
   }
 
   Future<void> discardAllConflicts() async {
     if (_ref.read(conflictsProvider).isEmpty) return;
-    _ref.read(conflictsProvider.notifier).clear();
+    await _ref.read(conflictsProvider.notifier).clear();
     _refresh();
   }
 

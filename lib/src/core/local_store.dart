@@ -131,6 +131,28 @@ class PendingOp {
   }
 }
 
+/// 一条被服务器拒绝、还没处理掉的写操作。
+///
+/// 带着原因一起落盘：下次打开应用时用户还能看到「哪一块没同步、为什么」，
+/// 然后选重推（用我的版本）还是丢弃（改用服务器版本）。
+class FailedOp {
+  const FailedOp({
+    required this.seq,
+    required this.op,
+    required this.message,
+    required this.failedAt,
+  });
+
+  /// 表里自增的主键，删除 / 定位用。
+  final int seq;
+  final PendingOp op;
+  final String message;
+  final DateTime failedAt;
+
+  /// 给用户看的描述，例如「修改卡片」。
+  String get label => op.describe;
+}
+
 /// 单账号的本地存储：看板缓存 + 离线操作队列，存在一个 SQLite 库里。
 ///
 /// 落盘位置：`<Application Support>/deck-cache/<account>/cache.db`，一个账号
@@ -161,7 +183,9 @@ class LocalStore {
 
   /// 当前库结构版本（`PRAGMA user_version`）。加字段就加一，并在
   /// [_upgradeSchema] 里写对应的 `ALTER TABLE`。
-  static const int schemaVersion = 1;
+  ///
+  /// v2：加 `failed_ops`（服务器拒绝的写操作，等用户决定重推还是丢弃）。
+  static const int schemaVersion = 2;
 
   /// 测试可以把库换成内存库，不用落盘。
   static DatabaseFactory? debugFactoryOverride;
@@ -234,7 +258,10 @@ class LocalStore {
   }
 
   Future<void> _upgradeSchema(Database db, int from, int to) async {
-    // 目前只有 v1；以后加字段在这里按 from 逐级 ALTER。
+    // 逐级往上补，别写成 `if (from == 1)`：跨版本升级要能一路走过来。
+    if (from < 2) {
+      await db.execute(_failedOpsTable);
+    }
   }
 
   Future<void> _createSchema(Database db) async {
@@ -330,8 +357,28 @@ class LocalStore {
     'CREATE INDEX IF NOT EXISTS idx_cards_board ON cards (board_id)',
     'CREATE INDEX IF NOT EXISTS idx_cards_stack ON cards (stack_id)',
     'CREATE INDEX IF NOT EXISTS idx_cards_due ON cards (due_date)',
+    _failedOpsTable,
     'CREATE INDEX IF NOT EXISTS idx_pending_local ON pending_ops (local_id)',
   ];
+
+  /// 同步失败（服务器明确拒绝）的写操作。
+  ///
+  /// 单独一张表而不是塞回 `pending_ops`：队列是「还没发出去、会自动重试」，
+  /// 这里是「发过了、被拒绝、等用户拍板」，两者的生命周期不同。
+  /// 落盘是为了跨重启还在——否则关一次应用，用户的改动就真的没了。
+  static const String _failedOpsTable = '''
+      CREATE TABLE IF NOT EXISTS failed_ops (
+        seq        INTEGER PRIMARY KEY AUTOINCREMENT,
+        method     TEXT NOT NULL,
+        path       TEXT NOT NULL,
+        body       TEXT,
+        created_at TEXT NOT NULL,
+        local_id   INTEGER,
+        ocs        INTEGER NOT NULL DEFAULT 0,
+        legacy     INTEGER NOT NULL DEFAULT 0,
+        message    TEXT NOT NULL DEFAULT '',
+        failed_at  TEXT NOT NULL
+      )''';
 
   // --- meta ---
 
@@ -765,6 +812,88 @@ class LocalStore {
     final db = await _databaseOrNull();
     if (db == null) return;
     await db.execute('DELETE FROM pending_ops WHERE local_id = ?', [localId]);
+  }
+
+  Future<List<FailedOp>> readFailedOps() async {
+    final db = await _databaseOrNull();
+    if (db == null) return const [];
+    final rows = await db.rawQuery(
+      'SELECT seq, method, path, body, created_at, local_id, ocs, legacy, '
+      'message, failed_at FROM failed_ops ORDER BY seq',
+    );
+    return rows.map((row) {
+      final body = row['body'] as String?;
+      return FailedOp(
+        seq: row['seq'] as int,
+        op: PendingOp(
+          method: row['method'] as String,
+          path: row['path'] as String,
+          body: body == null
+              ? null
+              : Map<String, dynamic>.from(jsonDecode(body) as Map),
+          createdAt: _dateOf(row['created_at'] as String?),
+          localId: row['local_id'] as int?,
+          ocs: (row['ocs'] as int) == 1,
+          legacy: (row['legacy'] as int) == 1,
+        ),
+        message: row['message'] as String? ?? '',
+        failedAt: _dateOf(row['failed_at'] as String?),
+      );
+    }).toList();
+  }
+
+  /// 记一条被服务器拒绝的写操作（同一份请求重复失败就更新原因，不堆重复行）。
+  Future<void> addFailedOp(PendingOp op, String message) async {
+    final db = await _databaseOrNull();
+    if (db == null) return;
+    final stamp = DateTime.now().toIso8601String();
+    await db.transaction((txn) async {
+      final existing = await txn.rawQuery(
+        'SELECT seq FROM failed_ops WHERE method = ? AND path = ? LIMIT 1',
+        [op.method, op.path],
+      );
+      if (existing.isNotEmpty) {
+        await txn.rawUpdate(
+          'UPDATE failed_ops SET message = ?, failed_at = ?, body = ? '
+          'WHERE seq = ?',
+          [
+            message,
+            stamp,
+            op.body == null ? null : jsonEncode(op.body),
+            existing.first['seq'] as int
+          ],
+        );
+        return;
+      }
+      await txn.rawInsert(
+        'INSERT INTO failed_ops '
+        '(method, path, body, created_at, local_id, ocs, legacy, message, '
+        'failed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [
+          op.method,
+          op.path,
+          op.body == null ? null : jsonEncode(op.body),
+          op.createdAt.toIso8601String(),
+          op.localId,
+          op.ocs ? 1 : 0,
+          op.legacy ? 1 : 0,
+          message,
+          stamp,
+        ],
+      );
+    });
+  }
+
+  Future<void> deleteFailedOp(int seq) async {
+    final db = await _databaseOrNull();
+    if (db == null) return;
+    await db.execute('DELETE FROM failed_ops WHERE seq = ?', [seq]);
+  }
+
+  Future<void> clearFailedOps() async {
+    final db = await _databaseOrNull();
+    if (db == null) return;
+    await db.execute('DELETE FROM failed_ops');
   }
 
   Future<void> clearQueue() async {

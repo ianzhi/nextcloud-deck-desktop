@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../i18n/strings_scope.dart';
+import '../core/local_store.dart';
 import '../state/conflicts.dart';
 import '../state/providers.dart';
 import 'design/components.dart';
@@ -165,7 +166,7 @@ class _ConflictRow extends StatelessWidget {
     required this.onDiscard,
   });
 
-  final SyncConflict conflict;
+  final FailedOp conflict;
   final VoidCallback onRetry;
   final VoidCallback onDiscard;
 

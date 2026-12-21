@@ -1,49 +1,63 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/local_store.dart';
+import 'providers.dart';
 
-/// 一条被服务器拒绝、没能推上去的改动。
+/// 「没能同步的改动」列表。
 ///
-/// 以前这类操作是直接丢掉的（只留一句横幅文案），用户既看不到改了什么，
-/// 也没机会选「留我的还是留服务器的」。现在把它连同原始请求一起留住：
-/// 重试就是把这条请求再发一遍（等于「用我的版本覆盖服务器」），
-/// 丢弃就是把本地缓存丢给服务器刷新（等于「用服务器版本」）。
-class SyncConflict {
-  const SyncConflict({
-    required this.op,
-    required this.message,
-    required this.at,
-  });
-
-  final PendingOp op;
-  final String message;
-  final DateTime at;
-
-  /// 例如「修改卡片」。
-  String get label => op.describe;
-}
-
-class ConflictsController extends StateNotifier<List<SyncConflict>> {
-  ConflictsController() : super(const []);
-
-  /// 只留最近 20 条：冲突大多是同一批操作连着失败，多了没意义还占内存。
-  static const _limit = 20;
-
-  void add(SyncConflict conflict) {
-    final next = [...state, conflict];
-    state = next.length <= _limit ? next : next.sublist(next.length - _limit);
+/// 以前只放在内存里，关一次应用就丢了；现在真正落在账号库里（`failed_ops` 表），
+/// 打开应用时先读出来，所以「明确失败」的改动不会被悄悄吞掉。
+///
+/// 生命周期跟着账号走：切账号就换一个控制器，读的是另一个账号自己的库。
+class ConflictsController extends StateNotifier<List<FailedOp>> {
+  ConflictsController(this._store) : super(const []) {
+    unawaited(reload());
   }
 
-  void remove(SyncConflict conflict) {
+  final LocalStore? _store;
+
+  Future<void> reload() async {
+    final store = _store;
+    if (store == null) {
+      if (state.isNotEmpty) state = const [];
+      return;
+    }
+    final items = await store.readFailedOps();
+    if (!mounted) return;
+    state = items;
+  }
+
+  /// 记一条失败：先落盘，再刷新内存里的列表。
+  Future<void> record(PendingOp op, String message) async {
+    final store = _store;
+    if (store == null) return;
+    await store.addFailedOp(op, message);
+    await reload();
+  }
+
+  /// 丢掉一条。
+  ///
+  /// 先改内存再落盘：删一行失败记录不值得让界面等着，万一落盘失败也只是
+  /// 下次启动又冒出来一次，比点不动按钮好。
+  Future<void> forget(FailedOp failed) async {
     state = [
       for (final item in state)
-        if (!identical(item, conflict)) item,
+        if (item.seq != failed.seq) item,
     ];
+    await _store?.deleteFailedOp(failed.seq);
   }
 
-  void clear() => state = const [];
+  Future<void> clear() async {
+    state = const [];
+    await _store?.clearFailedOps();
+  }
 }
 
 final conflictsProvider =
-    StateNotifierProvider<ConflictsController, List<SyncConflict>>(
-        (ref) => ConflictsController());
+    StateNotifierProvider<ConflictsController, List<FailedOp>>((ref) {
+  // watch：换账号（store 变了）就重建，列表跟着换库。
+  final store = ref.watch(localStoreProvider);
+  return ConflictsController(store);
+});

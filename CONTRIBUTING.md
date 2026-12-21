@@ -116,8 +116,10 @@ DeckDataProvider      boot 阶段跑沙盒搬迁 + 数据版本迁移，报告�
   不用把全部看板读进内存；
 - WAL 模式下进程被杀不会写坏库，排版（migrate schema）走 `PRAGMA user_version`。
 
-库结构版本在 `LocalStore.schemaVersion`（当前 1），加字段就在 `_upgradeSchema` 里补
-`ALTER TABLE` 并把版本加一，别改 `_createSchema` 的历史定义。
+库结构版本在 `LocalStore.schemaVersion`（当前 2），加字段就在 `_upgradeSchema` 里
+按 `from` 逐级补 `ALTER TABLE` / `CREATE TABLE` 并把版本加一，别改 `_createSchema`
+里已有表的历史定义。`test/conflict_test.dart` 里有一条「手搓 v1 老库 → 用当前版本
+打开」的用例，可以照着写新的升级测试。
 
 macOS / Linux 走 `sqflite_common_ffi`，同样读系统自带的 libsqlite3，不随包带库；
 Windows 的 FFI 需要一份 `sqlite3.dll`，那天再说。
