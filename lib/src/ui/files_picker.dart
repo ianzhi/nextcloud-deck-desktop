@@ -13,7 +13,7 @@ import 'theme.dart';
 
 /// 打开网盘（Nextcloud Files）选择器；选中文件返回它，取消返回 null。
 ///
-/// 只负责「选」，真正的下载与上传在 `DeckActions.uploadAttachmentFromFiles`，
+/// 只负责「选」，真正的挂在卡片上在 `DeckActions.attachFileFromFiles`，
 /// 这样选择器可测，上传错误也能走统一的提示条。
 Future<NcEntry?> showNextcloudFilePicker(
   BuildContext context,
@@ -133,7 +133,7 @@ class _FilesPickerState extends State<_FilesPicker> {
             Padding(
               padding: const EdgeInsets.fromLTRB(14, 8, 14, 10),
               child: Text(
-                context.s.filesCopyHint,
+                context.s.filesShareHint,
                 style: TextStyle(
                   fontSize: DeckType.micro,
                   color: DeckPalette.faint,

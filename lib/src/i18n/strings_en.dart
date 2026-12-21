@@ -269,10 +269,12 @@ class EnStrings extends DeckStrings {
   @override
   String filesFailed(String detail) => 'Reading Files failed: $detail';
   @override
-  String get filesCopyHint =>
-      'The file is copied into the card as an attachment; the original stays in Files.';
+  String get filesShareHint =>
+      'The file is shared onto the card; the original stays in Files and is not copied.';
   @override
-  String filesUploading(String name) => 'Reading “$name”…';
+  String get filesShareFailed => 'Could not attach that file to the card';
+  @override
+  String sharedAttachment(String name) => 'Attached “$name”';
   @override
   String get uploadNeedsSyncedCard =>
       'This card is not on the server yet; sync it before uploading files';

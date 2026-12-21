@@ -3,7 +3,6 @@
 
 import 'dart:convert';
 import 'dart:io' show HttpDate;
-import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:xml/xml.dart';
@@ -44,10 +43,9 @@ class NcEntry {
 
 /// 用 WebDAV 读 Nextcloud 的文件树。
 ///
-/// Deck 的附件接口只认上传的二进制（`type=file` 也是把文件复制进 Deck 的
-/// 附件目录，`data` 里塞路径不会生效），所以「从网盘选」的做法是：先用
-/// WebDAV 把文件读下来，再照常走一次附件上传。语义和网页端一致——网盘里
-/// 那份原件不受影响。
+/// 这里只负责浏览：列目录需要 WebDAV，而真正把文件挂到卡片上是
+/// 「建一个 share_type=12 的分享」（见 `DeckClient.shareFileWithCard`），
+/// 所以不用把文件内容读下来。
 class NextcloudFiles {
   NextcloudFiles({
     required String baseUrl,
@@ -159,20 +157,6 @@ class NextcloudFiles {
       return a.name.toLowerCase().compareTo(b.name.toLowerCase());
     });
     return entries;
-  }
-
-  /// 读整个文件。附件大小通常不大，直接进内存。
-  Future<Uint8List> download(String path) async {
-    try {
-      final res = await _dio.get<List<int>>(
-        uriFor(path).toString(),
-        options: Options(responseType: ResponseType.bytes),
-      );
-      final bytes = res.data ?? const <int>[];
-      return Uint8List.fromList(bytes);
-    } on DioException catch (e) {
-      throw _mapError(e);
-    }
   }
 
   NcEntry? _parseEntry(XmlElement? prop, String href) {

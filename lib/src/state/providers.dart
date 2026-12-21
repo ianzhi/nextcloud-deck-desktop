@@ -459,8 +459,22 @@ final attachmentsProvider =
     FutureProvider.family<List<DeckAttachment>, int>((ref, cardId) async {
   final client = ref.watch(deckClientProvider);
   if (client == null) return const [];
+  final board = ref.read(boardProvider).valueOrNull;
+  var stackId = 0;
+  if (board != null) {
+    for (final stack in board.stacks) {
+      if (stack.cards.any((c) => c.id == cardId)) {
+        stackId = stack.id;
+        break;
+      }
+    }
+  }
   try {
-    final items = await client.fetchAttachments(cardId);
+    final items = await client.fetchAttachments(
+      cardId,
+      boardId: board?.id ?? 0,
+      stackId: stackId,
+    );
     ref.read(syncControllerProvider.notifier).markOnline();
     return items;
   } on DeckOfflineException {
@@ -674,7 +688,6 @@ class DeckActions {
   final Ref _ref;
 
   DeckClient? get _client => _ref.read(deckClientProvider);
-  NextcloudFiles? get _files => _ref.read(filesBrowserProvider);
   LocalStore? get _store => _ref.read(localStoreProvider);
 
   void _banner(String message) =>
@@ -1414,33 +1427,39 @@ class DeckActions {
     return true;
   }
 
-  /// 从网盘挑一个文件当附件：先用 WebDAV 读下来，再走同一条上传路径。
+  /// 把网盘里已有的文件挂到卡片上（官方网页端的「Share from Files」）。
   ///
-  /// Deck 的附件接口没有「引用已有文件」的语义（`type=file` 也是复制进
-  /// 卡片的附件目录），所以这里就是下载 + 上传，网盘里的原件不动。
-  Future<bool> uploadAttachmentFromFiles(
+  /// 不是上传：Deck 用 share_type=12 的分享表示「文件型附件」，所以原件
+  /// 留在网盘原位，卡片里点开就是同一个文件。
+  Future<bool> attachFileFromFiles(
     DeckBoard board,
     DeckCard card, {
     required String fileName,
     required String path,
   }) async {
-    final files = _files;
-    if (files == null) {
+    final client = _client;
+    if (client == null) {
       _banner(DeckStrings.current.errorNotLoggedIn);
       return false;
     }
-    _banner(DeckStrings.current.filesUploading(fileName));
+    if (card.id < 0) {
+      _banner(DeckStrings.current.uploadNeedsSyncedCard);
+      return false;
+    }
     try {
-      final bytes = await files.download(path);
-      if (bytes.isEmpty) {
-        _banner(DeckStrings.current.filesFailed(fileName));
-        return false;
-      }
-      return uploadAttachment(board, card, fileName: fileName, bytes: bytes);
+      await client.shareFileWithCard(cardId: card.id, path: path);
+    } on DeckOfflineException {
+      _ref.read(syncControllerProvider.notifier).markOffline();
+      _banner(DeckStrings.current.errorNeedsNetwork);
+      return false;
     } on DeckException catch (e) {
       _banner(e.message);
       return false;
     }
+    _ref.read(syncControllerProvider.notifier).markOnline();
+    _ref.invalidate(attachmentsProvider(card.id));
+    _banner(DeckStrings.current.sharedAttachment(fileName));
+    return true;
   }
 
   Future<bool> deleteAttachment(
@@ -1457,6 +1476,7 @@ class DeckActions {
         stackId: card.stackId,
         cardId: card.id,
         attachmentId: attachment.id,
+        type: attachment.type,
       );
     } on DeckOfflineException {
       _ref.read(syncControllerProvider.notifier).markOffline();

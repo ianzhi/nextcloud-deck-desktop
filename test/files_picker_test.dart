@@ -64,11 +64,10 @@ const _propfind = '''<?xml version="1.0"?>
 </d:multistatus>''';
 
 class _FakeAdapter implements HttpClientAdapter {
-  _FakeAdapter(this.body, {this.status = 200, this.contentType});
+  _FakeAdapter(this.body, {this.status = 200});
 
   final String body;
   final int status;
-  final String? contentType;
   RequestOptions? seen;
 
   @override
@@ -83,7 +82,7 @@ class _FakeAdapter implements HttpClientAdapter {
       status,
       headers: {
         Headers.contentTypeHeader: [
-          contentType ?? 'application/xml; charset=utf-8',
+          'application/xml; charset=utf-8',
         ],
       },
     );
@@ -127,10 +126,6 @@ class _FakeFiles extends NextcloudFiles {
           name: '报表.xlsx', path: '$path/报表.xlsx', isFolder: false, size: 2048),
     ];
   }
-
-  @override
-  Future<Uint8List> download(String path) async =>
-      Uint8List.fromList([1, 2, 3]);
 }
 
 void main() {

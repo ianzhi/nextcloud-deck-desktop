@@ -99,6 +99,10 @@ class DeckClient {
 
   String _api(String path) => '$baseUrl/index.php/apps/deck/api/v1.0$path';
 
+  /// 附件列表的 v1.1 路由。v1.0 的 `getAll` 会把结果过滤成只剩 `deck_file`，
+  /// 分享挂载（share_type=12）的 `file` 附件在那边永远读不到。
+  String _apiV11(String path) => '$baseUrl/index.php/apps/deck/api/v1.1$path';
+
   /// Deck 有一组老的、**不在** `api/v1.0` 下的路由（列的排序就在这里），
   /// 前缀是 `/index.php/apps/deck`，路径里没有 api 版本段。
   String _legacy(String path) => '$baseUrl/index.php/apps/deck$path';
@@ -407,12 +411,22 @@ class DeckClient {
 
   // ---------------------------------------------------------------- 活动
 
-  /// 卡片附件列表。列表读的是 OCS 组的 `/cards/{id}/attachments`，
-  /// 删除却在 REST 组（`/boards/{b}/stacks/{s}/cards/{c}/attachments/{id}`），
-  /// 这是 Deck 自己 routes.php 里的分组，别改成"顺手统一"。
-  Future<List<DeckAttachment>> fetchAttachments(int cardId) async {
+  /// 卡片附件列表。
+  ///
+  /// 必须走 **v1.1**：v1.0 的 `AttachmentApiController::getAll` 里有一句
+  /// `array_filter(..., type === 'deck_file')`，从网盘分享挂上来的 `file`
+  /// 附件会被全部过滤掉，看着就像没挂上。v1.1 只多了路由里的 board/stack 段，
+  /// 服务端不校验它们与卡片的关系，但带上真实值总归更稳妥。
+  Future<List<DeckAttachment>> fetchAttachments(
+    int cardId, {
+    int boardId = 0,
+    int stackId = 0,
+  }) async {
     final data = _unwrapOcs(
-      await _get('/cards/$cardId/attachments', ocs: true),
+      await _get(
+        '/boards/$boardId/stacks/$stackId/cards/$cardId/attachments',
+        v11: true,
+      ),
     );
     // 软删除的附件还留在列表里，只是 deletedAt 有值，这里直接滤掉。
     return _asList(data)
@@ -421,14 +435,19 @@ class DeckClient {
         .toList();
   }
 
+  /// 删附件。v1.1 的路径里带 `{type}`（`deck_file` / `file`），
+  /// 删分享挂载的附件这一步其实就是「取消分享」，网盘原件不动。
   Future<void> deleteAttachment({
     required int boardId,
     required int stackId,
     required int cardId,
     required int attachmentId,
+    String type = 'deck_file',
   }) {
     return _delete(
-      '/boards/$boardId/stacks/$stackId/cards/$cardId/attachments/$attachmentId',
+      '/boards/$boardId/stacks/$stackId/cards/$cardId/attachments/'
+      '$type/$attachmentId',
+      v11: true,
     );
   }
 
@@ -498,6 +517,56 @@ class DeckClient {
     }
   }
 
+  /// 把网盘里已有的文件挂到卡片上。
+  ///
+  /// Deck 的「从文件添加」不是复制字节：官方网页端是建一个 share_type=12
+  /// （TYPE_DECK）、share_with=卡片 id 的分享，附件列表就是按 share 查出来的。
+  /// 所以这里走 files_sharing 的 OCS 接口，原件留在网盘原位、不占 Deck 空间。
+  Future<void> shareFileWithCard({
+    required int cardId,
+    required String path,
+  }) async {
+    final normalized = path.startsWith('/') ? path : '/$path';
+    try {
+      final res = await _dio.post<dynamic>(
+        '$baseUrl/ocs/v2.php/apps/files_sharing/api/v1/shares',
+        queryParameters: {'format': 'json'},
+        data: {
+          'path': normalized,
+          'shareType': 12,
+          'shareWith': '$cardId',
+        },
+      );
+      _checkShareResponse(res.data);
+    } on DioException catch (e) {
+      if (_isOffline(e)) {
+        throw DeckException(DeckStrings.current.errorNeedsNetwork);
+      }
+      // 分享接口的报错在响应体里，比状态码有用得多（「不能分享给这个对象」等）。
+      _checkShareResponse(e.response?.data);
+      throw _mapError(e);
+    }
+  }
+
+  /// OCS 分享响应：成功 statuscode 100（v1）或 200，别的都当失败。
+  void _checkShareResponse(dynamic body) {
+    if (body is! Map) return;
+    final ocs = body['ocs'];
+    if (ocs is! Map) return;
+    final meta = ocs['meta'];
+    if (meta is! Map) return;
+    final code = meta['statuscode'];
+    final ok = code == 100 || code == 200;
+    if (ok) return;
+    final message = meta['message'];
+    throw DeckException(
+      message is String && message.isNotEmpty
+          ? message
+          : DeckStrings.current.filesShareFailed,
+      statusCode: code is int ? code : null,
+    );
+  }
+
   /// Deck 的活动流（只读）。`since` 传 0 表示取最近的。
   Future<List<DeckActivity>> fetchActivity({
     int since = 0,
@@ -521,16 +590,24 @@ class DeckClient {
 
   // ---------------------------------------------------------------- 底层
 
-  String _url(String path, {bool ocs = false, bool legacy = false}) =>
-      ocs ? _ocs(path) : (legacy ? _legacy(path) : _api(path));
+  String _url(
+    String path, {
+    bool ocs = false,
+    bool legacy = false,
+    bool v11 = false,
+  }) =>
+      ocs
+          ? _ocs(path)
+          : (legacy ? _legacy(path) : (v11 ? _apiV11(path) : _api(path)));
 
   Future<dynamic> _get(
     String path, {
     bool ocs = false,
+    bool v11 = false,
     Map<String, dynamic>? query,
   }) async {
     final res = await _guard(
-      () => _dio.get<dynamic>(_url(path, ocs: ocs),
+      () => _dio.get<dynamic>(_url(path, ocs: ocs, v11: v11),
           queryParameters: query == null || query.isEmpty ? null : query),
       path: path,
       ocs: ocs,
@@ -565,8 +642,9 @@ class DeckClient {
     return res.data;
   }
 
-  Future<void> _delete(String path, {bool ocs = false}) async {
-    await _guard(() => _dio.delete<dynamic>(_url(path, ocs: ocs)),
+  Future<void> _delete(String path,
+      {bool ocs = false, bool v11 = false}) async {
+    await _guard(() => _dio.delete<dynamic>(_url(path, ocs: ocs, v11: v11)),
         path: path, method: 'DELETE', ocs: ocs);
   }
 

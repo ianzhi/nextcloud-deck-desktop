@@ -248,9 +248,11 @@ class ZhStrings extends DeckStrings {
   @override
   String filesFailed(String detail) => '读网盘失败：$detail';
   @override
-  String get filesCopyHint => '选中的文件会复制成卡片附件，网盘里的原件不动。';
+  String get filesShareHint => '选中的文件会以分享的方式挂到卡片上，原件留在网盘原位，不复制也不占空间。';
   @override
-  String filesUploading(String name) => '正在读取「$name」…';
+  String get filesShareFailed => '这个文件没能挂到卡片上';
+  @override
+  String sharedAttachment(String name) => '已挂上「$name」';
   @override
   String get uploadNeedsSyncedCard => '这张卡还没同步到服务器，先同步再传附件';
   @override

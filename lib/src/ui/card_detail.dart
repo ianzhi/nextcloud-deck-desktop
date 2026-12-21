@@ -1223,11 +1223,11 @@ class _AttachmentsSection extends ConsumerWidget {
         );
   }
 
-  /// 从网盘（Nextcloud Files）挑一个文件：读下来再上传成附件。
-  Future<void> _uploadFromCloud(BuildContext context, WidgetRef ref) async {
+  /// 从网盘（Nextcloud Files）挑一个已有文件，挂成卡片附件（不复制）。
+  Future<void> _shareFromFiles(BuildContext context, WidgetRef ref) async {
     final entry = await showNextcloudFilePicker(context, ref);
     if (entry == null) return;
-    await ref.read(deckActionsProvider).uploadAttachmentFromFiles(
+    await ref.read(deckActionsProvider).attachFileFromFiles(
           board,
           card,
           fileName: entry.name,
@@ -1281,7 +1281,7 @@ class _AttachmentsSection extends ConsumerWidget {
                 icon: Icons.cloud_download_outlined,
                 tooltip: context.s.uploadFromCloud,
                 size: 15,
-                onTap: () => _uploadFromCloud(context, ref),
+                onTap: () => _shareFromFiles(context, ref),
               ),
               const SizedBox(width: 2),
               IconBtn(

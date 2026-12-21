@@ -162,8 +162,9 @@ abstract class DeckStrings {
   String get filesForbidden;
   String get filesNotFound;
   String filesFailed(String detail);
-  String get filesCopyHint;
-  String filesUploading(String name);
+  String get filesShareHint;
+  String get filesShareFailed;
+  String sharedAttachment(String name);
   String get uploadNeedsSyncedCard;
   String uploadedAttachment(String name);
 
