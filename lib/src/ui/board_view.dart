@@ -92,7 +92,7 @@ class _BoardBody extends ConsumerWidget {
           MobileTitleBar(
             title: board.title,
             accent: board.uiColor,
-            leading: IconBtn(
+            leading: TitleBarAction(
               icon: Icons.menu,
               tooltip: context.s.boards,
               onTap: () => ref.read(sidebarDrawerProvider.notifier).state =
@@ -109,7 +109,7 @@ class _BoardBody extends ConsumerWidget {
                   ),
                 )
               else
-                IconBtn(
+                TitleBarAction(
                   icon: Icons.sync,
                   tooltip: context.s.forceSync,
                   onTap: () {
@@ -118,7 +118,7 @@ class _BoardBody extends ConsumerWidget {
                         ref.read(syncControllerProvider.notifier).syncNow());
                   },
                 ),
-              IconBtn(
+              TitleBarAction(
                 icon: Icons.open_in_new,
                 tooltip: context.s.openBoardInWeb,
                 onTap: () async {

@@ -282,7 +282,7 @@ class _MePage extends StatelessWidget {
         children: [
           MobileTitleBar(
             title: title,
-            leading: IconBtn(
+            leading: TitleBarAction(
               icon: Icons.arrow_back,
               tooltip: context.s.close,
               onTap: () => Navigator.of(context).pop(),

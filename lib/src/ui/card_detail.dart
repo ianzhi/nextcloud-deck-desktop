@@ -206,13 +206,13 @@ class _CardDetailDialogState extends ConsumerState<CardDetailDialog>
               title: value.text.trim().isEmpty
                   ? context.s.cardSheetTitle
                   : value.text,
-              leading: IconBtn(
+              leading: TitleBarAction(
                 icon: Icons.arrow_back,
                 tooltip: context.s.close,
                 onTap: () => Navigator.of(context).pop(),
               ),
               actions: [
-                IconBtn(
+                TitleBarAction(
                   icon: Icons.open_in_new,
                   tooltip: context.s.openInWeb,
                   onTap: _openWeb,
