@@ -41,35 +41,50 @@ class _BoardWithSidebar extends ConsumerWidget {
       }
 
       final open = ref.watch(sidebarDrawerProvider);
+      // 抽屉宽度按屏宽取，和原生抽屉一样从左边滑进来、滑出去。
+      final width = (constraints.maxWidth * 0.88).clamp(260.0, 340.0);
+      const duration = Duration(milliseconds: 240);
+      const curve = Curves.easeOutCubic;
+
       return Stack(
         children: [
           const BoardView(),
-          if (open) ...[
-            Positioned.fill(
-              child: GestureDetector(
-                onTap: () =>
-                    ref.read(sidebarDrawerProvider.notifier).state = false,
-                child: ColoredBox(color: Colors.black.withOpacity(0.5)),
-              ),
-            ),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Material(
-                color: DeckPalette.bg,
-                elevation: 12,
-                // 抽屉从状态栏下面开始，不然顶部「看板」标题会被刘海压住。
-                child: SafeArea(
-                  right: false,
-                  bottom: false,
-                  child: SizedBox(
-                    width: (constraints.maxWidth * 0.88).clamp(260.0, 340.0),
-                    height: double.infinity,
-                    child: const Sidebar(width: double.infinity),
-                  ),
+          // 遮罩跟着抽屉一起淡入淡出，收起时不再挡住看板。
+          Positioned.fill(
+            child: IgnorePointer(
+              ignoring: !open,
+              child: AnimatedOpacity(
+                opacity: open ? 1 : 0,
+                duration: duration,
+                curve: curve,
+                child: GestureDetector(
+                  onTap: () =>
+                      ref.read(sidebarDrawerProvider.notifier).state = false,
+                  // 遮罩本身要能吃到点击，不然点空白处收不起抽屉。
+                  behavior: HitTestBehavior.opaque,
+                  child: ColoredBox(color: Colors.black.withOpacity(0.5)),
                 ),
               ),
             ),
-          ],
+          ),
+          AnimatedPositioned(
+            duration: duration,
+            curve: curve,
+            left: open ? 0 : -(width + 16),
+            top: 0,
+            bottom: 0,
+            width: width,
+            child: Material(
+              color: DeckPalette.bg,
+              elevation: 12,
+              // 抽屉从状态栏下面开始，不然顶部「看板」标题会被刘海压住。
+              child: const SafeArea(
+                right: false,
+                bottom: false,
+                child: Sidebar(width: double.infinity),
+              ),
+            ),
+          ),
         ],
       );
     });
@@ -119,11 +134,24 @@ class DeckShell extends ConsumerWidget {
               // IndexedStack 让切标签时看板保持挂着：滚动位置、正在输入的卡片
               // 都不会因为去「我的」看一眼再回来就被重建。
               // 窄屏第二个标签是「我的」（入口列表），宽屏仍是完整设置页。
-              body = IndexedStack(
-                index: view == PanelView.settings ? 1 : 0,
-                children: const [
-                  _BoardWithSidebar(),
-                  MeView(),
+              // 两个目的地都一直挂着（滚动位置、正在输入的卡片不丢），切换时
+              // 像系统底部标签栏那样淡入淡出，而不是硬切。
+              final index = view == PanelView.settings ? 1 : 0;
+              body = Stack(
+                children: [
+                  for (final (i, page) in const [
+                    _BoardWithSidebar(),
+                    MeView(),
+                  ].indexed)
+                    IgnorePointer(
+                      ignoring: i != index,
+                      child: AnimatedOpacity(
+                        opacity: i == index ? 1 : 0,
+                        duration: const Duration(milliseconds: 180),
+                        curve: Curves.easeOut,
+                        child: page,
+                      ),
+                    ),
                 ],
               );
             } else {

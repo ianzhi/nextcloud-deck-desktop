@@ -55,20 +55,22 @@ void main() {
   testWidgets('点标题栏的菜单按钮唤出侧栏抽屉，点遮罩收回', (tester) async {
     await pumpShell(tester);
 
-    expect(find.byType(Sidebar), findsNothing);
+    // 抽屉常挂在树里，收起时滑到屏幕左侧外面。
+    expect(tester.getTopLeft(find.byType(Sidebar)).dx, lessThan(0));
+
     await tester.tap(find.descendant(
       of: find.byType(MobileTitleBar),
       matching: find.byIcon(Icons.menu),
     ));
     await tester.pumpAndSettle();
 
-    expect(find.byType(Sidebar), findsOneWidget);
+    expect(tester.getTopLeft(find.byType(Sidebar)).dx, closeTo(0, 0.5));
     // 抽屉里只有看板列表：账号和设置都归「我的」，不在这里重复一份。
     expect(find.byType(AccountSwitcher), findsNothing);
 
-    // 点左侧留出的遮罩区域收回。
+    // 点右侧留出的遮罩区域收回。
     await tester.tapAt(const Offset(380, 400));
     await tester.pumpAndSettle();
-    expect(find.byType(Sidebar), findsNothing);
+    expect(tester.getTopLeft(find.byType(Sidebar)).dx, lessThan(0));
   });
 }

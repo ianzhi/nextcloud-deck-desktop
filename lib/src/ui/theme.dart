@@ -57,6 +57,18 @@ ThemeData buildDeckTheme({bool dark = true}) {
       displayColor: DeckPalette.text,
       fontSizeFactor: 1.0,
     ),
+    // 页面过渡跟随平台：iOS/macOS 用系统的横向推入（还能边缘右滑返回），
+    // Android 用 Material 3 的共享轴缩放；两者都是各自系统的默认手感。
+    pageTransitionsTheme: const PageTransitionsTheme(
+      builders: {
+        TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.android: ZoomPageTransitionsBuilder(),
+        TargetPlatform.fuchsia: ZoomPageTransitionsBuilder(),
+        TargetPlatform.linux: ZoomPageTransitionsBuilder(),
+        TargetPlatform.windows: ZoomPageTransitionsBuilder(),
+      },
+    ),
     tooltipTheme: TooltipThemeData(
       waitDuration: const Duration(milliseconds: 400),
       textStyle: TextStyle(fontSize: DeckType.caption, color: DeckPalette.text),
