@@ -282,6 +282,10 @@ final panelErrorProvider = StateProvider<String?>((ref) => null);
 /// 由 main 在跑完迁移后写入，用户关掉就不再出现。
 final dataNoticeProvider = StateProvider<String?>((ref) => null);
 
+/// 请求打开搜索面板：托盘菜单没有 BuildContext，只能往这里放一个自增令牌，
+/// 界面侧监听到变化就弹面板。
+final searchRequestProvider = StateProvider<int>((ref) => 0);
+
 /// 账号切换菜单里点「添加账号…」时置 true，账号页看到后直接把登录表单展开。
 final addAccountRequestProvider = StateProvider<bool>((ref) => false);
 
@@ -746,6 +750,25 @@ class DeckActions {
           archived: board.archived,
         ),
       );
+
+  /// 归档 / 取消归档一块看板（Deck 的 `archived` 字段）。
+  Future<bool> setBoardArchived(DeckBoard board, bool archived) => _remote(
+        (c) => c.updateBoard(
+          boardId: board.id,
+          title: board.title,
+          color: board.color,
+          archived: archived,
+        ),
+      );
+
+  /// 本地搜索：直接查账号缓存库里的卡片（标题 + 描述）。
+  ///
+  /// 不碰网络：断网时也能搜，代价是只覆盖已经缓存过的看板，界面里要写明。
+  Future<List<CardHit>> searchLocal(String query, {int? boardId}) async {
+    final store = _store;
+    if (store == null) return const [];
+    return store.searchCardHits(query, boardId: boardId);
+  }
 
   Future<bool> deleteBoard(DeckBoard board) async {
     final ok = await _remote((c) => c.deleteBoard(board.id));

@@ -96,6 +96,15 @@ abstract class DeckStrings {
   String archiveStackTitle(String stack);
   String get archiveStackDetail;
   String get archived;
+  String get archivedBoards;
+  String get archivedCards;
+  String get archivedCardsEmpty;
+  String get restore;
+  String get searchTitle;
+  String get searchHint;
+  String get searchEmptyHint;
+  String get searchNoResults;
+  String get searchHintDetail;
 
   // ---------------------------------------------------------------- 卡片磁贴
   String get chipDone;

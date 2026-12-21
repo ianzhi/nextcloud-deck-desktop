@@ -15,6 +15,7 @@ import '../i18n/strings_scope.dart';
 import '../state/providers.dart';
 import 'card_detail.dart';
 import 'dialogs.dart';
+import 'search_sheet.dart';
 import 'mobile_title_bar.dart';
 import 'responsive.dart';
 import 'theme.dart';
@@ -142,6 +143,11 @@ class _BoardBody extends ConsumerWidget {
                   !ref.read(sidebarDrawerProvider),
             ),
             actions: [
+              TitleBarAction(
+                icon: Icons.search,
+                tooltip: context.s.searchTitle,
+                onTap: () => showCardSearch(context, ref),
+              ),
               if (ref.watch(syncControllerProvider.select((s) => s.syncing)))
                 const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 5),
@@ -242,6 +248,11 @@ class _BoardBody extends ConsumerWidget {
                         fontSize: DeckType.caption, color: DeckPalette.warn)),
               ],
               const Spacer(),
+              IconBtn(
+                icon: Icons.search,
+                tooltip: context.s.searchTitle,
+                onTap: () => showCardSearch(context, ref),
+              ),
               // 手动强制同步：先补发离线操作，再把看板清单 + 当前看板整份拉一遍。
               // 同步中换成转圈并挡住重复点击。
               if (ref.watch(syncControllerProvider.select((s) => s.syncing)))
@@ -542,6 +553,8 @@ class _BoardMenu extends ConsumerWidget {
             final name = await promptText(context,
                 title: context.s.renameBoard, initial: board.title);
             if (name != null) await actions.renameBoard(board, name);
+          case 'archived':
+            await showArchivedCards(context, ref, board);
           case 'color':
             final color = await pickBoardColor(context, current: board.color);
             if (color != null) await actions.setBoardColor(board, color);
@@ -568,6 +581,10 @@ class _BoardMenu extends ConsumerWidget {
             value: 'color',
             height: 34,
             child: Text(context.s.boardColorEllipsis)),
+        PopupMenuItem(
+            value: 'archived',
+            height: 34,
+            child: Text(context.s.archivedCards)),
         const PopupMenuDivider(),
         PopupMenuItem(
             value: 'delete',
@@ -1423,6 +1440,105 @@ class _CardDropSlotState extends State<_CardDropSlot> {
           widget.child,
         ],
       ),
+    );
+  }
+}
+
+/// 已归档卡片面板：归档掉的卡在列里看不见，但服务器上还在，得有个地方恢复。
+Future<void> showArchivedCards(
+  BuildContext context,
+  WidgetRef ref,
+  DeckBoard board,
+) async {
+  await showDialog<void>(
+    context: context,
+    builder: (context) => _ArchivedCardsDialog(boardId: board.id),
+  );
+}
+
+class _ArchivedCardsDialog extends ConsumerWidget {
+  const _ArchivedCardsDialog({required this.boardId});
+
+  final int boardId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final board = ref.watch(boardProvider).valueOrNull;
+    final stacks = board?.stacks ?? const <DeckStack>[];
+    final groups = <DeckStack, List<DeckCard>>{
+      for (final stack in stacks)
+        if (stack.cards.any((c) => c.archived))
+          stack: stack.cards.where((c) => c.archived).toList(),
+    };
+
+    return AlertDialog(
+      backgroundColor: DeckPalette.surface,
+      title: Text(
+        context.s.archivedCards,
+        style: DeckText.label(color: DeckPalette.text, weight: FontWeight.w600),
+      ),
+      content: SizedBox(
+        width: 460,
+        child: groups.isEmpty
+            ? Text(
+                context.s.archivedCardsEmpty,
+                style:
+                    TextStyle(fontSize: DeckType.body, color: DeckPalette.sub),
+              )
+            : SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final entry in groups.entries) ...[
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6, bottom: 4),
+                        child: Text(
+                          entry.key.title,
+                          style: TextStyle(
+                            fontSize: DeckType.caption,
+                            color: DeckPalette.faint,
+                          ),
+                        ),
+                      ),
+                      for (final card in entry.value)
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                card.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: DeckType.body,
+                                  color: DeckPalette.sub,
+                                ),
+                              ),
+                            ),
+                            TextButton(
+                              onPressed: board == null
+                                  ? null
+                                  : () => ref
+                                      .read(deckActionsProvider)
+                                      .archiveCard(board, card,
+                                          archived: false),
+                              child: Text(context.s.restore),
+                            ),
+                          ],
+                        ),
+                    ],
+                  ],
+                ),
+              ),
+      ),
+      actions: [
+        DeckButton(
+          label: context.s.close,
+          kind: DeckButtonKind.ghost,
+          dense: true,
+          onTap: () => Navigator.of(context).pop(),
+        ),
+      ],
     );
   }
 }

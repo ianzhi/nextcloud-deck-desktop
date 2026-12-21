@@ -124,6 +124,24 @@ class ZhStrings extends DeckStrings {
   String get archiveStackDetail => '列本身保留，卡片会从看板上消失（可在网页里查看归档）。';
   @override
   String get archived => '已归档';
+  @override
+  String get archivedBoards => '已归档看板';
+  @override
+  String get archivedCards => '已归档卡片';
+  @override
+  String get archivedCardsEmpty => '这个看板里没有已归档的卡片。';
+  @override
+  String get restore => '恢复';
+  @override
+  String get searchTitle => '搜索卡片';
+  @override
+  String get searchHint => '搜索标题和描述';
+  @override
+  String get searchEmptyHint => '输入关键字，搜到的卡片会按看板分组列出来。';
+  @override
+  String get searchNoResults => '没有找到匹配的卡片。';
+  @override
+  String get searchHintDetail => '只搜本地缓存过的看板；刚在别处建的卡片，先同步一次。';
 
   @override
   String get chipDone => '已完成';

@@ -134,6 +134,14 @@ class ShellController with TrayListener, WindowListener {
           key: 'refresh',
           label: DeckStrings.current.trayRefresh,
           onClick: (_) => _refresh()),
+      MenuItem(
+          key: 'search',
+          label: DeckStrings.current.searchTitle,
+          onClick: (_) {
+            // 面板要 BuildContext，这里只递一个令牌，界面侧监听到就弹。
+            _container.read(searchRequestProvider.notifier).state++;
+            showPanel();
+          }),
       MenuItem.separator(),
       MenuItem(
           key: 'settings',

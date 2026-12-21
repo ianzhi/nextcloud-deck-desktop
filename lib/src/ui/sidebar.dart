@@ -27,6 +27,7 @@ class Sidebar extends ConsumerStatefulWidget {
 
 class _SidebarState extends ConsumerState<Sidebar> {
   bool _creating = false;
+  bool _showArchived = false;
   final TextEditingController _controller = TextEditingController();
   final FocusNode _createFocus = FocusNode();
 
@@ -176,14 +177,63 @@ class _SidebarState extends ConsumerState<Sidebar> {
                     detail: context.s.boardsEmptyHint,
                   );
                 }
-                return ListView.builder(
+                final active = boards.where((b) => !b.archived).toList();
+                final archived = boards.where((b) => b.archived).toList();
+                return ListView(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  itemCount: boards.length,
-                  itemBuilder: (context, index) => _BoardTile(
-                    board: boards[index],
-                    selected: boards[index].id == selected,
-                  ),
+                  children: [
+                    for (final board in active)
+                      _BoardTile(board: board, selected: board.id == selected),
+                    if (archived.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      // 归档不等于删除：收起来，但一定要有地方点开。
+                      InkWell(
+                        borderRadius: DeckRadius.mdAll,
+                        onTap: () =>
+                            setState(() => _showArchived = !_showArchived),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 7),
+                          child: Row(
+                            children: [
+                              Icon(
+                                _showArchived
+                                    ? Icons.expand_more
+                                    : Icons.chevron_right,
+                                size: 14,
+                                color: DeckPalette.faint,
+                              ),
+                              const SizedBox(width: 2),
+                              Expanded(
+                                child: Text(
+                                  context.s.archivedBoards,
+                                  style: TextStyle(
+                                    fontSize: DeckType.caption,
+                                    color: DeckPalette.faint,
+                                  ),
+                                ),
+                              ),
+                              Text(
+                                '${archived.length}',
+                                style: TextStyle(
+                                  fontSize: DeckType.caption,
+                                  color: DeckPalette.faint,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      if (_showArchived)
+                        for (final board in archived)
+                          _BoardTile(
+                            board: board,
+                            selected: board.id == selected,
+                            archived: true,
+                          ),
+                    ],
+                  ],
                 );
               },
             ),
@@ -275,10 +325,15 @@ class AccountSwitcher extends ConsumerWidget {
 }
 
 class _BoardTile extends ConsumerWidget {
-  const _BoardTile({required this.board, required this.selected});
+  const _BoardTile({
+    required this.board,
+    required this.selected,
+    this.archived = false,
+  });
 
   final DeckBoard board;
   final bool selected;
+  final bool archived;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -321,7 +376,16 @@ class _BoardTile extends ConsumerWidget {
                     ),
                   ),
                 ),
-                if (board.archived)
+                if (archived)
+                  IconBtn(
+                    icon: Icons.unarchive_outlined,
+                    tooltip: context.s.restore,
+                    size: 14,
+                    onTap: () => ref
+                        .read(deckActionsProvider)
+                        .setBoardArchived(board, false),
+                  )
+                else if (board.archived)
                   Icon(Icons.archive_outlined,
                       size: 12, color: DeckPalette.faint),
               ],

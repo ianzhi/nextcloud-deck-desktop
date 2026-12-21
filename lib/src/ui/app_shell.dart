@@ -12,6 +12,7 @@ import 'login_view.dart';
 import 'me_view.dart';
 import 'mobile_tabs.dart';
 import 'responsive.dart';
+import 'search_sheet.dart';
 import 'settings_view.dart';
 import 'sidebar.dart';
 import 'theme.dart';
@@ -106,6 +107,16 @@ class DeckShell extends ConsumerWidget {
     // 迁移警告优先显示：它关系到「账号还在不在」。
     final banner = notice ?? error;
 
+    // 搜索请求（托盘菜单）→ 面板。托盘那边没有 BuildContext，只能递令牌过来。
+    // 必须挂在 build 顶层：放进 LayoutBuilder 会撞「ref.listen 只能在 build 里」。
+    ref.listen<int>(searchRequestProvider, (previous, next) {
+      if (previous == next) return;
+      if (!(ref.read(settingsProvider).valueOrNull?.hasAccounts ?? false)) {
+        return;
+      }
+      showCardSearch(context, ref);
+    });
+
     return Material(
       color: DeckPalette.bg,
       child: settingsAsync.when(
@@ -176,7 +187,22 @@ class DeckShell extends ConsumerWidget {
               ],
             );
 
-            if (!narrow) return content;
+            if (!narrow) {
+              // 桌面快捷键：⌘F / Ctrl+F 打开搜索。用 Focus 包一层接键，
+              // 输入框自己会拿焦点，不会和这里的兜底抢。
+              return Focus(
+                autofocus: true,
+                child: CallbackShortcuts(
+                  bindings: {
+                    const SingleActivator(LogicalKeyboardKey.keyF, meta: true):
+                        () => showCardSearch(context, ref),
+                    const SingleActivator(LogicalKeyboardKey.keyF,
+                        control: true): () => showCardSearch(context, ref),
+                  },
+                  child: content,
+                ),
+              );
+            }
 
             // 底部标签栏是 surface 色，系统手势条那块也得跟着它，
             // 否则标签栏下面会多出一条页面底色的带子。

@@ -138,6 +138,26 @@ class EnStrings extends DeckStrings {
       'The column stays; its cards leave the board (still visible on the web as archived).';
   @override
   String get archived => 'Archived';
+  @override
+  String get archivedBoards => 'Archived boards';
+  @override
+  String get archivedCards => 'Archived cards';
+  @override
+  String get archivedCardsEmpty => 'No archived cards in this board.';
+  @override
+  String get restore => 'Restore';
+  @override
+  String get searchTitle => 'Search cards';
+  @override
+  String get searchHint => 'Search titles and descriptions';
+  @override
+  String get searchEmptyHint =>
+      'Type a keyword; matches are grouped by board.';
+  @override
+  String get searchNoResults => 'No matching cards.';
+  @override
+  String get searchHintDetail =>
+      'Searches locally cached boards only — sync once for cards created elsewhere.';
 
   @override
   String get chipDone => 'Done';

@@ -35,6 +35,23 @@ class CachedComments {
   final DateTime fetchedAt;
 }
 
+/// 搜索结果：一张卡片 + 它挂在哪个看板的哪一列，给搜索面板直接展示用。
+class CardHit {
+  const CardHit({
+    required this.boardId,
+    required this.stackId,
+    required this.boardTitle,
+    required this.stackTitle,
+    required this.card,
+  });
+
+  final int boardId;
+  final int stackId;
+  final String boardTitle;
+  final String stackTitle;
+  final DeckCard card;
+}
+
 /// 一条离线写操作。
 ///
 /// 直接按 HTTP 语义存（method + path + body），因为 Deck 的所有写操作最终
@@ -535,6 +552,39 @@ class LocalStore {
     return rows
         .map((row) => DeckCard.fromJson(
               jsonDecode(row['json'] as String) as Map<String, dynamic>,
+            ))
+        .toList();
+  }
+
+  /// 带看板/列标题的搜索命中，搜索面板要按看板分组显示。
+  Future<List<CardHit>> searchCardHits(String query, {int? boardId}) async {
+    final keyword = query.trim();
+    if (keyword.isEmpty) return const [];
+    final db = await _databaseOrNull();
+    if (db == null) return const [];
+    final pattern =
+        '%${keyword.replaceAll('%', r'\%').replaceAll('_', r'\_')}%';
+    final rows = await db.rawQuery(
+      'SELECT c.json, c.board_id, c.stack_id, '
+      'b.title AS board_title, s.title AS stack_title '
+      'FROM cards c '
+      'LEFT JOIN boards b ON b.id = c.board_id '
+      'LEFT JOIN stacks s ON s.id = c.stack_id '
+      'WHERE c.archived = 0 '
+      "AND (c.title LIKE ? ESCAPE '\\' OR c.description LIKE ? ESCAPE '\\') "
+      '${boardId == null ? '' : 'AND c.board_id = ? '}'
+      'ORDER BY c.board_id, c.stack_id, c.position',
+      [pattern, pattern, if (boardId != null) boardId],
+    );
+    return rows
+        .map((row) => CardHit(
+              boardId: row['board_id'] as int,
+              stackId: row['stack_id'] as int,
+              boardTitle: (row['board_title'] as String?) ?? '',
+              stackTitle: (row['stack_title'] as String?) ?? '',
+              card: DeckCard.fromJson(
+                jsonDecode(row['json'] as String) as Map<String, dynamic>,
+              ),
             ))
         .toList();
   }
