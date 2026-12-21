@@ -25,14 +25,38 @@ import 'design/components.dart';
 class BoardView extends ConsumerWidget {
   const BoardView({super.key});
 
+  /// 没有看板可显示时的骨架：手机上仍然要有一条标题栏，不然只剩一片空白，
+  /// 连唤出看板抽屉的按钮都没有了。
+  Widget _scaffoldEmpty(BuildContext context, WidgetRef ref, Widget body) {
+    if (!isCompactWidth(context)) return body;
+    return Column(
+      children: [
+        MobileTitleBar(
+          title: context.s.boards,
+          leading: TitleBarAction(
+            icon: Icons.menu,
+            tooltip: context.s.boards,
+            onTap: () => ref.read(sidebarDrawerProvider.notifier).state =
+                !ref.read(sidebarDrawerProvider),
+          ),
+        ),
+        Expanded(child: body),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final boardId = ref.watch(currentBoardIdProvider);
     if (boardId == null) {
-      return EmptyHint(
-        icon: Icons.dashboard_customize_outlined,
-        title: context.s.selectBoard,
-        detail: context.s.selectBoardHint,
+      return _scaffoldEmpty(
+        context,
+        ref,
+        EmptyHint(
+          icon: Icons.dashboard_customize_outlined,
+          title: context.s.selectBoard,
+          detail: context.s.selectBoardHint,
+        ),
       );
     }
 
@@ -41,31 +65,43 @@ class BoardView extends ConsumerWidget {
       // 重新拉同一块看板时保留旧数据，否则列和卡片会先被 loading 清空再出现。
       skipLoadingOnRefresh: true,
       skipLoadingOnReload: true,
-      loading: () => const Center(
-        child: SizedBox(
-          width: 18,
-          height: 18,
-          child: CircularProgressIndicator(strokeWidth: 2),
+      loading: () => _scaffoldEmpty(
+        context,
+        ref,
+        const Center(
+          child: SizedBox(
+            width: 18,
+            height: 18,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
         ),
       ),
-      error: (e, _) => EmptyHint(
-        icon: Icons.cloud_off_outlined,
-        title: context.s.boardLoadFailed,
-        detail: '$e',
-        action: PrimaryButton(
-          label: context.s.retry,
-          dense: true,
-          onTap: () {
-            ref.read(panelErrorProvider.notifier).state = null;
-            ref.invalidate(boardProvider);
-          },
+      error: (e, _) => _scaffoldEmpty(
+        context,
+        ref,
+        EmptyHint(
+          icon: Icons.cloud_off_outlined,
+          title: context.s.boardLoadFailed,
+          detail: '$e',
+          action: PrimaryButton(
+            label: context.s.retry,
+            dense: true,
+            onTap: () {
+              ref.read(panelErrorProvider.notifier).state = null;
+              ref.invalidate(boardProvider);
+            },
+          ),
         ),
       ),
       data: (board) {
         if (board == null) {
-          return EmptyHint(
-            icon: Icons.dashboard_customize_outlined,
-            title: context.s.selectBoard,
+          return _scaffoldEmpty(
+            context,
+            ref,
+            EmptyHint(
+              icon: Icons.dashboard_customize_outlined,
+              title: context.s.selectBoard,
+            ),
           );
         }
         return _BoardBody(board: board);

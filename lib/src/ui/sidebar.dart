@@ -180,118 +180,18 @@ class _SidebarState extends ConsumerState<Sidebar> {
   }
 }
 
-/// 底部账号区：头像 + 名称 + 服务器，点开就是账号切换菜单。
+/// 底部账号区：头像 + 名称 + 服务器。
+///
+/// 不再挂一个独立的账号菜单：切换、添加、管理账号都收在「我的 / 设置」的
+/// 账号页里，这里点一下就是过去那一页，避免两套入口说同样的话。
 class AccountSwitcher extends ConsumerWidget {
   const AccountSwitcher({super.key});
 
-  Future<void> _openMenu(BuildContext context, WidgetRef ref) async {
-    final settings = ref.read(settingsProvider).valueOrNull;
-    if (settings == null || !settings.hasAccounts) return;
-    final activeId = settings.active?.id;
-
-    final box = context.findRenderObject() as RenderBox?;
-    final overlay =
-        Overlay.of(context).context.findRenderObject() as RenderBox?;
-    if (box == null || overlay == null) return;
-    final position = RelativeRect.fromRect(
-      Rect.fromPoints(
-        box.localToGlobal(Offset.zero, ancestor: overlay),
-        box.localToGlobal(box.size.bottomRight(Offset.zero), ancestor: overlay),
-      ),
-      Offset.zero & overlay.size,
-    );
-
-    final items = <PopupMenuEntry<String>>[
-      for (final account in settings.accounts)
-        PopupMenuItem<String>(
-          value: 'switch:${account.id}',
-          height: 48,
-          child: Row(
-            children: [
-              AccountAvatar(account: account, size: 24),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      account.label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                          fontSize: DeckType.body, color: DeckPalette.text),
-                    ),
-                    Text(
-                      account.host,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                          fontSize: DeckType.micro, color: DeckPalette.faint),
-                    ),
-                  ],
-                ),
-              ),
-              if (account.id == activeId)
-                Icon(Icons.check, size: 15, color: DeckPalette.accent),
-            ],
-          ),
-        ),
-      const PopupMenuDivider(),
-      PopupMenuItem<String>(
-        value: 'add',
-        height: 40,
-        child: Row(
-          children: [
-            Icon(Icons.person_add_alt_1_outlined,
-                size: 15, color: DeckPalette.sub),
-            const SizedBox(width: 10),
-            Text(context.s.addAccount,
-                style: TextStyle(
-                    fontSize: DeckType.body, color: DeckPalette.text)),
-          ],
-        ),
-      ),
-      PopupMenuItem<String>(
-        value: 'manage',
-        height: 40,
-        child: Row(
-          children: [
-            Icon(Icons.manage_accounts_outlined,
-                size: 15, color: DeckPalette.sub),
-            const SizedBox(width: 10),
-            Text(context.s.manageAccounts,
-                style: TextStyle(
-                    fontSize: DeckType.body, color: DeckPalette.text)),
-          ],
-        ),
-      ),
-    ];
-
-    final choice = await showMenu<String>(
-      context: context,
-      position: position,
-      color: DeckPalette.surfaceHi,
-      shape: RoundedRectangleBorder(borderRadius: DeckRadius.lgAll),
-      items: items,
-    );
-    if (choice == null) return;
-
-    if (choice == 'add') {
-      ref.read(addAccountRequestProvider.notifier).state = true;
-      ref.read(panelViewProvider.notifier).state = PanelView.settings;
-      ref.read(panelErrorProvider.notifier).state = null;
-      return;
-    }
-    if (choice == 'manage') {
-      ref.read(panelViewProvider.notifier).state = PanelView.settings;
-      return;
-    }
-    if (choice.startsWith('switch:')) {
-      await ref
-          .read(accountActionsProvider)
-          .switchAccount(choice.substring('switch:'.length));
-    }
+  void _openAccounts(BuildContext context, WidgetRef ref) {
+    ref.read(panelErrorProvider.notifier).state = null;
+    ref.read(panelViewProvider.notifier).state = PanelView.settings;
+    // 抽屉里点账号后先把自己收起来，否则设置页被盖在遮罩下面。
+    ref.read(sidebarDrawerProvider.notifier).state = false;
   }
 
   @override
@@ -305,7 +205,7 @@ class AccountSwitcher extends ConsumerWidget {
         borderRadius: DeckRadius.mdAll,
         child: InkWell(
           borderRadius: DeckRadius.mdAll,
-          onTap: () => _openMenu(context, ref),
+          onTap: () => _openAccounts(context, ref),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
             child: Row(
@@ -345,13 +245,7 @@ class AccountSwitcher extends ConsumerWidget {
                     ],
                   ),
                 ),
-                Icon(Icons.unfold_more, size: 14, color: DeckPalette.faint),
-                IconBtn(
-                  icon: Icons.settings_outlined,
-                  tooltip: context.s.accountAndSettings,
-                  onTap: () => ref.read(panelViewProvider.notifier).state =
-                      PanelView.settings,
-                ),
+                Icon(Icons.chevron_right, size: 16, color: DeckPalette.faint),
               ],
             ),
           ),
