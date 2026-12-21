@@ -230,6 +230,28 @@ class ZhStrings extends DeckStrings {
   @override
   String get uploadAttachment => '上传附件';
   @override
+  String get uploadFromDevice => '从本机选择';
+  @override
+  String get uploadFromCloud => '从网盘选择';
+  @override
+  String get filesPickTitle => '网盘文件';
+  @override
+  String get filesRoot => '网盘';
+  @override
+  String get filesEmptyFolder => '这个文件夹是空的';
+  @override
+  String get filesUnreadable => '网盘返回的内容读不懂，可能被代理改写了';
+  @override
+  String get filesForbidden => '没有权限读网盘文件，应用密码需要允许访问文件';
+  @override
+  String get filesNotFound => '这个路径在网盘里不存在';
+  @override
+  String filesFailed(String detail) => '读网盘失败：$detail';
+  @override
+  String get filesCopyHint => '选中的文件会复制成卡片附件，网盘里的原件不动。';
+  @override
+  String filesUploading(String name) => '正在读取「$name」…';
+  @override
   String get uploadNeedsSyncedCard => '这张卡还没同步到服务器，先同步再传附件';
   @override
   String uploadedAttachment(String name) => '已上传 $name';

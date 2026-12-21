@@ -250,6 +250,30 @@ class EnStrings extends DeckStrings {
   @override
   String get uploadAttachment => 'Upload file';
   @override
+  String get uploadFromDevice => 'Choose from this device';
+  @override
+  String get uploadFromCloud => 'Choose from Files';
+  @override
+  String get filesPickTitle => 'Files';
+  @override
+  String get filesRoot => 'Files';
+  @override
+  String get filesEmptyFolder => 'This folder is empty';
+  @override
+  String get filesUnreadable => 'Could not read the Files response';
+  @override
+  String get filesForbidden =>
+      'No permission to read Files; the app password must allow file access';
+  @override
+  String get filesNotFound => 'That path does not exist in Files';
+  @override
+  String filesFailed(String detail) => 'Reading Files failed: $detail';
+  @override
+  String get filesCopyHint =>
+      'The file is copied into the card as an attachment; the original stays in Files.';
+  @override
+  String filesUploading(String name) => 'Reading “$name”…';
+  @override
   String get uploadNeedsSyncedCard =>
       'This card is not on the server yet; sync it before uploading files';
   @override

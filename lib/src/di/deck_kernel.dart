@@ -9,6 +9,7 @@ import '../core/config.dart';
 import '../core/deck_client.dart';
 import '../core/local_store.dart';
 import '../core/migration.dart';
+import '../core/nextcloud_files.dart';
 import '../core/schema_migrations.dart';
 import '../core/secret_store.dart';
 
@@ -38,6 +39,31 @@ class DeckClientFactory {
 
   void reset() {
     _client = null;
+    _key = null;
+  }
+}
+
+/// 网盘浏览客户端：同样按凭证缓存，理由跟 [DeckClientFactory] 一样——
+/// 换看板、改显示名都会产生新的账号对象，不缓存就会每次重建。
+class NextcloudFilesFactory {
+  NextcloudFiles? _files;
+  String? _key;
+
+  NextcloudFiles forAccount(DeckAccount account) {
+    final key =
+        '${account.baseUrl}\u0000${account.username}\u0000${account.appPassword}';
+    if (_files != null && _key == key) return _files!;
+    _key = key;
+    _files = NextcloudFiles(
+      baseUrl: account.baseUrl,
+      username: account.username,
+      appPassword: account.appPassword,
+    );
+    return _files!;
+  }
+
+  void reset() {
+    _files = null;
     _key = null;
   }
 }
@@ -83,6 +109,7 @@ class DeckNetworkProvider extends ServiceProvider {
   @override
   void register(ServiceContainer container) {
     container.register<DeckClientFactory>((_) => DeckClientFactory());
+    container.register<NextcloudFilesFactory>((_) => NextcloudFilesFactory());
   }
 }
 

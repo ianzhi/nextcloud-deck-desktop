@@ -10,6 +10,7 @@ import '../core/models.dart';
 import '../i18n/strings_scope.dart';
 import '../state/providers.dart';
 import 'dialogs.dart';
+import 'files_picker.dart';
 import 'mobile_title_bar.dart';
 import 'responsive.dart';
 import 'theme.dart';
@@ -1222,6 +1223,18 @@ class _AttachmentsSection extends ConsumerWidget {
         );
   }
 
+  /// 从网盘（Nextcloud Files）挑一个文件：读下来再上传成附件。
+  Future<void> _uploadFromCloud(BuildContext context, WidgetRef ref) async {
+    final entry = await showNextcloudFilePicker(context, ref);
+    if (entry == null) return;
+    await ref.read(deckActionsProvider).uploadAttachmentFromFiles(
+          board,
+          card,
+          fileName: entry.name,
+          path: entry.path,
+        );
+  }
+
   Future<void> _delete(
     BuildContext context,
     WidgetRef ref,
@@ -1259,9 +1272,16 @@ class _AttachmentsSection extends ConsumerWidget {
               const Spacer(),
               IconBtn(
                 icon: Icons.upload_file,
-                tooltip: context.s.uploadAttachment,
+                tooltip: context.s.uploadFromDevice,
                 size: 14,
                 onTap: () => _upload(context, ref),
+              ),
+              const SizedBox(width: 2),
+              IconBtn(
+                icon: Icons.cloud_download_outlined,
+                tooltip: context.s.uploadFromCloud,
+                size: 15,
+                onTap: () => _uploadFromCloud(context, ref),
               ),
               const SizedBox(width: 2),
               IconBtn(

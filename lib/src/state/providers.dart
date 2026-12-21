@@ -14,6 +14,7 @@ import '../core/local_store.dart';
 import 'conflicts.dart';
 import '../core/login_flow.dart';
 import '../core/models.dart';
+import '../core/nextcloud_files.dart';
 
 /// 应用内核：服务容器 + 服务提供者。
 ///
@@ -49,6 +50,17 @@ final deckClientProvider = Provider<DeckClient?>((ref) {
       .services
       .get<DeckClientFactory>()
       .clientFor(account);
+});
+
+/// 网盘（Nextcloud Files）浏览：只用于「从网盘选附件」，读不到就报错给用户看。
+final filesBrowserProvider = Provider<NextcloudFiles?>((ref) {
+  final account = ref.watch(activeAccountProvider);
+  if (account == null || !account.hasCredentials) return null;
+  return ref
+      .watch(appKernelProvider)
+      .services
+      .get<NextcloudFilesFactory>()
+      .forAccount(account);
 });
 
 /// 当前账号的本地副本（看板缓存 + 离线队列）。切账号自动换目录。
@@ -662,6 +674,7 @@ class DeckActions {
   final Ref _ref;
 
   DeckClient? get _client => _ref.read(deckClientProvider);
+  NextcloudFiles? get _files => _ref.read(filesBrowserProvider);
   LocalStore? get _store => _ref.read(localStoreProvider);
 
   void _banner(String message) =>
@@ -1399,6 +1412,35 @@ class DeckActions {
     _ref.invalidate(attachmentsProvider(card.id));
     _banner(DeckStrings.current.uploadedAttachment(fileName));
     return true;
+  }
+
+  /// 从网盘挑一个文件当附件：先用 WebDAV 读下来，再走同一条上传路径。
+  ///
+  /// Deck 的附件接口没有「引用已有文件」的语义（`type=file` 也是复制进
+  /// 卡片的附件目录），所以这里就是下载 + 上传，网盘里的原件不动。
+  Future<bool> uploadAttachmentFromFiles(
+    DeckBoard board,
+    DeckCard card, {
+    required String fileName,
+    required String path,
+  }) async {
+    final files = _files;
+    if (files == null) {
+      _banner(DeckStrings.current.errorNotLoggedIn);
+      return false;
+    }
+    _banner(DeckStrings.current.filesUploading(fileName));
+    try {
+      final bytes = await files.download(path);
+      if (bytes.isEmpty) {
+        _banner(DeckStrings.current.filesFailed(fileName));
+        return false;
+      }
+      return uploadAttachment(board, card, fileName: fileName, bytes: bytes);
+    } on DeckException catch (e) {
+      _banner(e.message);
+      return false;
+    }
   }
 
   Future<bool> deleteAttachment(

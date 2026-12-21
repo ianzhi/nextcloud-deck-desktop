@@ -153,6 +153,17 @@ abstract class DeckStrings {
 
   // ---------------------------------------------------------------- 附件上传
   String get uploadAttachment;
+  String get uploadFromDevice;
+  String get uploadFromCloud;
+  String get filesPickTitle;
+  String get filesRoot;
+  String get filesEmptyFolder;
+  String get filesUnreadable;
+  String get filesForbidden;
+  String get filesNotFound;
+  String filesFailed(String detail);
+  String get filesCopyHint;
+  String filesUploading(String name);
   String get uploadNeedsSyncedCard;
   String uploadedAttachment(String name);
 
