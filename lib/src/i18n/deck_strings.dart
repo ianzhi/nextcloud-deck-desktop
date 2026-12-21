@@ -157,6 +157,13 @@ abstract class DeckStrings {
   String get themeLight;
   String get themeDark;
   String get themeHint;
+  String get textSizeSection;
+  String get textSizeSystem;
+  String get textSizeSmall;
+  String get textSizeStandard;
+  String get textSizeLarge;
+  String get textSizeXLarge;
+  String get textSizeHint;
   String removeAccountTitle(String label);
   String get removeAccountDetail;
   String get keychainUnavailable;

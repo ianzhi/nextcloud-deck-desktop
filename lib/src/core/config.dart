@@ -148,6 +148,30 @@ enum DeckThemeMode {
       );
 }
 
+/// 文字大小：跟随系统 / 小 / 标准 / 大 / 特大。
+///
+/// 「跟随系统」是默认值，直接用系统的字号缩放；其余几档是固定倍率，
+/// 用户明确选了就以他的选择为准，不再叠加系统缩放。
+enum DeckTextSize {
+  system('system', null),
+  small('small', 0.88),
+  standard('standard', 1),
+  large('large', 1.15),
+  xlarge('xlarge', 1.32);
+
+  const DeckTextSize(this.id, this.factor);
+
+  final String id;
+
+  /// null 表示跟随系统。
+  final double? factor;
+
+  static DeckTextSize fromId(String? id) => DeckTextSize.values.firstWhere(
+        (t) => t.id == id,
+        orElse: () => DeckTextSize.system,
+      );
+}
+
 bool _listEquals<T>(List<T> a, List<T> b) {
   if (identical(a, b)) return true;
   if (a.length != b.length) return false;
@@ -164,6 +188,7 @@ class DeckSettings {
     this.activeAccountId,
     this.themeMode = DeckThemeMode.system,
     this.language = DeckLanguage.system,
+    this.textSize = DeckTextSize.system,
   });
 
   final List<DeckAccount> accounts;
@@ -175,6 +200,9 @@ class DeckSettings {
   /// 语言偏好。同样是全局的。
   final DeckLanguage language;
 
+  /// 文字大小偏好，默认跟随系统。
+  final DeckTextSize textSize;
+
   bool get hasAccounts => accounts.isNotEmpty;
 
   @override
@@ -184,11 +212,12 @@ class DeckSettings {
           activeAccountId == other.activeAccountId &&
           themeMode == other.themeMode &&
           language == other.language &&
+          textSize == other.textSize &&
           _listEquals(accounts, other.accounts);
 
   @override
   int get hashCode => Object.hash(
-      activeAccountId, themeMode, language, Object.hashAll(accounts));
+      activeAccountId, themeMode, language, textSize, Object.hashAll(accounts));
 
   /// 当前账号；activeAccountId 失效时退回第一个，避免界面空掉。
   DeckAccount? get active {
@@ -204,12 +233,14 @@ class DeckSettings {
     String? activeAccountId,
     DeckThemeMode? themeMode,
     DeckLanguage? language,
+    DeckTextSize? textSize,
   }) =>
       DeckSettings(
         accounts: accounts ?? this.accounts,
         activeAccountId: activeAccountId ?? this.activeAccountId,
         themeMode: themeMode ?? this.themeMode,
         language: language ?? this.language,
+        textSize: textSize ?? this.textSize,
       );
 
   /// 同 id 则替换，否则追加。
@@ -230,6 +261,7 @@ class DeckSettings {
       activeAccountId: activate ? account.id : (activeAccountId ?? account.id),
       themeMode: themeMode,
       language: language,
+      textSize: textSize,
     );
   }
 
@@ -244,6 +276,7 @@ class DeckSettings {
       activeAccountId: active,
       themeMode: themeMode,
       language: language,
+      textSize: textSize,
     );
   }
 
@@ -254,6 +287,7 @@ class DeckSettings {
         'activeAccountId': activeAccountId,
         'themeMode': themeMode.id,
         'language': language.id,
+        'textSize': textSize.id,
       };
 
   factory DeckSettings.fromJson(Map<String, dynamic> json) {
@@ -271,6 +305,7 @@ class DeckSettings {
       activeAccountId: json['activeAccountId'] as String?,
       themeMode: DeckThemeMode.fromId(json['themeMode'] as String?),
       language: DeckLanguage.fromId(json['language'] as String?),
+      textSize: DeckTextSize.fromId(json['textSize'] as String?),
     );
   }
 }

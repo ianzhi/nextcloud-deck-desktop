@@ -226,6 +226,18 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                   ),
                 ],
               ),
+              DeckSection(
+                title: context.s.textSizeSection,
+                description: context.s.textSizeHint,
+                gap: 26,
+                children: [
+                  TextSizePicker(
+                    value: settings?.textSize ?? DeckTextSize.system,
+                    onChanged: (size) =>
+                        ref.read(accountActionsProvider).setTextSize(size),
+                  ),
+                ],
+              ),
               if (isDesktopPlatform) const UpdateSection(),
             ],
           ),
@@ -523,6 +535,93 @@ class LanguagePicker extends StatelessWidget {
         DeckLanguage.en => context.s.languageEnglish,
         DeckLanguage.zh => context.s.languageChinese,
       },
+    );
+  }
+}
+
+/// 文字大小：跟随系统 / 小 / 标准 / 大 / 特大。
+///
+/// 五档用五个逐渐变大的「A」表示，比五个中文标签省地方，也更接近系统设置里
+/// 的字号选择；选中项用强调色块标出来。
+class TextSizePicker extends StatelessWidget {
+  const TextSizePicker({
+    super.key,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final DeckTextSize value;
+  final ValueChanged<DeckTextSize> onChanged;
+
+  static const _aSize = {
+    DeckTextSize.small: 12.0,
+    DeckTextSize.standard: 15.0,
+    DeckTextSize.large: 18.0,
+    DeckTextSize.xlarge: 21.0,
+  };
+
+  static String _label(BuildContext context, DeckTextSize size) =>
+      switch (size) {
+        DeckTextSize.system => context.s.textSizeSystem,
+        DeckTextSize.small => context.s.textSizeSmall,
+        DeckTextSize.standard => context.s.textSizeStandard,
+        DeckTextSize.large => context.s.textSizeLarge,
+        DeckTextSize.xlarge => context.s.textSizeXLarge,
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    return DeckSurface(
+      padding: const EdgeInsets.all(3),
+      child: Row(
+        children: [
+          for (final size in DeckTextSize.values)
+            Expanded(
+              child: Tooltip(
+                message: _label(context, size),
+                child: MouseRegion(
+                  cursor: SystemMouseCursors.click,
+                  child: Semantics(
+                    selected: size == value,
+                    label: _label(context, size),
+                    child: GestureDetector(
+                      onTap: () => onChanged(size),
+                      behavior: HitTestBehavior.opaque,
+                      child: Container(
+                        height: 38,
+                        decoration: BoxDecoration(
+                          color: size == value
+                              ? DeckPalette.accent.withOpacity(0.16)
+                              : Colors.transparent,
+                          borderRadius: DeckRadius.smAll,
+                        ),
+                        alignment: Alignment.center,
+                        child: size == DeckTextSize.system
+                            ? Icon(
+                                Icons.text_fields,
+                                size: 16,
+                                color: size == value
+                                    ? DeckPalette.accent
+                                    : DeckPalette.sub,
+                              )
+                            : Text(
+                                'A',
+                                style: TextStyle(
+                                  fontSize: _aSize[size]! - 2,
+                                  fontWeight: FontWeight.w600,
+                                  color: size == value
+                                      ? DeckPalette.accent
+                                      : DeckPalette.sub,
+                                ),
+                              ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

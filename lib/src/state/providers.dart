@@ -579,6 +579,13 @@ class AccountActions {
     await _save(settings.copyWith(language: language));
   }
 
+  /// 文字大小（跟随系统 / 小 / 标准 / 大 / 特大）。全局生效。
+  Future<void> setTextSize(DeckTextSize size) async {
+    final settings = await _load();
+    if (settings.textSize == size) return;
+    await _save(settings.copyWith(textSize: size));
+  }
+
   /// 记下这个账号最后看的看板，下次切换回来直接回到同一块。
   Future<void> rememberBoard(String accountId, int? boardId) async {
     final settings = await _load();

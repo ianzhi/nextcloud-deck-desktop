@@ -255,8 +255,22 @@ class EnStrings extends DeckStrings {
   @override
   String get themeDark => 'Dark';
   @override
-  String get themeHint =>
-      'System follows the macOS light/dark setting automatically.';
+  String get themeHint => 'System follows the light/dark setting of your OS.';
+  @override
+  String get textSizeSection => 'Text size';
+  @override
+  String get textSizeSystem => 'System';
+  @override
+  String get textSizeSmall => 'Small';
+  @override
+  String get textSizeStandard => 'Standard';
+  @override
+  String get textSizeLarge => 'Large';
+  @override
+  String get textSizeXLarge => 'Extra large';
+  @override
+  String get textSizeHint =>
+      'Follows the system text size by default; pick a step here to override it.';
   @override
   String removeAccountTitle(String label) => 'Remove account $label?';
   @override

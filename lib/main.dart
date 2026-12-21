@@ -112,6 +112,16 @@ class DeckApp extends ConsumerWidget {
         ],
         themeMode: dark ? ThemeMode.dark : ThemeMode.light,
         theme: buildDeckTheme(dark: dark),
+        // 字号默认跟系统走；用户自己选了档位就按他的倍率，不再叠加系统缩放。
+        builder: (context, child) {
+          final factor = (settings?.textSize ?? DeckTextSize.system).factor;
+          if (factor == null) return child!;
+          return MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(factor)),
+            child: child!,
+          );
+        },
         // 配色是全局可变状态，切亮暗时靠这个 key 整棵树重建。
         home: AnnotatedRegion<SystemUiOverlayStyle>(
           // 没有 AppBar，系统栏（状态栏 / 手势条）的图标颜色得自己声明，

@@ -236,7 +236,21 @@ class ZhStrings extends DeckStrings {
   @override
   String get themeDark => '暗色';
   @override
-  String get themeHint => '跟随系统时会随着 macOS 的亮暗设置自动切换。';
+  String get themeHint => '跟随系统时会随着系统的亮暗设置自动切换。';
+  @override
+  String get textSizeSection => '文字大小';
+  @override
+  String get textSizeSystem => '跟随系统';
+  @override
+  String get textSizeSmall => '小';
+  @override
+  String get textSizeStandard => '标准';
+  @override
+  String get textSizeLarge => '大';
+  @override
+  String get textSizeXLarge => '特大';
+  @override
+  String get textSizeHint => '默认跟随系统字号；想更大或更小可以在这里单独调。';
   @override
   String removeAccountTitle(String label) => '移除账号 $label？';
   @override

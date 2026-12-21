@@ -18,6 +18,7 @@ import 'settings_view.dart'
         AccountRow,
         AddAccountBlock,
         LanguagePicker,
+        TextSizePicker,
         ThemeModePicker,
         UpdateSection;
 import 'mobile_title_bar.dart';
@@ -514,6 +515,29 @@ class MeAppearancePage extends ConsumerWidget {
         const SizedBox(height: 12),
         Text(
           context.s.themeHint,
+          style: TextStyle(
+              fontSize: DeckType.caption,
+              color: DeckPalette.faint,
+              height: 1.55),
+        ),
+        const SizedBox(height: 22),
+        Text(
+          context.s.textSizeSection,
+          style: TextStyle(
+            fontSize: DeckType.body,
+            fontWeight: FontWeight.w600,
+            color: DeckPalette.text,
+          ),
+        ),
+        const SizedBox(height: 8),
+        TextSizePicker(
+          value: settings?.textSize ?? DeckTextSize.system,
+          onChanged: (size) =>
+              ref.read(accountActionsProvider).setTextSize(size),
+        ),
+        const SizedBox(height: 10),
+        Text(
+          context.s.textSizeHint,
           style: TextStyle(
               fontSize: DeckType.caption,
               color: DeckPalette.faint,
