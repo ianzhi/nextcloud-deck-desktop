@@ -40,8 +40,8 @@ dependencies:
   sqflite_common_ffi: ^2.3.3
   file_picker: ^8.3.2
   xml: ^6.5.0
-  flutter_local_notifications: ^19.5.0
-  timezone: ^0.10.1
+  flutter_local_notifications: ^17.2.4
+  timezone: ^0.9.4
 
 dev_dependencies:
   flutter_test:

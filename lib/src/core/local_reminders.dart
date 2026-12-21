@@ -97,6 +97,9 @@ class LocalReminderScheduler implements ReminderScheduler {
         reminder.body,
         tz.TZDateTime.from(reminder.at.toUtc(), tz.UTC),
         _details,
+        // 老版本插件（17.x）要求显式声明 iOS 的日期解释方式，Android 不看这个。
+        uiLocalNotificationDateInterpretation:
+            UILocalNotificationDateInterpretation.absoluteTime,
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
       );
     }
