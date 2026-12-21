@@ -594,5 +594,11 @@ class EnStrings extends DeckStrings {
 
   // ---------------------------------------------------------------- 补充 8
   @override
+  String get versionLabel => 'Version';
+  @override
+  String get repoLabel => 'Repository';
+  @override
+  String get licenseLabel => 'License';
+  @override
   String get settingsNoAccounts => 'No account yet — add one to start syncing.';
 }

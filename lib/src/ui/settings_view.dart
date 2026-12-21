@@ -172,7 +172,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                 gap: 26,
                 children: [
                   for (final account in accounts) ...[
-                    _AccountRow(
+                    AccountRow(
                       account: account,
                       active: account.id == settings?.active?.id,
                       onSwitch: () => ref
@@ -191,7 +191,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                           height: 1.5),
                     ),
                   if (_adding)
-                    _AddAccountBlock(login: _login, onCancel: _cancelAdding),
+                    AddAccountBlock(login: _login, onCancel: _cancelAdding),
                   if (_login.error != null && _adding) ...[
                     const SizedBox(height: 10),
                     Text(
@@ -207,7 +207,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                 description: context.s.themeHint,
                 gap: 26,
                 children: [
-                  _ThemeModePicker(
+                  ThemeModePicker(
                     value: settings?.themeMode ?? DeckThemeMode.system,
                     onChanged: (mode) =>
                         ref.read(accountActionsProvider).setThemeMode(mode),
@@ -219,14 +219,14 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                 description: context.s.languageHint,
                 gap: 26,
                 children: [
-                  _LanguagePicker(
+                  LanguagePicker(
                     value: settings?.language ?? DeckLanguage.system,
                     onChanged: (language) =>
                         ref.read(accountActionsProvider).setLanguage(language),
                   ),
                 ],
               ),
-              if (isDesktopPlatform) const _UpdateSection(),
+              if (isDesktopPlatform) const UpdateSection(),
             ],
           ),
         ),
@@ -236,8 +236,9 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
 }
 
 /// 账号列表里的一行：头像、显示名、用户@服务器、当前标记 / 切换、删除。
-class _AccountRow extends StatelessWidget {
-  const _AccountRow({
+class AccountRow extends StatelessWidget {
+  const AccountRow({
+    super.key,
     required this.account,
     required this.active,
     required this.onSwitch,
@@ -280,8 +281,12 @@ class _AccountRow extends StatelessWidget {
 }
 
 /// 设置页里的「添加账号」区块：紧凑的一小段，不是首次启动那张大登录页。
-class _AddAccountBlock extends StatelessWidget {
-  const _AddAccountBlock({required this.login, required this.onCancel});
+class AddAccountBlock extends StatelessWidget {
+  const AddAccountBlock({
+    super.key,
+    required this.login,
+    required this.onCancel,
+  });
 
   final LoginController login;
   final VoidCallback onCancel;
@@ -492,8 +497,12 @@ class _SegmentedChoice<T> extends StatelessWidget {
 }
 
 /// 语言：跟随系统 / English / 中文。语言名用自己的语言写，不随界面变。
-class _LanguagePicker extends StatelessWidget {
-  const _LanguagePicker({required this.value, required this.onChanged});
+class LanguagePicker extends StatelessWidget {
+  const LanguagePicker({
+    super.key,
+    required this.value,
+    required this.onChanged,
+  });
 
   final DeckLanguage value;
   final ValueChanged<DeckLanguage> onChanged;
@@ -519,8 +528,12 @@ class _LanguagePicker extends StatelessWidget {
 }
 
 /// 外观：跟随系统 / 亮色 / 暗色。
-class _ThemeModePicker extends StatelessWidget {
-  const _ThemeModePicker({required this.value, required this.onChanged});
+class ThemeModePicker extends StatelessWidget {
+  const ThemeModePicker({
+    super.key,
+    required this.value,
+    required this.onChanged,
+  });
 
   final DeckThemeMode value;
   final ValueChanged<DeckThemeMode> onChanged;
@@ -545,8 +558,8 @@ class _ThemeModePicker extends StatelessWidget {
   }
 }
 
-class _UpdateSection extends ConsumerWidget {
-  const _UpdateSection();
+class UpdateSection extends ConsumerWidget {
+  const UpdateSection({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

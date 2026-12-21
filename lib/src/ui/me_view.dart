@@ -1,0 +1,601 @@
+// SPDX-FileCopyrightText: 2026 Ian Zhi
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../core/app_identity.dart';
+import '../core/config.dart';
+import '../core/platform.dart';
+import '../i18n/strings_scope.dart';
+import '../state/login_controller.dart';
+import '../state/providers.dart';
+import 'avatar.dart';
+import 'dialogs.dart';
+import 'settings_view.dart'
+    show
+        AccountRow,
+        AddAccountBlock,
+        LanguagePicker,
+        ThemeModePicker,
+        UpdateSection;
+import 'theme.dart';
+import 'widgets.dart';
+import 'design/components.dart';
+
+/// 「我的」：窄屏上的一级页面。
+///
+/// 它本身不做设置，只放入口——账号、同步、外观、语言、关于，每一项点进去是
+/// 单独一页。桌面上这些仍然是同一张设置页（左侧栏常驻，没有这个目的地）。
+class MeView extends ConsumerWidget {
+  const MeView({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final settings = ref.watch(settingsProvider).valueOrNull;
+    final account = ref.watch(activeAccountProvider);
+    final sync = ref.watch(syncControllerProvider);
+
+    // 账号菜单里点「添加账号…」时直接进账号页并把表单展开。
+    if (ref.watch(addAccountRequestProvider)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        ref.read(addAccountRequestProvider.notifier).state = false;
+        Navigator.of(context).push<void>(MaterialPageRoute(
+          builder: (_) => const MeAccountsPage(startAdding: true),
+        ));
+      });
+    }
+
+    final theme = switch (settings?.themeMode ?? DeckThemeMode.system) {
+      DeckThemeMode.system => context.s.themeSystem,
+      DeckThemeMode.light => context.s.themeLight,
+      DeckThemeMode.dark => context.s.themeDark,
+    };
+    final language = switch (settings?.language ?? DeckLanguage.system) {
+      DeckLanguage.system => context.s.languageSystem,
+      DeckLanguage.en => context.s.languageEnglish,
+      DeckLanguage.zh => context.s.languageChinese,
+    };
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+      children: [
+        _AccountHeader(account: account),
+        const SizedBox(height: 18),
+        _CellGroup(
+          children: [
+            _MeCell(
+              icon: Icons.people_outline,
+              title: context.s.accounts,
+              detail: '${settings?.accounts.length ?? 0}',
+              onTap: () => Navigator.of(context).push<void>(MaterialPageRoute(
+                builder: (_) => const MeAccountsPage(),
+              )),
+            ),
+            _MeCell(
+              icon: Icons.sync,
+              title: context.s.syncSection,
+              detail: _syncDetail(context, sync),
+              onTap: () => Navigator.of(context).push<void>(MaterialPageRoute(
+                builder: (_) => const MeSyncPage(),
+              )),
+            ),
+            _MeCell(
+              icon: Icons.palette_outlined,
+              title: context.s.themeSection,
+              detail: theme,
+              onTap: () => Navigator.of(context).push<void>(MaterialPageRoute(
+                builder: (_) => const MeAppearancePage(),
+              )),
+            ),
+            _MeCell(
+              icon: Icons.translate,
+              title: context.s.languageSection,
+              detail: language,
+              onTap: () => Navigator.of(context).push<void>(MaterialPageRoute(
+                builder: (_) => const MeLanguagePage(),
+              )),
+            ),
+            _MeCell(
+              icon: Icons.info_outline,
+              title: context.s.aboutSection,
+              detail: 'v$appVersion',
+              onTap: () => Navigator.of(context).push<void>(MaterialPageRoute(
+                builder: (_) => const MeAboutPage(),
+              )),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  static String _syncDetail(BuildContext context, SyncState sync) {
+    if (sync.syncing) return context.s.syncing;
+    if (sync.offline) return context.s.offlineShowingCache;
+    if (sync.pending > 0) return context.s.pendingSync(sync.pending);
+    final last = sync.lastSyncedAt;
+    if (last == null) return context.s.syncNever;
+    return formatRelative(last);
+  }
+}
+
+/// 顶部账号卡：头像 + 显示名 + 用户@服务器，点进账号管理。
+class _AccountHeader extends StatelessWidget {
+  const _AccountHeader({required this.account});
+
+  final DeckAccount? account;
+
+  @override
+  Widget build(BuildContext context) {
+    final current = account;
+    return DeckSurface(
+      radius: DeckRadius.lg,
+      padding: const EdgeInsets.fromLTRB(14, 14, 10, 14),
+      onTap: () => Navigator.of(context).push<void>(MaterialPageRoute(
+        builder: (_) => const MeAccountsPage(),
+      )),
+      child: Row(
+        children: [
+          if (current != null)
+            AccountAvatar(account: current, size: 42)
+          else
+            Icon(Icons.cloud_off_outlined, size: 22, color: DeckPalette.faint),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  current?.label ?? context.s.notConnected,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: DeckType.title,
+                    fontWeight: FontWeight.w600,
+                    color: DeckPalette.text,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  current == null ? context.s.tapToConnect : current.host,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontSize: DeckType.caption, color: DeckPalette.faint),
+                ),
+              ],
+            ),
+          ),
+          Icon(Icons.chevron_right, size: 18, color: DeckPalette.faint),
+        ],
+      ),
+    );
+  }
+}
+
+/// 一组 cell：圆角卡片里竖排，中间一条细分隔线。
+class _CellGroup extends StatelessWidget {
+  const _CellGroup({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: DeckPalette.surface,
+        borderRadius: DeckRadius.lgAll,
+        border: Border.all(color: DeckPalette.border),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          for (var i = 0; i < children.length; i++) ...[
+            if (i > 0)
+              Divider(height: 1, thickness: 1, color: DeckPalette.border),
+            children[i],
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _MeCell extends StatelessWidget {
+  const _MeCell({
+    required this.icon,
+    required this.title,
+    required this.onTap,
+    this.detail,
+  });
+
+  final IconData icon;
+  final String title;
+  final String? detail;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 14, 10, 14),
+        child: Row(
+          children: [
+            Icon(icon, size: 18, color: DeckPalette.sub),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    fontSize: DeckType.label, color: DeckPalette.text),
+              ),
+            ),
+            if (detail != null)
+              Text(
+                detail!,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    fontSize: DeckType.caption, color: DeckPalette.faint),
+              ),
+            const SizedBox(width: 4),
+            Icon(Icons.chevron_right, size: 18, color: DeckPalette.faint),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 二级页的公共骨架：左上返回 + 标题 + 可滚动内容。
+class _MePage extends StatelessWidget {
+  const _MePage({required this.title, required this.children});
+
+  final String title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: DeckPalette.bg,
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(6, 8, 14, 2),
+              child: Row(
+                children: [
+                  IconBtn(
+                    icon: Icons.arrow_back,
+                    tooltip: context.s.close,
+                    onTap: () => Navigator.of(context).pop(),
+                  ),
+                  const SizedBox(width: 2),
+                  Expanded(
+                    child: Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: DeckType.title,
+                        fontWeight: FontWeight.w700,
+                        color: DeckPalette.text,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+                children: children,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 账号管理：切换、删除、添加（浏览器授权为主，手动应用密码兜底）。
+class MeAccountsPage extends ConsumerStatefulWidget {
+  const MeAccountsPage({super.key, this.startAdding = false});
+
+  /// 从「添加账号…」进来时直接展开表单。
+  final bool startAdding;
+
+  @override
+  ConsumerState<MeAccountsPage> createState() => _MeAccountsPageState();
+}
+
+class _MeAccountsPageState extends ConsumerState<MeAccountsPage> {
+  late final LoginController _login = LoginController(
+    onLogin: (creds) async {
+      await ref.read(accountActionsProvider).addFromLogin(creds);
+      if (!mounted) return;
+      setState(() => _adding = false);
+    },
+    onManual: ({
+      required String baseUrl,
+      required String username,
+      required String appPassword,
+    }) async {
+      await ref.read(accountActionsProvider).addAccount(
+            baseUrl: baseUrl,
+            username: username,
+            appPassword: appPassword,
+          );
+      if (!mounted) return;
+      setState(() => _adding = false);
+    },
+  );
+
+  late bool _adding = widget.startAdding;
+
+  @override
+  void initState() {
+    super.initState();
+    _login.addListener(_onChanged);
+  }
+
+  @override
+  void dispose() {
+    _login.removeListener(_onChanged);
+    _login.dispose();
+    super.dispose();
+  }
+
+  void _onChanged() {
+    if (mounted) setState(() {});
+  }
+
+  void _startAdding() {
+    _login.reset();
+    setState(() => _adding = true);
+  }
+
+  void _cancelAdding() {
+    _login.reset();
+    setState(() => _adding = false);
+  }
+
+  Future<void> _remove(DeckAccount account) async {
+    final ok = await confirm(
+      context,
+      title: context.s.removeAccountTitle(account.label),
+      detail: context.s.removeAccountDetail,
+      danger: true,
+    );
+    if (!ok) return;
+    await ref.read(accountActionsProvider).removeAccount(account.id);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = ref.watch(settingsProvider).valueOrNull;
+    final accounts = settings?.accounts ?? const <DeckAccount>[];
+
+    return _MePage(
+      title: context.s.accounts,
+      children: [
+        for (final account in accounts) ...[
+          AccountRow(
+            account: account,
+            active: account.id == settings?.active?.id,
+            onSwitch: () =>
+                ref.read(accountActionsProvider).switchAccount(account.id),
+            onRemove: () => _remove(account),
+          ),
+          const SizedBox(height: 8),
+        ],
+        if (_adding) ...[
+          const SizedBox(height: 4),
+          AddAccountBlock(login: _login, onCancel: _cancelAdding),
+          if (_login.error != null) ...[
+            const SizedBox(height: 10),
+            Text(
+              _login.error!,
+              style:
+                  TextStyle(fontSize: DeckType.body, color: DeckPalette.danger),
+            ),
+          ],
+        ] else
+          Align(
+            alignment: Alignment.centerLeft,
+            child: DeckButton(
+              label: context.s.addAccount,
+              icon: Icons.add,
+              kind: DeckButtonKind.ghost,
+              dense: true,
+              onTap: _startAdding,
+            ),
+          ),
+        const SizedBox(height: 14),
+        Text(
+          context.s.settingsIntro,
+          style: TextStyle(
+              fontSize: DeckType.caption,
+              color: DeckPalette.faint,
+              height: 1.5),
+        ),
+      ],
+    );
+  }
+}
+
+/// 同步：状态 + 立即同步。
+class MeSyncPage extends ConsumerWidget {
+  const MeSyncPage({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final sync = ref.watch(syncControllerProvider);
+    final last = sync.lastSyncedAt;
+    final parts = <String>[
+      if (sync.syncing) context.s.syncing,
+      if (sync.offline) context.s.offlineShowingCache,
+      if (!sync.syncing)
+        last == null
+            ? context.s.syncNever
+            : context.s.lastSync(formatRelative(last)),
+      if (sync.pending > 0) context.s.pendingSync(sync.pending),
+    ];
+
+    return _MePage(
+      title: context.s.syncSection,
+      children: [
+        DeckSurface(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    sync.offline ? Icons.cloud_off_outlined : Icons.sync,
+                    size: 16,
+                    color: sync.offline ? DeckPalette.warn : DeckPalette.sub,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      parts.join(' · '),
+                      style: TextStyle(
+                          fontSize: DeckType.body, color: DeckPalette.text),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              DeckButton(
+                label: context.s.forceSync,
+                icon: Icons.sync,
+                busy: sync.syncing,
+                expand: true,
+                onTap: () =>
+                    ref.read(syncControllerProvider.notifier).syncNow(),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        Text(
+          context.s.syncHint,
+          style: TextStyle(
+              fontSize: DeckType.caption,
+              color: DeckPalette.faint,
+              height: 1.55),
+        ),
+      ],
+    );
+  }
+}
+
+/// 外观：跟随系统 / 亮色 / 暗色。
+class MeAppearancePage extends ConsumerWidget {
+  const MeAppearancePage({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final settings = ref.watch(settingsProvider).valueOrNull;
+    return _MePage(
+      title: context.s.themeSection,
+      children: [
+        ThemeModePicker(
+          value: settings?.themeMode ?? DeckThemeMode.system,
+          onChanged: (mode) =>
+              ref.read(accountActionsProvider).setThemeMode(mode),
+        ),
+        const SizedBox(height: 12),
+        Text(
+          context.s.themeHint,
+          style: TextStyle(
+              fontSize: DeckType.caption,
+              color: DeckPalette.faint,
+              height: 1.55),
+        ),
+      ],
+    );
+  }
+}
+
+/// 语言：跟随系统 / English / 中文。
+class MeLanguagePage extends ConsumerWidget {
+  const MeLanguagePage({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final settings = ref.watch(settingsProvider).valueOrNull;
+    return _MePage(
+      title: context.s.languageSection,
+      children: [
+        LanguagePicker(
+          value: settings?.language ?? DeckLanguage.system,
+          onChanged: (language) =>
+              ref.read(accountActionsProvider).setLanguage(language),
+        ),
+        const SizedBox(height: 12),
+        Text(
+          context.s.languageHint,
+          style: TextStyle(
+              fontSize: DeckType.caption,
+              color: DeckPalette.faint,
+              height: 1.55),
+        ),
+      ],
+    );
+  }
+}
+
+/// 关于：版本、仓库、协议；桌面版还带「检查更新」。
+class MeAboutPage extends ConsumerWidget {
+  const MeAboutPage({super.key});
+
+  Future<void> _open(BuildContext context, String url) async {
+    await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return _MePage(
+      title: context.s.aboutSection,
+      children: [
+        _CellGroup(
+          children: [
+            _MeCell(
+              icon: Icons.apps,
+              title: context.s.versionLabel,
+              detail: '$appName $appVersion',
+              onTap: () {},
+            ),
+            _MeCell(
+              icon: Icons.code,
+              title: context.s.repoLabel,
+              detail: 'GitHub',
+              onTap: () => _open(context, appRepoUrl),
+            ),
+            _MeCell(
+              icon: Icons.gavel_outlined,
+              title: context.s.licenseLabel,
+              detail: appLicense,
+              onTap: () => _open(context, appRepoUrl),
+            ),
+          ],
+        ),
+        if (isDesktopPlatform) ...[
+          const SizedBox(height: 22),
+          const UpdateSection(),
+        ],
+      ],
+    );
+  }
+}

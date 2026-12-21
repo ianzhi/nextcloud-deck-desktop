@@ -16,6 +16,10 @@ const String appName = 'Deck Desktop';
 /// 版本号，跟 pubspec.yaml 的 `version:` 前半段保持一致。
 const String appVersion = '0.1.0';
 
+/// 代码仓库与协议：「关于」页直接给出去，用户不用回 README 里找。
+const String appRepoUrl = 'https://github.com/ianzhi/nextcloud-deck-desktop';
+const String appLicense = 'AGPL-3.0';
+
 /// 请求头里的版本串，形如 `Deck Desktop/0.1.0 (macOS)`。
 const String appUserAgent = '$appName/$appVersion (macOS)';
 

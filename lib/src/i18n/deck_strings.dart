@@ -318,4 +318,9 @@ abstract class DeckStrings {
 
   // ---------------------------------------------------------------- 补充 8
   String get settingsNoAccounts;
+
+  // ---------------------------------------------------------------- 补充 9（我的）
+  String get versionLabel;
+  String get repoLabel;
+  String get licenseLabel;
 }

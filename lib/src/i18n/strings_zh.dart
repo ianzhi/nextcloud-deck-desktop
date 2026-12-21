@@ -549,5 +549,11 @@ class ZhStrings extends DeckStrings {
 
   // ---------------------------------------------------------------- 补充 8
   @override
+  String get versionLabel => '版本';
+  @override
+  String get repoLabel => '代码仓库';
+  @override
+  String get licenseLabel => '许可协议';
+  @override
   String get settingsNoAccounts => '还没有账号，先添加一个才能同步看板。';
 }

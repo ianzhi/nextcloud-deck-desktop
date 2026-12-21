@@ -2,12 +2,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../i18n/strings_scope.dart';
 import '../state/providers.dart';
 import 'board_view.dart';
 import 'login_view.dart';
+import 'me_view.dart';
 import 'mobile_tabs.dart';
 import 'responsive.dart';
 import 'settings_view.dart';
@@ -116,11 +118,12 @@ class DeckShell extends ConsumerWidget {
             if (narrow) {
               // IndexedStack 让切标签时看板保持挂着：滚动位置、正在输入的卡片
               // 都不会因为去「我的」看一眼再回来就被重建。
+              // 窄屏第二个标签是「我的」（入口列表），宽屏仍是完整设置页。
               body = IndexedStack(
                 index: view == PanelView.settings ? 1 : 0,
                 children: const [
                   _BoardWithSidebar(),
-                  SettingsView(),
+                  MeView(),
                 ],
               );
             } else {
@@ -154,20 +157,30 @@ class DeckShell extends ConsumerWidget {
 
             if (!narrow) return content;
 
-            // Android / iOS 的返回键：先收抽屉，再退设置页，最后才交给系统退出。
-            return PopScope(
-              canPop: !drawerOpen && view != PanelView.settings,
-              onPopInvoked: (didPop) {
-                if (didPop) return;
-                if (drawerOpen) {
-                  ref.read(sidebarDrawerProvider.notifier).state = false;
-                  return;
-                }
-                if (view == PanelView.settings) {
-                  ref.read(panelViewProvider.notifier).state = PanelView.board;
-                }
-              },
-              child: content,
+            // 底部标签栏是 surface 色，系统手势条那块也得跟着它，
+            // 否则标签栏下面会多出一条页面底色的带子。
+            return AnnotatedRegion<SystemUiOverlayStyle>(
+              value: SystemUiOverlayStyle(
+                statusBarColor: Colors.transparent,
+                systemNavigationBarColor: DeckPalette.surface,
+                systemNavigationBarDividerColor: Colors.transparent,
+                systemNavigationBarContrastEnforced: false,
+              ),
+              // Android / iOS 的返回键：先收抽屉，再退「我的」，最后交给系统退出。
+              child: PopScope(
+                canPop: !drawerOpen && view != PanelView.settings,
+                onPopInvoked: (didPop) {
+                  if (didPop) return;
+                  if (drawerOpen) {
+                    ref.read(sidebarDrawerProvider.notifier).state = false;
+                    return;
+                  }
+                  if (view == PanelView.settings) {
+                    ref.read(panelViewProvider.notifier).state = PanelView.board;
+                  }
+                },
+                child: content,
+              ),
             );
           });
         },
