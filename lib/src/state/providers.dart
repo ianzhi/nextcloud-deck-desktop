@@ -289,6 +289,9 @@ final selectedCardsProvider = StateProvider<Set<int>>((ref) => const {});
 
 final searchRequestProvider = StateProvider<int>((ref) => 0);
 
+/// 请求打开「快速新建卡片」：托盘菜单同样拿不到 BuildContext。
+final quickAddRequestProvider = StateProvider<int>((ref) => 0);
+
 /// 账号切换菜单里点「添加账号…」时置 true，账号页看到后直接把登录表单展开。
 final addAccountRequestProvider = StateProvider<bool>((ref) => false);
 

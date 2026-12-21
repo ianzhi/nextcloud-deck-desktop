@@ -13,6 +13,7 @@ import 'conflict_dialog.dart';
 import 'login_view.dart';
 import 'me_view.dart';
 import 'mobile_tabs.dart';
+import 'quick_add.dart';
 import 'responsive.dart';
 import 'search_sheet.dart';
 import 'settings_view.dart';
@@ -118,6 +119,14 @@ class DeckShell extends ConsumerWidget {
         return;
       }
       showCardSearch(context, ref);
+    });
+
+    ref.listen<int>(quickAddRequestProvider, (previous, next) {
+      if (previous == next) return;
+      if (!(ref.read(settingsProvider).valueOrNull?.hasAccounts ?? false)) {
+        return;
+      }
+      showQuickAddCard(context, ref);
     });
 
     return Material(

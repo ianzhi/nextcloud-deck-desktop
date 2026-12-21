@@ -135,6 +135,13 @@ class ShellController with TrayListener, WindowListener {
           label: DeckStrings.current.trayRefresh,
           onClick: (_) => _refresh()),
       MenuItem(
+          key: 'newCard',
+          label: DeckStrings.current.addCard,
+          onClick: (_) {
+            _container.read(quickAddRequestProvider.notifier).state++;
+            showPanel();
+          }),
+      MenuItem(
           key: 'search',
           label: DeckStrings.current.searchTitle,
           onClick: (_) {
