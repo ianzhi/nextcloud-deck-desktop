@@ -90,6 +90,19 @@ Without either source Gradle falls back to the debug key and prints a warning �
 but must not be published. The GitHub release workflow expects `DECK_KEYSTORE_BASE64`
 (`base64 -i deck-release.jks`) plus the three password/alias secrets.
 
+### Releasing
+
+Tags are annotated and their message must spell out everything that changed since the
+previous tag — not just the version number:
+
+```bash
+tools/release-notes.sh v0.2.1        # grouped commit list since the last tag
+git tag -a v0.2.3 -F /tmp/tagmsg.txt # version, then 新功能 / 修复 / 工程 sections
+```
+
+The changelog is written for users (what they can now do, what got fixed), not a copy of
+the commit subjects.
+
 ## Development
 
 ```bash
