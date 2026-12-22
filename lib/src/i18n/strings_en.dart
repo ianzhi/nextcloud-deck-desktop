@@ -152,6 +152,8 @@ class EnStrings extends DeckStrings {
   String get boardTrashDetail => 'Restorable';
   String get boardTrashEmpty => 'Trash is empty';
   @override
+  String restoredBoard(String title) => 'Restored “$title”';
+  @override
   String get boardTrashEmptyHint =>
       'Deleted boards stay here for a while and can be restored.';
   @override

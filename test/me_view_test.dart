@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_nc_deck/src/core/config.dart';
 import 'package:flutter_nc_deck/src/state/providers.dart';
 import 'package:flutter_nc_deck/src/ui/feedback_page.dart';
+import 'package:flutter_nc_deck/src/ui/board_trash_page.dart';
 import 'package:flutter_nc_deck/src/ui/me_view.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -46,13 +47,20 @@ void main() {
     expect(find.text('关于'), findsOneWidget);
   });
 
-  testWidgets('点「看板回收站」弹出回收站弹窗', (tester) async {
+  testWidgets('点「看板回收站」跳页而不是弹窗', (tester) async {
     await pumpMe(tester);
 
     await tester.tap(find.text('看板回收站'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.byType(BoardTrashPage), findsOneWidget);
+    expect(find.byType(AlertDialog), findsNothing);
+
+    // 返回回到「我的」。
+    await tester.tap(find.byIcon(Icons.arrow_back));
+    await tester.pumpAndSettle();
+    expect(find.byType(BoardTrashPage), findsNothing);
+    expect(find.text('关于'), findsOneWidget);
   });
 
 

@@ -50,15 +50,15 @@ void main() {
         matching: find.byIcon(Icons.chevron_right),
       );
 
-  testWidgets('回收站是弹窗，不带箭头', (tester) async {
+  testWidgets('回收站改成跳页后也带箭头', (tester) async {
     await pumpMe(tester);
     expect(find.text('看板回收站'), findsOneWidget);
-    expect(chevronIn(tester, '看板回收站'), findsNothing);
+    expect(chevronIn(tester, '看板回收站'), findsOneWidget);
   });
 
   testWidgets('会进下一级的格子仍有箭头', (tester) async {
     await pumpMe(tester);
-    for (final title in ['同步', '外观', '语言', '关于']) {
+    for (final title in ['同步', '外观', '语言', '看板回收站', '关于']) {
       expect(find.text(title), findsOneWidget, reason: title);
       expect(chevronIn(tester, title), findsOneWidget, reason: title);
     }

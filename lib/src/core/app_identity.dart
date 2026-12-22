@@ -17,7 +17,7 @@ const String appName = 'Deck Desktop';
 
 /// 版本号，必须跟 pubspec.yaml 的 `version:` 前半段一致
 /// （`test/app_version_test.dart` 会核对，改版本时别只改一处）。
-const String appVersion = '0.3.3';
+const String appVersion = '0.3.4';
 
 /// 代码仓库与协议：「关于」页直接给出去，用户不用回 README 里找。
 const String appRepoUrl = 'https://github.com/ianzhi/nextcloud-deck-desktop';

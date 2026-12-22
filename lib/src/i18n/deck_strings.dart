@@ -104,6 +104,7 @@ abstract class DeckStrings {
   String get boardTrashDetail;
   String get boardTrashEmpty;
   String get boardTrashEmptyHint;
+  String restoredBoard(String title);
   String deletedAt(String when);
   String dueReminderBody(String board, String stack);
   String get remindersSection;

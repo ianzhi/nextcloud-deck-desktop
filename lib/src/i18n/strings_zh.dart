@@ -138,6 +138,8 @@ class ZhStrings extends DeckStrings {
   String get boardTrashDetail => '可恢复';
   String get boardTrashEmpty => '回收站是空的';
   @override
+  String restoredBoard(String title) => '已恢复「$title」';
+  @override
   String get boardTrashEmptyHint => '删掉的看板会先放在这里，可以直接恢复。';
   @override
   String deletedAt(String when) => '删除于 $when';

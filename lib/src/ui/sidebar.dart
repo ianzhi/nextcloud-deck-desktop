@@ -10,7 +10,7 @@ import '../i18n/strings_scope.dart';
 import '../state/notification_inbox_state.dart';
 import '../state/providers.dart';
 import 'avatar.dart';
-import 'board_trash.dart';
+import 'board_trash_page.dart';
 import 'theme.dart';
 import 'responsive.dart';
 import 'unread_badge.dart';
@@ -118,7 +118,7 @@ class _SidebarState extends ConsumerState<Sidebar> {
                   IconBtn(
                     icon: Icons.delete_outline,
                     tooltip: context.s.boardTrash,
-                    onTap: () => showBoardTrash(context),
+                    onTap: () => openBoardTrash(context),
                   ),
                 IconBtn(
                   icon: Icons.refresh,
