@@ -395,6 +395,18 @@ class EnStrings extends DeckStrings {
   @override
   String get themeHint => 'System follows the light/dark setting of your OS.';
   @override
+  String get feedbackSection => 'Feedback';
+  String get feedbackIntro =>
+      'Write it down — submitting opens a new GitHub issue with the title and body filled in. Only version, platform and language are attached, never your server address, account or board contents.';
+  String get feedbackHint => 'What went wrong, or what would you like to see';
+  String get feedbackSubmit => 'Open on GitHub';
+  String get feedbackCopy => 'Copy text';
+  String get feedbackCopied => 'Copied — paste it anywhere';
+  String get feedbackNeedsGithub =>
+      'Submitting needs a GitHub account. No account? Copy the text instead.';
+  String get feedbackLaunchFailed =>
+      'Could not open the browser — try "Copy text" instead';
+  String get feedbackExisting => 'See existing feedback';
   String get accentSection => 'Accent colour';
   String get accentHint =>
       'Used for buttons, links and selected states. Light or dark is still set by the theme above.';

@@ -4,6 +4,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_nc_deck/src/core/config.dart';
 import 'package:flutter_nc_deck/src/state/providers.dart';
+import 'package:flutter_nc_deck/src/ui/feedback_page.dart';
 import 'package:flutter_nc_deck/src/ui/me_view.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -52,6 +53,18 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(AlertDialog), findsOneWidget);
+  });
+
+
+  testWidgets('「我的」有反馈入口，点进去是反馈页', (tester) async {
+    await pumpMe(tester);
+
+    expect(find.text('反馈与建议'), findsOneWidget);
+    await tester.tap(find.text('反馈与建议'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(FeedbackPage), findsOneWidget);
+    expect(find.byType(TextField), findsOneWidget);
   });
 
   testWidgets('顶部账号卡点进去是账号管理页', (tester) async {

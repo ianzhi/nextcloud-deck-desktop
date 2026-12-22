@@ -1,0 +1,29 @@
+name: 反馈与建议
+description: 用客户端里的「反馈与建议」自动带上环境信息；也可以在这里直接写
+labels: [feedback]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        客户端「我的 → 反馈与建议」提交的反馈会直接落到这里，标题和正文已经填好，
+        正文末尾会自动附加版本、平台、语言和主题——**不含**服务器地址、账号和看板内容。
+
+  - type: textarea
+    id: content
+    attributes:
+      label: 你遇到的问题或想要的功能
+      description: 说清楚当时在做什么、期望看到什么、实际发生了什么
+    validations:
+      required: true
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: 运行环境
+      description: 从客户端提交时会自动填好；手动提的话请写上客户端版本和平台
+      placeholder: |
+        - 客户端：Deck Desktop 0.2.2
+        - 平台：android 13
+        - Nextcloud / Deck 版本：35.0.4 / 1.19.3
+    validations:
+      required: false

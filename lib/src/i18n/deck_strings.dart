@@ -225,6 +225,15 @@ abstract class DeckStrings {
   String get themeLight;
   String get themeDark;
   String get themeHint;
+  String get feedbackSection;
+  String get feedbackIntro;
+  String get feedbackHint;
+  String get feedbackSubmit;
+  String get feedbackCopy;
+  String get feedbackCopied;
+  String get feedbackNeedsGithub;
+  String get feedbackLaunchFailed;
+  String get feedbackExisting;
   String get accentSection;
   String get accentHint;
   String get accentBlue;

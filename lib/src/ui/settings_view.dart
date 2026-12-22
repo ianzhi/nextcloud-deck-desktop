@@ -11,10 +11,12 @@ import '../i18n/deck_strings.dart';
 import '../i18n/strings_scope.dart';
 import '../state/login_controller.dart';
 import '../state/providers.dart';
+import '../core/feedback.dart';
 import '../core/platform.dart';
 import '../state/updater_state.dart';
 import 'avatar.dart';
 import 'dialogs.dart';
+import 'feedback_page.dart';
 import 'responsive.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -275,6 +277,31 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                             SnackBar(content: Text(context.s.remindersDenied)),
                           );
                         },
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              DeckSection(
+                title: context.s.feedbackSection,
+                description: context.s.feedbackIntro,
+                gap: 26,
+                children: [
+                  Row(
+                    children: [
+                      DeckButton(
+                        label: context.s.feedbackSubmit,
+                        icon: Icons.open_in_new,
+                        dense: true,
+                        onTap: () => showFeedback(context),
+                      ),
+                      const SizedBox(width: 10),
+                      DeckButton(
+                        label: context.s.feedbackExisting,
+                        kind: DeckButtonKind.ghost,
+                        dense: true,
+                        onTap: () => launchUrl(feedbackIssuesUri(),
+                            mode: LaunchMode.externalApplication),
                       ),
                     ],
                   ),

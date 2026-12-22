@@ -14,6 +14,7 @@ import '../state/providers.dart';
 import 'avatar.dart';
 import 'board_trash.dart';
 import 'dialogs.dart';
+import 'feedback_page.dart';
 import 'settings_view.dart'
     show
         AccentPicker,
@@ -111,6 +112,12 @@ class MeView extends ConsumerWidget {
                         Navigator.of(context).push<void>(MaterialPageRoute(
                       builder: (_) => const MeLanguagePage(),
                     )),
+                  ),
+                  _MeCell(
+                    icon: Icons.chat_bubble_outline,
+                    title: context.s.feedbackSection,
+                    detail: 'GitHub',
+                    onTap: () => showFeedback(context),
                   ),
                   _MeCell(
                     icon: Icons.info_outline,

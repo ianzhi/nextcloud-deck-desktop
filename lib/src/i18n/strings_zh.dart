@@ -364,6 +364,16 @@ class ZhStrings extends DeckStrings {
   @override
   String get themeHint => '跟随系统时会随着系统的亮暗设置自动切换。';
   @override
+  String get feedbackSection => '反馈与建议';
+  String get feedbackIntro =>
+      '写点东西，提交时会打开 GitHub 的新建 issue 页，标题和正文已经填好。只会带上版本、平台和语言，不会带你的服务器地址、账号或看板内容。';
+  String get feedbackHint => '哪里不对、想要什么功能，说清楚就好';
+  String get feedbackSubmit => '在 GitHub 提交';
+  String get feedbackCopy => '复制内容';
+  String get feedbackCopied => '已复制，可以粘到任何地方';
+  String get feedbackNeedsGithub => '提交需要 GitHub 账号；没有的话先复制内容也行。';
+  String get feedbackLaunchFailed => '打不开浏览器，改用「复制内容」试试';
+  String get feedbackExisting => '看看已有反馈';
   String get accentSection => '主题色';
   String get accentHint => '按钮、链接和选中态用这个颜色。底色明暗仍由上面的主题决定。';
   String get accentBlue => '蓝色';
