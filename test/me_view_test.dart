@@ -32,14 +32,23 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('「我的」列出账号、同步、外观、语言、关于五个入口', (tester) async {
+  testWidgets('「我的」列出同步、外观、语言、关于四个入口，账号只留顶部卡', (tester) async {
     await pumpMe(tester);
 
-    expect(find.text('账号'), findsOneWidget);
+    expect(find.text('账号'), findsNothing);
     expect(find.text('同步'), findsOneWidget);
     expect(find.text('外观'), findsOneWidget);
     expect(find.text('语言'), findsOneWidget);
     expect(find.text('关于'), findsOneWidget);
+  });
+
+  testWidgets('顶部账号卡点进去是账号管理页', (tester) async {
+    await pumpMe(tester);
+
+    await tester.tap(find.text('未连接'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(MeAccountsPage), findsOneWidget);
   });
 
   testWidgets('点「外观」进二级页，三种模式都在', (tester) async {

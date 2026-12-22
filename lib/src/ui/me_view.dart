@@ -72,15 +72,6 @@ class MeView extends ConsumerWidget {
               _CellGroup(
                 children: [
                   _MeCell(
-                    icon: Icons.people_outline,
-                    title: context.s.accounts,
-                    detail: '${settings?.accounts.length ?? 0}',
-                    onTap: () =>
-                        Navigator.of(context).push<void>(MaterialPageRoute(
-                      builder: (_) => const MeAccountsPage(),
-                    )),
-                  ),
-                  _MeCell(
                     icon: Icons.sync,
                     title: context.s.syncSection,
                     detail: _syncDetail(context, sync),
