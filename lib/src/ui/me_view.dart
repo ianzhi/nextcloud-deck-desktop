@@ -91,6 +91,7 @@ class MeView extends ConsumerWidget {
                   _MeCell(
                     icon: Icons.sync,
                     title: context.s.syncSection,
+                    chevron: true,
                     detail: _syncDetail(context, sync),
                     onTap: () =>
                         Navigator.of(context).push<void>(MaterialPageRoute(
@@ -100,6 +101,7 @@ class MeView extends ConsumerWidget {
                   _MeCell(
                     icon: Icons.palette_outlined,
                     title: context.s.themeSection,
+                    chevron: true,
                     detail: theme,
                     onTap: () =>
                         Navigator.of(context).push<void>(MaterialPageRoute(
@@ -109,6 +111,7 @@ class MeView extends ConsumerWidget {
                   _MeCell(
                     icon: Icons.translate,
                     title: context.s.languageSection,
+                    chevron: true,
                     detail: language,
                     onTap: () =>
                         Navigator.of(context).push<void>(MaterialPageRoute(
@@ -118,12 +121,14 @@ class MeView extends ConsumerWidget {
                   _MeCell(
                     icon: Icons.chat_bubble_outline,
                     title: context.s.feedbackSection,
+                    chevron: true,
                     detail: context.s.feedbackChannelBoth,
                     onTap: () => showFeedback(context),
                   ),
                   _MeCell(
                     icon: Icons.coffee_outlined,
                     title: context.s.donateSection,
+                    chevron: true,
                     detail: context.s.donateDetail,
                     onTap: () => Navigator.of(context).push<void>(
                       MaterialPageRoute(builder: (_) => const MeDonatePage()),
@@ -132,6 +137,7 @@ class MeView extends ConsumerWidget {
                   _MeCell(
                     icon: Icons.info_outline,
                     title: context.s.aboutSection,
+                    chevron: true,
                     detail: 'v$appVersion',
                     onTap: () =>
                         Navigator.of(context).push<void>(MaterialPageRoute(
@@ -246,12 +252,22 @@ class _MeCell extends StatelessWidget {
     required this.title,
     required this.onTap,
     this.detail,
+    this.chevron = false,
+    this.external = false,
   });
 
   final IconData icon;
   final String title;
   final String? detail;
   final VoidCallback onTap;
+
+  /// 只有真的会进下一级（推路由）的格子才画右箭头。
+  /// 弹窗、开关、纯展示的格子画箭头会骗人去点，点了却什么都没有。
+  final bool chevron;
+
+  /// 跳到应用外面（浏览器）：用「在新窗口打开」而不是箭头，
+  /// 免得和"进下一级"混淆。
+  final bool external;
 
   @override
   Widget build(BuildContext context) {
@@ -280,8 +296,14 @@ class _MeCell extends StatelessWidget {
                 style: TextStyle(
                     fontSize: DeckType.caption, color: DeckPalette.faint),
               ),
-            const SizedBox(width: 4),
-            Icon(Icons.chevron_right, size: 18, color: DeckPalette.faint),
+            if (chevron || external) ...[
+              const SizedBox(width: 4),
+              Icon(
+                external ? Icons.open_in_new : Icons.chevron_right,
+                size: external ? 15 : 18,
+                color: DeckPalette.faint,
+              ),
+            ],
           ],
         ),
       ),
@@ -710,12 +732,14 @@ class MeAboutPage extends ConsumerWidget {
               icon: Icons.code,
               title: context.s.repoLabel,
               detail: 'GitHub',
+              external: true,
               onTap: () => _open(context, appRepoUrl),
             ),
             _MeCell(
               icon: Icons.gavel_outlined,
               title: context.s.licenseLabel,
               detail: appLicense,
+              external: true,
               onTap: () => _open(context, appRepoUrl),
             ),
           ],
