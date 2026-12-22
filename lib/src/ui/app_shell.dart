@@ -63,24 +63,40 @@ Future<void> _openNotificationTarget(
   }
 }
 
-/// 宽屏左右分栏；窄屏（手机）把侧栏收进抽屉，用列表按钮唤出。
-class _BoardWithSidebar extends ConsumerWidget {
-  const _BoardWithSidebar();
+/// 宽屏：左边侧栏一直钉在那儿，只换右边的内容。
+///
+/// 「我的一天」不是另一个应用，它是侧栏里的一项——所以侧栏不能跟着换掉，
+/// 否则点进去就没有回来的路（手机上还能按返回键，桌面端没有）。
+class _WideSplit extends StatelessWidget {
+  const _WideSplit({required this.right});
+
+  final Widget right;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        const Sidebar(),
+        const VerticalDivider(width: 1),
+        Expanded(child: right),
+      ],
+    );
+  }
+}
+
+/// 窄屏（手机）：侧栏是抽屉，从左边滑进来盖在内容上。
+///
+/// 抽屉放在**所有页面之上**：看板、我的一天、我的 共用同一个抽屉，
+/// 这样从任何一页点左上角的列表按钮都能唤出来，也不会同时存在两份侧栏。
+class _SidebarDrawerOverlay extends ConsumerWidget {
+  const _SidebarDrawerOverlay({required this.child});
+
+  final Widget child;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final open = ref.watch(sidebarDrawerProvider);
     return LayoutBuilder(builder: (context, constraints) {
-      if (constraints.maxWidth >= kCompactBreakpoint) {
-        return const Row(
-          children: [
-            Sidebar(),
-            VerticalDivider(width: 1),
-            Expanded(child: BoardView()),
-          ],
-        );
-      }
-
-      final open = ref.watch(sidebarDrawerProvider);
       // 抽屉宽度按屏宽取，和原生抽屉一样从左边滑进来、滑出去。
       final width = (constraints.maxWidth * 0.88).clamp(260.0, 340.0);
       const duration = Duration(milliseconds: 240);
@@ -88,8 +104,8 @@ class _BoardWithSidebar extends ConsumerWidget {
 
       return Stack(
         children: [
-          const BoardView(),
-          // 遮罩跟着抽屉一起淡入淡出，收起时不再挡住看板。
+          child,
+          // 遮罩跟着抽屉一起淡入淡出，收起时不再挡住内容。
           Positioned.fill(
             child: IgnorePointer(
               ignoring: !open,
@@ -227,10 +243,11 @@ class DeckShell extends ConsumerWidget {
                 PanelView.settings => 2,
               };
               final myDayMounted = ref.watch(myDayMountedProvider);
-              body = Stack(
+              body = _SidebarDrawerOverlay(
+                child: Stack(
                 children: [
                   for (final (i, page) in [
-                    const _BoardWithSidebar(),
+                    const BoardView(),
                     // 没打开过就不挂：这块一挂就会跨看板拉数据，启动时白花
                     // 一堆请求。打开过一次之后常驻，滚动位置和勾选状态不丢。
                     myDayMounted ? const MyDayView() : const SizedBox.shrink(),
@@ -248,12 +265,14 @@ class DeckShell extends ConsumerWidget {
                       ),
                     ),
                 ],
+                ),
               );
             } else {
               body = switch (view) {
+                // 设置页整块让出去（它自己带返回），其余都在侧栏右边换。
                 PanelView.settings => const SettingsView(),
-                PanelView.myDay => const MyDayView(),
-                PanelView.board => const _BoardWithSidebar(),
+                PanelView.myDay => const _WideSplit(right: MyDayView()),
+                PanelView.board => const _WideSplit(right: BoardView()),
               };
             }
 
