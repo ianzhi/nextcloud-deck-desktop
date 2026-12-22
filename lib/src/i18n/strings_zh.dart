@@ -827,7 +827,8 @@ class ZhStrings extends DeckStrings {
   @override
   String thirdPartyCount(int count) => '$count 个组件';
   @override
-  String get thirdPartyIntro => '这些包随应用一起分发，协议原文都打包在应用里，断网也能看。';
+  String get thirdPartyIntro =>
+      '只列 pubspec 里直接引用的生产依赖，不含被间接带入的包。协议原文都打包在应用里，断网也能看。';
   @override
   String get openRepo => '打开仓库';
   @override

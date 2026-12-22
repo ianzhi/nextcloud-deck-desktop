@@ -902,7 +902,8 @@ class EnStrings extends DeckStrings {
   String thirdPartyCount(int count) => count == 1 ? '1 package' : '$count packages';
   @override
   String get thirdPartyIntro =>
-      'These packages ship with the app. Their license texts are bundled, so they read fine offline.';
+      'Only the production dependencies listed directly in pubspec, not the ones pulled in '
+      'indirectly. Their license texts are bundled, so they read fine offline.';
   @override
   String get openRepo => 'Open repository';
   @override

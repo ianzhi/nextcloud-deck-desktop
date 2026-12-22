@@ -5,7 +5,12 @@
 //
 //   dart run tools/gen_third_party.dart
 //
-// 数据全部来自本地：pubspec.lock 决定有哪些包、pub 缓存里的 pubspec.yaml 提供
+// 只列 pubspec.yaml 里 `dependencies:` 直接写下的生产级依赖，间接依赖不算：
+// 那份清单是给用户看「我直接用了谁」，几十个传递依赖只会淹掉重点。
+// sdk 依赖（flutter、flutter_localizations）和仓库内的 path 依赖（app_kernel）
+// 不是第三方，也跳过。
+//
+// 数据全部来自本地：pubspec.lock 定版本、pub 缓存里的 pubspec.yaml 提供
 // 仓库地址、LICENSE 文件用来认协议。不联网，所以谁都能跑、结果可复现。
 import 'dart:io';
 
@@ -27,8 +32,9 @@ void main(List<String> args) {
   for (final entry in entries) {
     final name = entry.key as String;
     final data = entry.value as Map;
-    // 只列真正随包发布的依赖：开发期工具（lints、测试框架）不进入产物。
-    if (data['dependency'] == 'direct dev') continue;
+    // pubspec.lock 里的 `dependency` 正好区分来源：只要 pubspec 的
+    // `dependencies:` 里直接写的那些；dev 依赖和传递依赖都跳过。
+    if (data['dependency'] != 'direct main') continue;
     if (data['source'] != 'hosted') continue;
 
     final version = (data['version'] as String).replaceAll('"', '');
@@ -80,7 +86,7 @@ void main(List<String> args) {
     ..writeln('  final String url;')
     ..writeln('}')
     ..writeln()
-    ..writeln('/// 随应用一起分发的第三方组件，按名字排序。')
+    ..writeln('/// pubspec.yaml 的 `dependencies:` 里直接写的第三方包，按名字排序。')
     ..writeln('const List<ThirdPartyPackage> thirdPartyPackages = [');
   for (final pkg in packages) {
     out

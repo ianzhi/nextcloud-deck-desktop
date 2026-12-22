@@ -33,9 +33,35 @@ void main() {
       expect(pkg.license, isNotEmpty, reason: '${pkg.name} 缺协议');
       expect(pkg.url, startsWith('http'), reason: '${pkg.name} 缺仓库地址');
     }
-    // 生成器曾把 MPL 正文里的 GNU GPL 字样认成 GPL，留一条兜底用例。
-    final dbus = thirdPartyPackages.firstWhere((p) => p.name == 'dbus');
-    expect(dbus.license, 'MPL-2.0');
+  });
+
+  test('只列 pubspec 里直接引用的生产依赖，不含传递依赖和开发依赖', () {
+    final names = thirdPartyPackages.map((p) => p.name).toSet();
+
+    // 直接写在 dependencies: 里的都在。
+    for (final name in [
+      'dio',
+      'flutter_riverpod',
+      'shared_preferences',
+      'sqflite',
+      'tray_manager',
+      'window_manager',
+      'web_socket_channel',
+      'xml',
+    ]) {
+      expect(names, contains(name), reason: name);
+    }
+
+    // 传递依赖不出现：dbus 是 tray_manager 带来的，yaml 只给生成脚本用。
+    for (final name in ['dbus', 'yaml', 'flutter_lints', 'sqflite_common']) {
+      expect(names, isNot(contains(name)), reason: name);
+    }
+    // 仓库内的 path 依赖与 sdk 依赖也不算第三方。
+    for (final name in ['app_kernel', 'flutter', 'flutter_localizations']) {
+      expect(names, isNot(contains(name)), reason: name);
+    }
+
+    expect(thirdPartyPackages.length, 17);
   });
 
   testWidgets('第三方组件列表显示名字、版本和协议', (tester) async {
