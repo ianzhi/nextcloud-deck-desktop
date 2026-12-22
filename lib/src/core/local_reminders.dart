@@ -3,6 +3,7 @@
 
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
@@ -44,13 +45,16 @@ ReminderScheduler? createReminderScheduler({
     // 系统里的 androidx.window.extensions 认不出来，启动即
     // NoSuchMethodError: addWindowLayoutInfoListener。代价是 Java 8 新 API
     // 只能用系统自带的，所以 Android 8.0 以下不排通知（那时也没有通知渠道）。
-    final sdk = int.tryParse(
-          RegExp(r'SDK (\d+)').firstMatch(Platform.operatingSystemVersion)
-                  ?.group(1) ??
-              '',
-        ) ??
-        0;
-    return sdk >= 26 ? LocalReminderScheduler(onTap: onTap) : null;
+    // Flutter 在 Android 上报的是 "Android 11 (API 30)"；更老的设备写
+    // "(SDK 27)"。两种都认，认不出来就当支持——真排不上也只是没有提醒，
+    // 不该因此把整条同步链路拖住。
+    final raw = Platform.operatingSystemVersion;
+    final match = RegExp(r'API (\d+)').firstMatch(raw) ??
+        RegExp(r'SDK (\d+)').firstMatch(raw);
+    final sdk = int.tryParse(match?.group(1) ?? '');
+    debugPrint('Deck reminders: "$raw" → sdk=$sdk');
+    if (sdk != null && sdk < 26) return null;
+    return LocalReminderScheduler(onTap: onTap);
   }
   if (Platform.isMacOS || Platform.isLinux) {
     return LocalReminderScheduler(onTap: onTap);

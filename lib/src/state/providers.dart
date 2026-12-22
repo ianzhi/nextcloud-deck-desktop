@@ -90,6 +90,7 @@ class DueReminderService {
   Timer? _debounce;
   bool _running = false;
   bool _dirty = false;
+  bool _askedPermission = false;
 
   ReminderScheduler? get _scheduler => _ref.read(reminderSchedulerProvider);
 
@@ -130,6 +131,16 @@ class DueReminderService {
     if (!settings.dueReminders || store == null) {
       await scheduler.cancelAll();
       return;
+    }
+
+    // Android 13+ 的通知权限是运行时权限：不主动问，系统会静默把通知丢掉，
+    // 用户只会觉得「到期了根本没提醒」。只在第一次排期时问一遍。
+    if (!_askedPermission) {
+      _askedPermission = true;
+      if (!await scheduler.requestPermission()) {
+        await scheduler.cancelAll();
+        return;
+      }
     }
 
     final boards = <DeckBoard>[];
