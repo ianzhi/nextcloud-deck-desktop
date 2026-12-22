@@ -478,6 +478,8 @@ abstract class DeckStrings {
 
   // ---------------------------------------------------------------- 补充 9（我的）
   String get versionLabel;
+  String get serverVersionLoading;
+  String get serverVersionUnknown;
   String get repoLabel;
   String get licenseLabel;
   String get thirdPartyLabel;

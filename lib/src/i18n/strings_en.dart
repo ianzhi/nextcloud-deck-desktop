@@ -893,6 +893,10 @@ class EnStrings extends DeckStrings {
   @override
   String get versionLabel => 'Version';
   @override
+  String get serverVersionLoading => 'Checking…';
+  @override
+  String get serverVersionUnknown => 'Not available';
+  @override
   String get repoLabel => 'Repository';
   @override
   String get licenseLabel => 'License';

@@ -819,6 +819,10 @@ class ZhStrings extends DeckStrings {
   @override
   String get versionLabel => '版本';
   @override
+  String get serverVersionLoading => '读取中…';
+  @override
+  String get serverVersionUnknown => '未获取';
+  @override
   String get repoLabel => '代码仓库';
   @override
   String get licenseLabel => '许可协议';

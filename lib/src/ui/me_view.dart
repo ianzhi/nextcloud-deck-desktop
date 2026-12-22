@@ -680,6 +680,8 @@ class MeAboutPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final account = ref.watch(activeAccountProvider);
+    final versions = ref.watch(serverVersionsProvider);
     return _MePage(
       title: context.s.aboutSection,
       children: [
@@ -691,6 +693,29 @@ class MeAboutPage extends ConsumerWidget {
               detail: '$appName $appVersion',
               onTap: () {},
             ),
+            // 服务端版本：从 capabilities 拿，拿不到就写「未获取」，不硬猜。
+            if (account != null) ...[
+              _MeCell(
+                icon: Icons.dns_outlined,
+                title: 'Nextcloud',
+                detail: versions.when(
+                  data: (v) => v?.nextcloud ?? context.s.serverVersionUnknown,
+                  loading: () => context.s.serverVersionLoading,
+                  error: (_, __) => context.s.serverVersionUnknown,
+                ),
+                onTap: () {},
+              ),
+              _MeCell(
+                icon: Icons.dashboard_outlined,
+                title: 'Deck',
+                detail: versions.when(
+                  data: (v) => v?.deck ?? context.s.serverVersionUnknown,
+                  loading: () => context.s.serverVersionLoading,
+                  error: (_, __) => context.s.serverVersionUnknown,
+                ),
+                onTap: () {},
+              ),
+            ],
             _MeCell(
               icon: Icons.code,
               title: context.s.repoLabel,

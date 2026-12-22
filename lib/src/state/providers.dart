@@ -50,6 +50,14 @@ final activeAccountProvider = Provider<DeckAccount?>(
 ///
 /// 换看板、改显示名、写 lastBoardId 都会产生新的 [DeckAccount] 对象；
 /// 如果每次都 new 一个客户端，下游的看板流会被整体重建，界面就会闪。
+/// 服务端版本：只在「关于」页用。capabilities 是一次轻量 OCS 请求，
+/// 一个会话内缓存住（除非换了账号/地址）。
+final serverVersionsProvider = FutureProvider<ServerVersions?>((ref) async {
+  final client = ref.watch(deckClientProvider);
+  if (client == null) return null;
+  return client.fetchServerVersions();
+});
+
 final deckClientProvider = Provider<DeckClient?>((ref) {
   final account = ref.watch(activeAccountProvider);
   if (account == null || !account.hasCredentials) return null;

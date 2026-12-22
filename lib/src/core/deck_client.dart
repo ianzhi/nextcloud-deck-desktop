@@ -49,6 +49,19 @@ class PushEndpoints {
   final String preAuth;
 }
 
+/// 服务端版本：Nextcloud 本体和 Deck 应用各一份，拿不到的字段是 null。
+class ServerVersions {
+  const ServerVersions({this.nextcloud, this.deck});
+
+  /// 例如 `35.0.4`。
+  final String? nextcloud;
+
+  /// 例如 `1.19.3`。
+  final String? deck;
+
+  bool get isEmpty => nextcloud == null && deck == null;
+}
+
 /// Nextcloud Deck REST 客户端（API v1.0），覆盖看板 / 列 / 卡片三层增删改查。
 ///
 /// 三个必须注意的地方：
@@ -177,6 +190,52 @@ class DeckClient {
     } catch (_) {
       return null;
     }
+  }
+
+  /// 服务端版本：Nextcloud 本体和 Deck 应用各自的版本号。
+  ///
+  /// 取自 `/ocs/v2.php/cloud/capabilities`——同一个接口顺便带回了
+  /// `capabilities.deck.version`。拿不到（老版本没暴露、权限不足、离线）就返回
+  /// null，调用方按「不知道」显示，不做任何降级推断。
+  Future<ServerVersions?> fetchServerVersions() async {
+    try {
+      final resp = await _dio.get<dynamic>(
+        '$baseUrl/ocs/v2.php/cloud/capabilities',
+        queryParameters: {'format': 'json'},
+      );
+      final data = _unwrapOcs(resp.data);
+      if (data is! Map) return null;
+      final version = data['version'];
+      final caps = data['capabilities'];
+      final deckCaps = caps is Map ? caps['deck'] : null;
+      final versions = ServerVersions(
+        nextcloud: _versionString(version),
+        deck: deckCaps is Map
+            ? _text(deckCaps['version'])
+            : null,
+      );
+      return versions.isEmpty ? null : versions;
+    } catch (_) {
+      // 版本号只是「关于」页的展示，查不到不该冒泡成错误。
+      return null;
+    }
+  }
+
+  /// Nextcloud 通常在 `version.string` 里给完整版本号；没有就拼 major.minor.micro。
+  static String? _versionString(Object? version) {
+    if (version is! Map) return null;
+    final full = _text(version['string']);
+    if (full != null) return full;
+    final parts = [version['major'], version['minor'], version['micro']]
+        .where((part) => part != null)
+        .map((part) => '$part')
+        .toList();
+    return parts.isEmpty ? null : parts.join('.');
+  }
+
+  static String? _text(Object? value) {
+    final text = value?.toString().trim() ?? '';
+    return text.isEmpty ? null : text;
   }
 
   // ------------------------------------------------------- 通知与推送
