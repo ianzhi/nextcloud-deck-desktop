@@ -90,18 +90,7 @@ class MeView extends ConsumerWidget {
             children: [
               _AccountHeader(account: account),
               const SizedBox(height: 18),
-              // 回收站按看板算，不是设置项，所以单独一组放在账号卡下面。
-              _CellGroup(
-                children: [
-                  _MeCell(
-                    icon: Icons.delete_outline,
-                    title: context.s.boardTrash,
-                    detail: context.s.boardTrashDetail,
-                    onTap: () => showBoardTrash(context),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 18),
+              // 第一组：日常要调的三个偏好。
               _CellGroup(
                 children: [
                   _MeCell(
@@ -125,6 +114,22 @@ class MeView extends ConsumerWidget {
                     )),
                   ),
                   _MeCell(
+                    icon: Icons.translate,
+                    title: context.s.languageSection,
+                    chevron: true,
+                    detail: language,
+                    onTap: () =>
+                        Navigator.of(context).push<void>(MaterialPageRoute(
+                      builder: (_) => const MeLanguagePage(),
+                    )),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 18),
+              // 第二组：通知，以及「关于这个应用」的那些入口。
+              _CellGroup(
+                children: [
+                  _MeCell(
                     icon: Icons.notifications_none,
                     title: context.s.notificationSettings,
                     chevron: true,
@@ -135,14 +140,10 @@ class MeView extends ConsumerWidget {
                     )),
                   ),
                   _MeCell(
-                    icon: Icons.translate,
-                    title: context.s.languageSection,
-                    chevron: true,
-                    detail: language,
-                    onTap: () =>
-                        Navigator.of(context).push<void>(MaterialPageRoute(
-                      builder: (_) => const MeLanguagePage(),
-                    )),
+                    icon: Icons.delete_outline,
+                    title: context.s.boardTrash,
+                    detail: context.s.boardTrashDetail,
+                    onTap: () => showBoardTrash(context),
                   ),
                   _MeCell(
                     icon: Icons.chat_bubble_outline,

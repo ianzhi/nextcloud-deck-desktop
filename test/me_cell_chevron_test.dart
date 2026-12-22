@@ -63,4 +63,23 @@ void main() {
       expect(chevronIn(tester, title), findsOneWidget, reason: title);
     }
   });
+
+  testWidgets('菜单分两组：同步、外观、语言一组，其余一组', (tester) async {
+    await pumpMe(tester);
+
+    double y(String title) => tester.getTopLeft(find.text(title)).dy;
+
+    // 组内顺序：同步 → 外观 → 语言。
+    expect(y('同步'), lessThan(y('外观')));
+    expect(y('外观'), lessThan(y('语言')));
+    // 第二组跟在后面：通知 → 看板回收站 → 反馈 → 赞赏 → 关于。
+    expect(y('语言'), lessThan(y('通知')));
+    expect(y('通知'), lessThan(y('看板回收站')));
+    expect(y('看板回收站'), lessThan(y('关于')));
+
+    // 两组的间距明显大于组内格子的间距。
+    final insideGap = y('语言') - y('外观');
+    final groupGap = y('通知') - y('语言');
+    expect(groupGap, greaterThan(insideGap + 8));
+  });
 }
