@@ -206,10 +206,9 @@ class _DueRow extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    // 标题完整换行，不按一行截断。
                     Text(
                       card.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: DeckType.body,
                         color: done ? DeckPalette.faint : DeckPalette.text,

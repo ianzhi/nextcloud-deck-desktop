@@ -1585,7 +1585,7 @@ class _ArchivedCardsDialog extends ConsumerWidget {
                             Expanded(
                               child: Text(
                                 card.title,
-                                maxLines: 1,
+                                maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   fontSize: DeckType.body,

@@ -259,10 +259,10 @@ class _MyDayRow extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    // 标题整段换行显示：手机上多长都看得全，
+                    // 截断成一行反而逼人点进去确认是哪张卡。
                     Text(
                       card.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: DeckType.body,
                         color: done ? DeckPalette.faint : DeckPalette.text,

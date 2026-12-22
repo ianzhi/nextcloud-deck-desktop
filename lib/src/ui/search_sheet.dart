@@ -208,8 +208,6 @@ class _SearchDialogState extends ConsumerState<_SearchDialog> {
                   children: [
                     Text(
                       hit.card.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: DeckType.body,
                         color: DeckPalette.text,

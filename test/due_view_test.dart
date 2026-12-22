@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart' show RenderBox;
 import 'package:flutter/material.dart';
 import 'package:flutter_nc_deck/src/core/models.dart';
 import 'package:flutter_nc_deck/src/state/providers.dart';
@@ -52,6 +53,11 @@ void main() {
         card(103, '明天的事', due: day(1)),
         card(104, '下周的事', due: day(14)),
         card(105, '没有期限'),
+        card(
+          106,
+          '这一条标题故意写得很长很长，手机上要能整段换行显示，而不是被截成一行加省略号',
+          due: day(0),
+        ),
       ]),
     ],
   );
@@ -59,9 +65,10 @@ void main() {
   Future<ProviderContainer> pumpBoard(
     WidgetTester tester, {
     CardFilters filters = const CardFilters(),
+    Size size = const Size(1100, 900),
   }) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
-    tester.view.physicalSize = const Size(1100, 900);
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
@@ -96,6 +103,25 @@ void main() {
     expect(find.text('逾期一件事'), findsOneWidget);
     expect(find.text('今天要发'), findsOneWidget);
     expect(find.text('没有期限'), findsOneWidget);
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  testWidgets('长标题在到期视图里整段换行，不截断', (tester) async {
+    // 手机宽度才会真的折行，桌面 1100 宽一行放得下。
+    await pumpBoard(tester, size: const Size(380, 900));
+
+    const longTitle =
+        '这一条标题故意写得很长很长，手机上要能整段换行显示，而不是被截成一行加省略号';
+    final finder = find.text(longTitle);
+    expect(finder, findsOneWidget);
+
+    final text = tester.widget<Text>(finder);
+    expect(text.maxLines, isNull);
+    expect(text.overflow, isNull);
+
+    // 真的换行了：渲染高度明显大于一行（12.5 号字约 17 高）。
+    final box = tester.renderObject<RenderBox>(finder);
+    expect(box.size.height, greaterThan(24));
     debugDefaultTargetPlatformOverride = null;
   });
 
