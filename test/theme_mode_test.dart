@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'package:flutter_nc_deck/src/core/config.dart';
+import 'package:flutter_nc_deck/src/ui/theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -36,6 +37,32 @@ void main() {
     final withAccount = settings.withAccount(account, activate: true);
     expect(withAccount.themeMode, DeckThemeMode.dark);
     expect(withAccount.withoutAccount(account.id).themeMode, DeckThemeMode.dark);
+  });
+
+
+  test('主题色默认 Deck 蓝，能存能读', () {
+    expect(const DeckSettings().accent, DeckAccent.blue);
+    const settings = DeckSettings(accent: DeckAccent.purple);
+    expect(DeckSettings.fromJson(settings.toJson()).accent, DeckAccent.purple);
+    // 老配置没有 accent 字段时退回默认，不报错。
+    expect(DeckSettings.fromJson({'accounts': []}).accent, DeckAccent.blue);
+  });
+
+  test('六个主题色在亮暗两套底色上各有自己的颜色', () {
+    for (final accent in DeckAccent.values) {
+      final dark = DeckPalette.accentColor(accent, dark: true);
+      final light = DeckPalette.accentColor(accent, dark: false);
+      expect(dark, isNot(light), reason: '${accent.id} 亮暗同色');
+    }
+  });
+
+  test('buildDeckTheme 把主题色写进全局配色', () {
+    buildDeckTheme(dark: false, accent: DeckAccent.teal);
+    expect(DeckPalette.accentKind, DeckAccent.teal);
+    expect(DeckPalette.accent,
+        DeckPalette.accentColor(DeckAccent.teal, dark: false));
+    // 切回默认，别把静态状态漏给同文件里的其他用例。
+    buildDeckTheme(dark: false, accent: DeckAccent.blue);
   });
 
   // 回归：load() 会把钥匙串里的密码补回账号，曾经在这步重建 DeckSettings

@@ -148,6 +148,27 @@ enum DeckThemeMode {
       );
 }
 
+/// 强调色：按钮、链接、选中态用的那一支颜色。
+///
+/// 只换强调色，不动底色的明暗——亮暗由 [DeckThemeMode] 决定，两者互不干扰。
+enum DeckAccent {
+  blue('blue'),
+  teal('teal'),
+  green('green'),
+  amber('amber'),
+  purple('purple'),
+  pink('pink');
+
+  const DeckAccent(this.id);
+
+  final String id;
+
+  static DeckAccent fromId(String? id) => DeckAccent.values.firstWhere(
+        (a) => a.id == id,
+        orElse: () => DeckAccent.blue,
+      );
+}
+
 /// 文字大小：跟随系统 / 小 / 标准 / 大 / 特大。
 ///
 /// 「跟随系统」是默认值，直接用系统的字号缩放；其余几档是固定倍率，
@@ -189,6 +210,7 @@ class DeckSettings {
     this.themeMode = DeckThemeMode.system,
     this.language = DeckLanguage.system,
     this.textSize = DeckTextSize.system,
+    this.accent = DeckAccent.blue,
     this.dueReminders = true,
   });
 
@@ -204,6 +226,9 @@ class DeckSettings {
   /// 文字大小偏好，默认跟随系统。
   final DeckTextSize textSize;
 
+  /// 强调色偏好，默认 Deck 蓝。
+  final DeckAccent accent;
+
   /// 到期提醒（本地通知）开关。默认开，用户拒绝系统权限时由界面关掉。
   final bool dueReminders;
 
@@ -217,6 +242,7 @@ class DeckSettings {
           themeMode == other.themeMode &&
           language == other.language &&
           textSize == other.textSize &&
+          accent == other.accent &&
           dueReminders == other.dueReminders &&
           _listEquals(accounts, other.accounts);
 
@@ -226,6 +252,7 @@ class DeckSettings {
       themeMode,
       language,
       textSize,
+      accent,
       dueReminders,
       Object.hashAll(accounts));
 
@@ -244,6 +271,7 @@ class DeckSettings {
     DeckThemeMode? themeMode,
     DeckLanguage? language,
     DeckTextSize? textSize,
+    DeckAccent? accent,
     bool? dueReminders,
   }) =>
       DeckSettings(
@@ -252,6 +280,7 @@ class DeckSettings {
         themeMode: themeMode ?? this.themeMode,
         language: language ?? this.language,
         textSize: textSize ?? this.textSize,
+        accent: accent ?? this.accent,
         dueReminders: dueReminders ?? this.dueReminders,
       );
 
@@ -274,6 +303,7 @@ class DeckSettings {
       themeMode: themeMode,
       language: language,
       textSize: textSize,
+      accent: accent,
       dueReminders: dueReminders,
     );
   }
@@ -290,6 +320,7 @@ class DeckSettings {
       themeMode: themeMode,
       language: language,
       textSize: textSize,
+      accent: accent,
       dueReminders: dueReminders,
     );
   }
@@ -302,6 +333,7 @@ class DeckSettings {
         'themeMode': themeMode.id,
         'language': language.id,
         'textSize': textSize.id,
+        'accent': accent.id,
         'dueReminders': dueReminders,
       };
 
@@ -321,6 +353,7 @@ class DeckSettings {
       themeMode: DeckThemeMode.fromId(json['themeMode'] as String?),
       language: DeckLanguage.fromId(json['language'] as String?),
       textSize: DeckTextSize.fromId(json['textSize'] as String?),
+      accent: DeckAccent.fromId(json['accent'] as String?),
       dueReminders: json['dueReminders'] as bool? ?? true,
     );
   }

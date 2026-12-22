@@ -13,7 +13,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  Future<void> pumpMe(WidgetTester tester) async {
+  Future<ProviderContainer> pumpMe(WidgetTester tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -30,6 +30,7 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
+    return container;
   }
 
   testWidgets('「我的」列出回收站与同步、外观、语言、关于入口，账号只留顶部卡', (tester) async {
@@ -60,6 +61,22 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(MeAccountsPage), findsOneWidget);
+  });
+
+
+  testWidgets('外观页有主题色，点一个圆点就写进设置', (tester) async {
+    final container = await pumpMe(tester);
+
+    await tester.tap(find.text('外观'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('主题色'), findsOneWidget);
+    // 六个色点都带语义标签，按标签点紫的那一个。
+    await tester.tap(find.bySemanticsLabel('紫色'));
+    await tester.pumpAndSettle();
+
+    final settings = await container.read(settingsProvider.future);
+    expect(settings.accent, DeckAccent.purple);
   });
 
   testWidgets('点「外观」进二级页，三种模式都在', (tester) async {

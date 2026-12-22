@@ -225,6 +225,14 @@ abstract class DeckStrings {
   String get themeLight;
   String get themeDark;
   String get themeHint;
+  String get accentSection;
+  String get accentHint;
+  String get accentBlue;
+  String get accentTeal;
+  String get accentGreen;
+  String get accentAmber;
+  String get accentPurple;
+  String get accentPink;
   String get textSizeSection;
   String get textSizeSystem;
   String get textSizeSmall;

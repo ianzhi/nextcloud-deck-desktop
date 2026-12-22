@@ -86,6 +86,7 @@ class DeckApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(settingsProvider).valueOrNull;
     final mode = settings?.themeMode ?? DeckThemeMode.system;
+    final accent = settings?.accent ?? DeckAccent.blue;
     final platform = MediaQuery.platformBrightnessOf(context);
     final strings = ref.watch(stringsProvider);
     final locale = ref.watch(localeProvider);
@@ -111,7 +112,7 @@ class DeckApp extends ConsumerWidget {
           GlobalCupertinoLocalizations.delegate,
         ],
         themeMode: dark ? ThemeMode.dark : ThemeMode.light,
-        theme: buildDeckTheme(dark: dark),
+        theme: buildDeckTheme(dark: dark, accent: accent),
         // 字号默认跟系统走；用户自己选了档位就按他的倍率，不再叠加系统缩放。
         builder: (context, child) {
           final factor = (settings?.textSize ?? DeckTextSize.system).factor;
@@ -135,7 +136,8 @@ class DeckApp extends ConsumerWidget {
                 dark ? Brightness.light : Brightness.dark,
           ),
           child: Scaffold(
-            key: ValueKey('theme-${dark ? 'd' : 'l'}'),
+            // 强调色也是静态配色的一部分，跟着一起进 key 才会整棵树重建。
+            key: ValueKey('theme-${dark ? 'd' : 'l'}-${accent.id}'),
             backgroundColor: DeckPalette.bg,
             body: const DeckShell(),
           ),

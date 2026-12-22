@@ -16,6 +16,7 @@ import 'board_trash.dart';
 import 'dialogs.dart';
 import 'settings_view.dart'
     show
+        AccentPicker,
         AccountRow,
         AddAccountBlock,
         LanguagePicker,
@@ -524,7 +525,30 @@ class MeAppearancePage extends ConsumerWidget {
               color: DeckPalette.faint,
               height: 1.55),
         ),
-        const SizedBox(height: 22),
+        const SizedBox(height: 24),
+        Text(
+          context.s.accentSection,
+          style: TextStyle(
+            fontSize: DeckType.body,
+            fontWeight: FontWeight.w600,
+            color: DeckPalette.text,
+          ),
+        ),
+        const SizedBox(height: 8),
+        AccentPicker(
+          value: settings?.accent ?? DeckAccent.blue,
+          onChanged: (accent) =>
+              ref.read(accountActionsProvider).setAccent(accent),
+        ),
+        const SizedBox(height: 10),
+        Text(
+          context.s.accentHint,
+          style: TextStyle(
+              fontSize: DeckType.caption,
+              color: DeckPalette.faint,
+              height: 1.55),
+        ),
+        const SizedBox(height: 24),
         Text(
           context.s.textSizeSection,
           style: TextStyle(

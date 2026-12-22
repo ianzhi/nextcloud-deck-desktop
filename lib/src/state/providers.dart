@@ -798,6 +798,13 @@ class AccountActions {
     await _save(settings.copyWith(textSize: size));
   }
 
+  /// 强调色（主题色）。和亮暗一样是全局偏好，切换后整棵树重建。
+  Future<void> setAccent(DeckAccent accent) async {
+    final settings = await _load();
+    if (settings.accent == accent) return;
+    await _save(settings.copyWith(accent: accent));
+  }
+
   /// 到期提醒开关。打开时顺便申请通知权限并立刻重排一次。
   Future<bool> setDueReminders(bool enabled) async {
     final settings = await _load();

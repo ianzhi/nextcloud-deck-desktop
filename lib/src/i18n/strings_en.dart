@@ -395,6 +395,15 @@ class EnStrings extends DeckStrings {
   @override
   String get themeHint => 'System follows the light/dark setting of your OS.';
   @override
+  String get accentSection => 'Accent colour';
+  String get accentHint =>
+      'Used for buttons, links and selected states. Light or dark is still set by the theme above.';
+  String get accentBlue => 'Blue';
+  String get accentTeal => 'Teal';
+  String get accentGreen => 'Green';
+  String get accentAmber => 'Amber';
+  String get accentPurple => 'Purple';
+  String get accentPink => 'Pink';
   String get textSizeSection => 'Text size';
   @override
   String get textSizeSystem => 'System';

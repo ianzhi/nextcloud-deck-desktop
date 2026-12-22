@@ -215,6 +215,18 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                 ],
               ),
               DeckSection(
+                title: context.s.accentSection,
+                description: context.s.accentHint,
+                gap: 26,
+                children: [
+                  AccentPicker(
+                    value: settings?.accent ?? DeckAccent.blue,
+                    onChanged: (accent) =>
+                        ref.read(accountActionsProvider).setAccent(accent),
+                  ),
+                ],
+              ),
+              DeckSection(
                 title: context.s.languageSection,
                 description: context.s.languageHint,
                 gap: 26,
@@ -683,6 +695,87 @@ class ThemeModePicker extends StatelessWidget {
         DeckThemeMode.light => context.s.themeLight,
         DeckThemeMode.dark => context.s.themeDark,
       },
+    );
+  }
+}
+
+/// 主题色：六个强调色圆点，选中那个套一圈描边。
+///
+/// 只换强调色不动底色，所以这里用实色圆点而不是「预览整页」——
+/// 用户一眼看到的就是按钮、链接、选中态会变成的那一支颜色。
+class AccentPicker extends StatelessWidget {
+  const AccentPicker({
+    super.key,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final DeckAccent value;
+  final ValueChanged<DeckAccent> onChanged;
+
+  static String _label(BuildContext context, DeckAccent accent) =>
+      switch (accent) {
+        DeckAccent.blue => context.s.accentBlue,
+        DeckAccent.teal => context.s.accentTeal,
+        DeckAccent.green => context.s.accentGreen,
+        DeckAccent.amber => context.s.accentAmber,
+        DeckAccent.purple => context.s.accentPurple,
+        DeckAccent.pink => context.s.accentPink,
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    return DeckSurface(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          for (final accent in DeckAccent.values)
+            Tooltip(
+              message: _label(context, accent),
+              child: MouseRegion(
+                cursor: SystemMouseCursors.click,
+                child: Semantics(
+                  selected: accent == value,
+                  label: _label(context, accent),
+                  button: true,
+                  child: GestureDetector(
+                    onTap: () => onChanged(accent),
+                    behavior: HitTestBehavior.opaque,
+                    child: SizedBox(
+                      width: 38,
+                      height: 38,
+                      child: Center(
+                        child: Container(
+                          width: 28,
+                          height: 28,
+                          decoration: BoxDecoration(
+                            color: DeckPalette.accentColor(accent,
+                                dark: DeckPalette.isDark),
+                            shape: BoxShape.circle,
+                            border: accent == value
+                                ? Border.all(
+                                    color: DeckPalette.text, width: 2)
+                                : null,
+                          ),
+                          child: accent == value
+                              ? Icon(
+                                  Icons.check,
+                                  size: 15,
+                                  color: DeckPalette.isDark
+                                      ? Colors.black.withOpacity(0.55)
+                                      : Colors.white,
+                                )
+                              : null,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

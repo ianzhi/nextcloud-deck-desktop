@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'package:flutter/material.dart';
+import '../core/config.dart';
 import 'design/tokens.dart';
 
 /// 全局配色。亮/暗两套值，`DeckPalette.use(dark)` 切一次，
@@ -12,10 +13,17 @@ import 'design/tokens.dart';
 /// 代价是切换主题时必须整棵子树重建，所以根节点上挂了 brightness 的 key。
 class DeckPalette {
   static bool _dark = true;
+  static DeckAccent _accent = DeckAccent.blue;
 
-  static void use({required bool dark}) => _dark = dark;
+  /// 配色是全局可变状态：整棵树在切亮暗、换强调色时按 key 重建一次
+  /// （见 [DeckApp]），所以这里不做 ChangeNotifier。
+  static void use({required bool dark, DeckAccent accent = DeckAccent.blue}) {
+    _dark = dark;
+    _accent = accent;
+  }
 
   static bool get isDark => _dark;
+  static DeckAccent get accentKind => _accent;
 
   static Color get bg =>
       _dark ? const Color(0xFF17171B) : const Color(0xFFF6F6F8);
@@ -31,8 +39,26 @@ class DeckPalette {
       _dark ? const Color(0xFF9A9AA6) : const Color(0xFF5D5D6A);
   static Color get faint =>
       _dark ? const Color(0xFF6A6A75) : const Color(0xFF8B8B96);
-  static Color get accent =>
-      _dark ? const Color(0xFF4C8DFF) : const Color(0xFF2F6FEB);
+  static Color get accent => accentColor(_accent, dark: _dark);
+
+  /// 强调色在亮暗两套底色上饱和度不一样：暗底要提亮，亮底要压深，
+  /// 否则同一个色号在深色面板上会显得发灰、在白色面板上又会刺眼。
+  static Color accentColor(DeckAccent kind, {required bool dark}) {
+    switch (kind) {
+      case DeckAccent.blue:
+        return dark ? const Color(0xFF4C8DFF) : const Color(0xFF2F6FEB);
+      case DeckAccent.teal:
+        return dark ? const Color(0xFF2FD3C6) : const Color(0xFF0E8C82);
+      case DeckAccent.green:
+        return dark ? const Color(0xFF3DDC84) : const Color(0xFF1E8E3E);
+      case DeckAccent.amber:
+        return dark ? const Color(0xFFFFA733) : const Color(0xFFB8620A);
+      case DeckAccent.purple:
+        return dark ? const Color(0xFFB07CFF) : const Color(0xFF6B3FD4);
+      case DeckAccent.pink:
+        return dark ? const Color(0xFFFF6FA5) : const Color(0xFFC2185B);
+    }
+  }
   static Color get danger =>
       _dark ? const Color(0xFFFF5F57) : const Color(0xFFD93025);
   static Color get warn =>
@@ -41,8 +67,11 @@ class DeckPalette {
       _dark ? const Color(0xFF30D158) : const Color(0xFF1E8E3E);
 }
 
-ThemeData buildDeckTheme({bool dark = true}) {
-  DeckPalette.use(dark: dark);
+ThemeData buildDeckTheme({
+  bool dark = true,
+  DeckAccent accent = DeckAccent.blue,
+}) {
+  DeckPalette.use(dark: dark, accent: accent);
   final base = dark
       ? ThemeData.dark(useMaterial3: true)
       : ThemeData.light(useMaterial3: true);

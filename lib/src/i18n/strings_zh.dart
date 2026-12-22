@@ -364,6 +364,14 @@ class ZhStrings extends DeckStrings {
   @override
   String get themeHint => '跟随系统时会随着系统的亮暗设置自动切换。';
   @override
+  String get accentSection => '主题色';
+  String get accentHint => '按钮、链接和选中态用这个颜色。底色明暗仍由上面的主题决定。';
+  String get accentBlue => '蓝色';
+  String get accentTeal => '青色';
+  String get accentGreen => '绿色';
+  String get accentAmber => '橙色';
+  String get accentPurple => '紫色';
+  String get accentPink => '粉色';
   String get textSizeSection => '文字大小';
   @override
   String get textSizeSystem => '跟随系统';
