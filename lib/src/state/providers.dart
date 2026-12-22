@@ -66,9 +66,18 @@ final filesBrowserProvider = Provider<NextcloudFiles?>((ref) {
 });
 
 /// 当前账号的本地副本（看板缓存 + 离线队列）。切账号自动换目录。
+/// 用户点了到期提醒、还没被界面消费的跳转目标。
+final notificationTapProvider =
+    StateProvider<NotificationTarget?>((ref) => null);
+
 /// 系统通知调度器。浏览器/Windows 等没有实现的平台是 null。
-final reminderSchedulerProvider =
-    Provider<ReminderScheduler?>((ref) => createReminderScheduler());
+final reminderSchedulerProvider = Provider<ReminderScheduler?>((ref) {
+  final scheduler = createReminderScheduler(
+    onTap: (target) =>
+        ref.read(notificationTapProvider.notifier).state = target,
+  );
+  return scheduler;
+});
 
 /// 把缓存里有到期日的卡片排成系统通知。
 ///

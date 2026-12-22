@@ -10,6 +10,7 @@ import 'models.dart';
 class DueReminder {
   const DueReminder({
     required this.id,
+    required this.boardId,
     required this.title,
     required this.body,
     required this.at,
@@ -17,6 +18,9 @@ class DueReminder {
 
   /// 系统通知 id：直接用卡片 id，服务端全局唯一，重排时同一张卡不会重复提醒。
   final int id;
+
+  /// 卡片所属看板：点通知时要先切过去才能找到这张卡。
+  final int boardId;
   final String title;
   final String body;
 
@@ -51,6 +55,7 @@ List<DueReminder> collectDueReminders(
         if (!at.isAfter(now) || at.isAfter(horizon)) continue;
         byId[card.id] = DueReminder(
           id: card.id,
+          boardId: board.id,
           title: card.title,
           body: bodyOf?.call(board, stack) ?? board.title,
           at: at,

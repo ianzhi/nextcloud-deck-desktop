@@ -5,10 +5,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/local_reminders.dart';
+import '../core/models.dart';
 import '../i18n/strings_scope.dart';
 import '../state/conflicts.dart';
 import '../state/providers.dart';
 import 'board_view.dart';
+import 'card_detail.dart';
 import 'conflict_dialog.dart';
 import 'login_view.dart';
 import 'me_view.dart';
@@ -25,6 +28,36 @@ import 'widgets.dart';
 void _dismiss(WidgetRef ref) {
   ref.read(dataNoticeProvider.notifier).state = null;
   ref.read(panelErrorProvider.notifier).state = null;
+}
+
+/// 点到期提醒 → 先切到那张卡所在的看板，再把它打开。
+///
+/// 切换是异步的：selectBoard 之后 boardProvider 还在吐旧板（缓存是同步塞进去的），
+/// 所以必须 await future 等到新板落地，否则会在这块板里找上一块板的卡。
+Future<void> _openNotificationTarget(
+  BuildContext context,
+  WidgetRef ref,
+  NotificationTarget target,
+) async {
+  try {
+    await ref.read(deckActionsProvider).selectBoard(target.boardId);
+    final board = await ref.read(boardProvider.future);
+    DeckCard? card;
+    for (final stack in board?.stacks ?? const <DeckStack>[]) {
+      for (final c in stack.cards) {
+        if (c.id == target.cardId) card = c;
+      }
+    }
+    if (!context.mounted) return;
+    if (board == null || card == null) {
+      ScaffoldMessenger.maybeOf(context)
+          ?.showSnackBar(SnackBar(content: Text(context.s.errorNotFound)));
+      return;
+    }
+    await showCardDetail(context, board: board, card: card);
+  } catch (_) {
+    // 点通知打不开卡不该报错弹窗：网络断了的下次同步会自己补上。
+  }
 }
 
 /// 宽屏左右分栏；窄屏（手机）把侧栏收进抽屉，用列表按钮唤出。
@@ -121,6 +154,14 @@ class DeckShell extends ConsumerWidget {
         return;
       }
       showCardSearch(context, ref);
+    });
+
+    // 点了到期提醒（含进程被通知拉起的冷启动）→ 跳过去。
+    ref.listen<NotificationTarget?>(notificationTapProvider, (previous, next) {
+      if (next == null) return;
+      // 立刻清空：同一个目标被界面重复消费会连开两次卡片。
+      ref.read(notificationTapProvider.notifier).state = null;
+      _openNotificationTarget(context, ref, next);
     });
 
     // 看板清单变一次（启动、刷新、同步完）就重排一次到期提醒。

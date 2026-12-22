@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'package:flutter_nc_deck/src/core/config.dart';
+import 'package:flutter_nc_deck/src/core/local_reminders.dart';
 import 'package:flutter_nc_deck/src/core/models.dart';
 import 'package:flutter_nc_deck/src/core/reminders.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -103,5 +104,27 @@ void main() {
     expect(DeckSettings.fromJson(json).dueReminders, isFalse);
     // 老配置文件没有这个键，默认开。
     expect(DeckSettings.fromJson({'accounts': []}).dueReminders, isTrue);
+  });
+
+  test('通知带着卡片所属看板，点击能解出跳转目标', () {
+    final reminders = collectDueReminders(
+      [
+        _board([
+          _card(id: 7, due: now.add(const Duration(days: 2))),
+        ]),
+      ],
+      now: now,
+    );
+    expect(reminders.single.boardId, 1);
+
+    final target = NotificationTarget(boardId: 1, cardId: 7);
+    final decoded = NotificationTarget.decode(target.encode());
+    expect(decoded?.boardId, 1);
+    expect(decoded?.cardId, 7);
+    // 脏 payload（手工改造的、或旧版本留下的）一律当作没有目标。
+    expect(NotificationTarget.decode(null), isNull);
+    expect(NotificationTarget.decode(''), isNull);
+    expect(NotificationTarget.decode('1'), isNull);
+    expect(NotificationTarget.decode('a:b'), isNull);
   });
 }

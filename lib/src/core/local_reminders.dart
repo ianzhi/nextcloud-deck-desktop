@@ -9,8 +9,33 @@ import 'package:timezone/timezone.dart' as tz;
 
 import 'reminders.dart';
 
+/// 点通知要去的卡片。
+class NotificationTarget {
+  const NotificationTarget({required this.boardId, required this.cardId});
+
+  final int boardId;
+  final int cardId;
+
+  /// payload 就两段数字，不塞 JSON：系统通知里能少解析一步就少一步。
+  String encode() => '$boardId:$cardId';
+
+  static NotificationTarget? decode(String? payload) {
+    if (payload == null) return null;
+    final parts = payload.split(':');
+    if (parts.length != 2) return null;
+    final boardId = int.tryParse(parts[0]);
+    final cardId = int.tryParse(parts[1]);
+    if (boardId == null || cardId == null) return null;
+    return NotificationTarget(boardId: boardId, cardId: cardId);
+  }
+}
+
 /// 建一个能用系统通知排期的调度器；不支持的平台返回 null。
-ReminderScheduler? createReminderScheduler() {
+///
+/// [onTap] 在用户点通知时回调，冷启动（进程被通知拉起）也会补一次。
+ReminderScheduler? createReminderScheduler({
+  void Function(NotificationTarget target)? onTap,
+}) {
   // 测试环境里没有平台通道，也不能留下等 3 秒的定时器：直接当成不支持。
   if (Platform.environment['FLUTTER_TEST'] == 'true') return null;
   if (Platform.isAndroid) {
@@ -25,9 +50,11 @@ ReminderScheduler? createReminderScheduler() {
               '',
         ) ??
         0;
-    return sdk >= 26 ? LocalReminderScheduler() : null;
+    return sdk >= 26 ? LocalReminderScheduler(onTap: onTap) : null;
   }
-  if (Platform.isMacOS || Platform.isLinux) return LocalReminderScheduler();
+  if (Platform.isMacOS || Platform.isLinux) {
+    return LocalReminderScheduler(onTap: onTap);
+  }
   return null;
 }
 
@@ -36,10 +63,13 @@ ReminderScheduler? createReminderScheduler() {
 /// 排的是**绝对时刻**：Deck 的到期日是带时区的时间戳，转成本地时间后再
 /// 当 UTC 交给 tz 也一样是同一个瞬间，所以不必依赖系统时区数据库的名字。
 class LocalReminderScheduler implements ReminderScheduler {
-  LocalReminderScheduler({FlutterLocalNotificationsPlugin? plugin})
-      : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
+  LocalReminderScheduler({
+    FlutterLocalNotificationsPlugin? plugin,
+    this.onTap,
+  }) : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
 
   final FlutterLocalNotificationsPlugin _plugin;
+  final void Function(NotificationTarget target)? onTap;
   bool _initialized = false;
 
   static const _channelId = 'deck_due_dates';
@@ -71,8 +101,22 @@ class LocalReminderScheduler implements ReminderScheduler {
       ),
       linux: LinuxInitializationSettings(defaultActionName: 'Deck'),
     );
-    await _plugin.initialize(settings);
+    await _plugin.initialize(
+      settings,
+      onDidReceiveNotificationResponse: _handleResponse,
+    );
     _initialized = true;
+    // 冷启动：进程是被通知拉起来的，这时没有「点击事件」，只能问插件。
+    final launch = await _plugin.getNotificationAppLaunchDetails();
+    if (launch?.didNotificationLaunchApp ?? false) {
+      _handleResponse(launch!.notificationResponse);
+    }
+  }
+
+  void _handleResponse(NotificationResponse? response) {
+    final target = NotificationTarget.decode(response?.payload);
+    if (target == null) return;
+    onTap?.call(target);
   }
 
   @override
@@ -113,6 +157,8 @@ class LocalReminderScheduler implements ReminderScheduler {
         uiLocalNotificationDateInterpretation:
             UILocalNotificationDateInterpretation.absoluteTime,
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        payload: NotificationTarget(boardId: reminder.boardId, cardId: reminder.id)
+            .encode(),
       );
     }
   }
