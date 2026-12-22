@@ -8,9 +8,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/local_reminders.dart';
+import '../core/system_shell.dart';
 import '../core/models.dart';
 import '../i18n/strings_scope.dart';
 import '../state/conflicts.dart';
+import '../state/notification_inbox_state.dart';
 import '../state/providers.dart';
 import 'board_view.dart';
 import 'card_detail.dart';
@@ -149,6 +151,16 @@ class _SidebarDrawerOverlay extends ConsumerWidget {
 }
 
 /// 应用外壳：左边看板列表，右边当前看板；一个账号都没有时整块让给登录页。
+/// 把未读数落到系统图标角标上；设置关了或平台不支持就清成 0。
+void _syncAppIconBadge(WidgetRef ref) {
+  final enabled =
+      ref.read(settingsProvider).valueOrNull?.appIconBadge ?? true;
+  final unread = ref.read(notificationUnreadProvider);
+  unawaited(
+    SystemShell.instance.setAppIconBadge(enabled ? unread : 0),
+  );
+}
+
 class DeckShell extends ConsumerWidget {
   const DeckShell({super.key});
 
@@ -200,7 +212,17 @@ class DeckShell extends ConsumerWidget {
     ref.listen(settingsProvider, (previous, next) {
       if (!next.hasValue) return;
       unawaited(ref.read(serverNotificationServiceProvider).restart());
+      _syncAppIconBadge(ref);
     });
+
+    // 未读数变了就写到系统图标上（macOS 是 Dock 的数字）。
+    ref.listen<int>(notificationUnreadProvider, (previous, next) {
+      if (previous == next) return;
+      _syncAppIconBadge(ref);
+    });
+    // 首帧也要写一次，否则重启后 Dock 上还留着上次的数字。
+    // 重复调用是幂等的：数值没变就是把同一个数再写一遍。
+    _syncAppIconBadge(ref);
 
     ref.listen<int>(quickAddRequestProvider, (previous, next) {
       if (previous == next) return;

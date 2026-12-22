@@ -155,7 +155,7 @@ class ZhStrings extends DeckStrings {
   @override
   String get markAllRead => '全部已读';
   @override
-  String get notificationsOffHint => '「服务端通知」在「我的 → 外观」里是关着的，打开后才会同步新通知。';
+  String get notificationsOffHint => '「服务器通知」在「我的 → 通知」里是关着的，打开后才会同步新通知。';
   @override
   String get notificationToday => '今天';
   @override
@@ -169,6 +169,35 @@ class ZhStrings extends DeckStrings {
   String get remindersEnabled => '开启到期提醒';
   @override
   String get remindersDenied => '系统没有授予通知权限，可以在系统设置里手动打开。';
+  @override
+  String get notificationSettings => '通知';
+  @override
+  String get notificationSettingsHint => '提醒、未读提示和图标角标都在这里，系统通知走各平台自己的通知中心。';
+  @override
+  String get systemNotificationsSection => '系统通知';
+  @override
+  String get inAppBadgesSection => '应用内未读提示';
+  @override
+  String get inAppBadgesHint => '侧栏和标题栏上怎么显示没读的数量。';
+  @override
+  String get badgeStyleNumber => '数字';
+  @override
+  String get badgeStyleDot => '红点';
+  @override
+  String get badgeStyleNone => '不提示';
+  @override
+  String get appIconBadgeLabel => '应用图标角标';
+  @override
+  String get appIconBadgeHint => 'Dock 图标上显示未读数，关掉不等于停止收通知。';
+  @override
+  String get appIconBadgeUnsupported => '系统没有给出可靠的角标接口，角标交给启动器自己决定。';
+  @override
+  String get notificationsPermissionHint =>
+      '通知权限由系统统一管理：没授权时提醒和横幅都不会出现，要改得去系统设置。';
+  @override
+  String get openSystemSettings => '系统设置';
+  @override
+  String get systemSettingsFailed => '没能跳到系统设置，请手动打开「通知」设置。';
   @override
   String get searchTitle => '搜索卡片';
   @override

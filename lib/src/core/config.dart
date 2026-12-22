@@ -169,6 +169,24 @@ enum DeckAccent {
       );
 }
 
+/// 未读提示的样式：数字角标 / 只有红点 / 不提示。
+///
+/// 红点指应用里的未读标记（侧栏、标题栏那一类），和系统图标的角标分开设置。
+enum DeckBadgeStyle {
+  number('number'),
+  dot('dot'),
+  none('none');
+
+  const DeckBadgeStyle(this.id);
+
+  final String id;
+
+  static DeckBadgeStyle fromId(String? id) => DeckBadgeStyle.values.firstWhere(
+        (b) => b.id == id,
+        orElse: () => DeckBadgeStyle.number,
+      );
+}
+
 /// 文字大小：跟随系统 / 小 / 标准 / 大 / 特大。
 ///
 /// 「跟随系统」是默认值，直接用系统的字号缩放；其余几档是固定倍率，
@@ -213,6 +231,8 @@ class DeckSettings {
     this.accent = DeckAccent.blue,
     this.dueReminders = true,
     this.serverNotifications = true,
+    this.badgeStyle = DeckBadgeStyle.number,
+    this.appIconBadge = true,
   });
 
   final List<DeckAccount> accounts;
@@ -237,6 +257,12 @@ class DeckSettings {
   /// 被评论……）弹成系统通知。没有 notify_push 的实例退回轮询。
   final bool serverNotifications;
 
+  /// 应用内的未读提示样式（侧栏、标题栏上的红点或数字）。
+  final DeckBadgeStyle badgeStyle;
+
+  /// 系统图标角标（macOS 是 Dock 上的数字）。默认开，但只在支持的平台生效。
+  final bool appIconBadge;
+
   bool get hasAccounts => accounts.isNotEmpty;
 
   @override
@@ -250,6 +276,8 @@ class DeckSettings {
           accent == other.accent &&
           dueReminders == other.dueReminders &&
           serverNotifications == other.serverNotifications &&
+          badgeStyle == other.badgeStyle &&
+          appIconBadge == other.appIconBadge &&
           _listEquals(accounts, other.accounts);
 
   @override
@@ -261,6 +289,8 @@ class DeckSettings {
       accent,
       dueReminders,
       serverNotifications,
+      badgeStyle,
+      appIconBadge,
       Object.hashAll(accounts));
 
   /// 当前账号；activeAccountId 失效时退回第一个，避免界面空掉。
@@ -281,6 +311,8 @@ class DeckSettings {
     DeckAccent? accent,
     bool? dueReminders,
     bool? serverNotifications,
+    DeckBadgeStyle? badgeStyle,
+    bool? appIconBadge,
   }) =>
       DeckSettings(
         accounts: accounts ?? this.accounts,
@@ -291,6 +323,8 @@ class DeckSettings {
         accent: accent ?? this.accent,
         dueReminders: dueReminders ?? this.dueReminders,
         serverNotifications: serverNotifications ?? this.serverNotifications,
+        badgeStyle: badgeStyle ?? this.badgeStyle,
+        appIconBadge: appIconBadge ?? this.appIconBadge,
       );
 
   /// 同 id 则替换，否则追加。
@@ -315,6 +349,8 @@ class DeckSettings {
       accent: accent,
       dueReminders: dueReminders,
       serverNotifications: serverNotifications,
+      badgeStyle: badgeStyle,
+      appIconBadge: appIconBadge,
     );
   }
 
@@ -333,6 +369,8 @@ class DeckSettings {
       accent: accent,
       dueReminders: dueReminders,
       serverNotifications: serverNotifications,
+      badgeStyle: badgeStyle,
+      appIconBadge: appIconBadge,
     );
   }
 
@@ -347,6 +385,8 @@ class DeckSettings {
         'accent': accent.id,
         'dueReminders': dueReminders,
         'serverNotifications': serverNotifications,
+        'badgeStyle': badgeStyle.id,
+        'appIconBadge': appIconBadge,
       };
 
   factory DeckSettings.fromJson(Map<String, dynamic> json) {
@@ -368,6 +408,8 @@ class DeckSettings {
       accent: DeckAccent.fromId(json['accent'] as String?),
       dueReminders: json['dueReminders'] as bool? ?? true,
       serverNotifications: json['serverNotifications'] as bool? ?? true,
+      badgeStyle: DeckBadgeStyle.fromId(json['badgeStyle'] as String?),
+      appIconBadge: json['appIconBadge'] as bool? ?? true,
     );
   }
 }

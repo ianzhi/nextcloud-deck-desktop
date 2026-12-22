@@ -13,6 +13,7 @@ import 'avatar.dart';
 import 'board_trash.dart';
 import 'theme.dart';
 import 'responsive.dart';
+import 'unread_badge.dart';
 import 'widgets.dart';
 import 'design/components.dart';
 
@@ -312,23 +313,7 @@ class _NotificationsEntry extends ConsumerWidget {
                     ),
                   ),
                 ),
-                if (unread > 0)
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                    decoration: BoxDecoration(
-                      color: DeckPalette.accent,
-                      borderRadius: DeckRadius.xsAll,
-                    ),
-                    child: Text(
-                      unread > 99 ? '99+' : '$unread',
-                      style: TextStyle(
-                        fontSize: DeckType.micro,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
+                UnreadBadge(count: unread),
               ],
             ),
           ),
@@ -388,24 +373,7 @@ class _MyDayEntry extends ConsumerWidget {
                     ),
                   ),
                 ),
-                if (count > 0)
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                    decoration: BoxDecoration(
-                      color: DeckPalette.accent,
-                      borderRadius: DeckRadius.xsAll,
-                    ),
-                    child: Text(
-                      '$count',
-                      style: TextStyle(
-                        fontSize: DeckType.micro,
-                        fontWeight: FontWeight.w600,
-                        // 强调色都是中调，白字在上面都够对比。
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
+                UnreadBadge(count: count),
               ],
             ),
           ),

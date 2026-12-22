@@ -173,7 +173,7 @@ class EnStrings extends DeckStrings {
   String get markAllRead => 'Mark all read';
   @override
   String get notificationsOffHint =>
-      'Server notifications are off in Me → Appearance. Turn them on to start syncing.';
+      'Server notifications are off in Me → Notifications. Turn them on to start syncing.';
   @override
   String get notificationToday => 'Today';
   @override
@@ -187,6 +187,40 @@ class EnStrings extends DeckStrings {
   @override
   String get remindersDenied =>
       'Notification permission is off; enable it in system settings.';
+  @override
+  String get notificationSettings => 'Notifications';
+  @override
+  String get notificationSettingsHint =>
+      'Reminders, unread badges and icon badges live here; system banners go through the platform notification centre.';
+  @override
+  String get systemNotificationsSection => 'System notifications';
+  @override
+  String get inAppBadgesSection => 'Unread indicators';
+  @override
+  String get inAppBadgesHint =>
+      'How unread counts show up in the sidebar and title bars.';
+  @override
+  String get badgeStyleNumber => 'Number';
+  @override
+  String get badgeStyleDot => 'Dot';
+  @override
+  String get badgeStyleNone => 'None';
+  @override
+  String get appIconBadgeLabel => 'App icon badge';
+  @override
+  String get appIconBadgeHint =>
+      'Show the unread count on the Dock icon. Turning this off does not stop notifications.';
+  @override
+  String get appIconBadgeUnsupported =>
+      'The platform gives no reliable badge API, so the launcher decides.';
+  @override
+  String get notificationsPermissionHint =>
+      'Notification permission belongs to the system: without it no banner or reminder appears, and only system settings can change that.';
+  @override
+  String get openSystemSettings => 'System settings';
+  @override
+  String get systemSettingsFailed =>
+      'Could not open system settings; open Notifications manually.';
   @override
   String get searchTitle => 'Search cards';
   @override

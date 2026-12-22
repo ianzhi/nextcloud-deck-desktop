@@ -28,6 +28,7 @@ import 'settings_view.dart'
         ThemeModePicker,
         UpdateSection;
 import 'mobile_title_bar.dart';
+import 'notifications_settings_page.dart';
 import 'theme.dart';
 import 'third_party_page.dart';
 import 'widgets.dart';
@@ -61,6 +62,19 @@ class MeView extends ConsumerWidget {
       DeckThemeMode.light => context.s.themeLight,
       DeckThemeMode.dark => context.s.themeDark,
     };
+    // 通知这一格的副标题：一眼看到「提醒 + 提示样式」的现状。
+    final badgeLabel = switch (
+        settings?.badgeStyle ?? DeckBadgeStyle.number) {
+      DeckBadgeStyle.number => context.s.badgeStyleNumber,
+      DeckBadgeStyle.dot => context.s.badgeStyleDot,
+      DeckBadgeStyle.none => context.s.badgeStyleNone,
+    };
+    final notificationDetail = [
+      if (settings?.dueReminders ?? true) context.s.remindersSection,
+      if (settings?.serverNotifications ?? true)
+        context.s.serverNotificationsEnabled,
+      badgeLabel,
+    ].join(' · ');
     final language = switch (settings?.language ?? DeckLanguage.system) {
       DeckLanguage.system => context.s.languageSystem,
       DeckLanguage.en => context.s.languageEnglish,
@@ -108,6 +122,16 @@ class MeView extends ConsumerWidget {
                     onTap: () =>
                         Navigator.of(context).push<void>(MaterialPageRoute(
                       builder: (_) => const MeAppearancePage(),
+                    )),
+                  ),
+                  _MeCell(
+                    icon: Icons.notifications_none,
+                    title: context.s.notificationSettings,
+                    chevron: true,
+                    detail: notificationDetail,
+                    onTap: () =>
+                        Navigator.of(context).push<void>(MaterialPageRoute(
+                      builder: (_) => const NotificationSettingsPage(),
                     )),
                   ),
                   _MeCell(
@@ -607,70 +631,6 @@ class MeAppearancePage extends ConsumerWidget {
         const SizedBox(height: 10),
         Text(
           context.s.textSizeHint,
-          style: TextStyle(
-              fontSize: DeckType.caption,
-              color: DeckPalette.faint,
-              height: 1.55),
-        ),
-        const SizedBox(height: 22),
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                context.s.remindersEnabled,
-                style: TextStyle(
-                    fontSize: DeckType.body, color: DeckPalette.text),
-              ),
-            ),
-            Switch.adaptive(
-              value: settings?.dueReminders ?? true,
-              onChanged: (enabled) async {
-                final ok = await ref
-                    .read(accountActionsProvider)
-                    .setDueReminders(enabled);
-                if (ok || !enabled || !context.mounted) return;
-                ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-                  SnackBar(content: Text(context.s.remindersDenied)),
-                );
-              },
-            ),
-          ],
-        ),
-        const SizedBox(height: 6),
-        Text(
-          context.s.remindersHint,
-          style: TextStyle(
-              fontSize: DeckType.caption,
-              color: DeckPalette.faint,
-              height: 1.55),
-        ),
-        const SizedBox(height: 22),
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                context.s.serverNotificationsEnabled,
-                style: TextStyle(
-                    fontSize: DeckType.body, color: DeckPalette.text),
-              ),
-            ),
-            Switch.adaptive(
-              value: settings?.serverNotifications ?? true,
-              onChanged: (enabled) async {
-                final ok = await ref
-                    .read(accountActionsProvider)
-                    .setServerNotifications(enabled);
-                if (ok || !enabled || !context.mounted) return;
-                ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-                  SnackBar(content: Text(context.s.remindersDenied)),
-                );
-              },
-            ),
-          ],
-        ),
-        const SizedBox(height: 6),
-        Text(
-          context.s.serverNotificationsHint,
           style: TextStyle(
               fontSize: DeckType.caption,
               color: DeckPalette.faint,

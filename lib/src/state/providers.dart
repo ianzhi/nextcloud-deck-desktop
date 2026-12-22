@@ -16,6 +16,7 @@ import '../core/local_store.dart';
 import '../core/notification_sync.dart';
 import 'notification_inbox_state.dart';
 import '../core/server_notifications.dart';
+import '../core/system_shell.dart';
 import 'conflicts.dart';
 import '../core/login_flow.dart';
 import '../core/models.dart';
@@ -1035,6 +1036,21 @@ class AccountActions {
     }
     await _ref.read(serverNotificationServiceProvider).restart();
     return true;
+  }
+
+  /// 应用内未读提示的样式：数字角标 / 红点 / 不提示。
+  Future<void> setBadgeStyle(DeckBadgeStyle style) async {
+    final settings = await _load();
+    if (settings.badgeStyle == style) return;
+    await _save(settings.copyWith(badgeStyle: style));
+  }
+
+  /// 系统图标角标开关。关掉立刻把角标清掉，别让 Dock 上留个旧数字。
+  Future<void> setAppIconBadge(bool enabled) async {
+    final settings = await _load();
+    if (settings.appIconBadge == enabled) return;
+    await _save(settings.copyWith(appIconBadge: enabled));
+    if (!enabled) await SystemShell.instance.setAppIconBadge(0);
   }
 
   /// 记下这个账号最后看的看板，下次切换回来直接回到同一块。

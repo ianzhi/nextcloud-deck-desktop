@@ -16,6 +16,7 @@ import 'design/tokens.dart';
 import 'mobile_title_bar.dart';
 import 'responsive.dart';
 import 'theme.dart';
+import 'unread_badge.dart';
 import 'widgets.dart';
 
 /// 应用内的通知列表。
@@ -141,21 +142,7 @@ class NotificationsView extends ConsumerWidget {
               ),
               if (inbox.unread > 0) ...[
                 const SizedBox(width: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                  decoration: BoxDecoration(
-                    color: DeckPalette.accent,
-                    borderRadius: DeckRadius.xsAll,
-                  ),
-                  child: Text(
-                    '${inbox.unread}',
-                    style: TextStyle(
-                      fontSize: DeckType.micro,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.white,
-                    ),
-                  ),
-                ),
+                UnreadBadge(count: inbox.unread),
               ],
               const Spacer(),
               ...actions,

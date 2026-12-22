@@ -296,6 +296,13 @@ final List<_Step> _steps = [
             activeAccountId: settings.activeAccountId,
             themeMode: settings.themeMode,
             language: settings.language,
+            // 迁移只搬密码，其余偏好原样带过去，别让升级顺手改设置。
+            textSize: settings.textSize,
+            accent: settings.accent,
+            dueReminders: settings.dueReminders,
+            serverNotifications: settings.serverNotifications,
+            badgeStyle: settings.badgeStyle,
+            appIconBadge: settings.appIconBadge,
           ).toJson(),
         ),
       );

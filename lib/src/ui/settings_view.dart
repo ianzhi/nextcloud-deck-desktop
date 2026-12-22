@@ -18,6 +18,7 @@ import 'avatar.dart';
 import 'dialogs.dart';
 import 'feedback_page.dart';
 import 'responsive.dart';
+import 'notifications_settings_page.dart';
 import 'theme.dart';
 import 'widgets.dart';
 import 'design/components.dart';
@@ -252,68 +253,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                   ),
                 ],
               ),
-              DeckSection(
-                title: context.s.remindersSection,
-                description: context.s.remindersHint,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          context.s.remindersEnabled,
-                          style: TextStyle(
-                              fontSize: DeckType.body, color: DeckPalette.text),
-                        ),
-                      ),
-                      Switch.adaptive(
-                        value: settings?.dueReminders ?? true,
-                        onChanged: (enabled) async {
-                          final ok = await ref
-                              .read(accountActionsProvider)
-                              .setDueReminders(enabled);
-                          if (ok || !enabled || !context.mounted) return;
-                          // 权限被拒：开关会自己弹回去，这里说清楚为什么。
-                          ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-                            SnackBar(content: Text(context.s.remindersDenied)),
-                          );
-                        },
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          context.s.serverNotificationsEnabled,
-                          style: TextStyle(
-                              fontSize: DeckType.body, color: DeckPalette.text),
-                        ),
-                      ),
-                      Switch.adaptive(
-                        value: settings?.serverNotifications ?? true,
-                        onChanged: (enabled) async {
-                          final ok = await ref
-                              .read(accountActionsProvider)
-                              .setServerNotifications(enabled);
-                          if (ok || !enabled || !context.mounted) return;
-                          ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-                            SnackBar(content: Text(context.s.remindersDenied)),
-                          );
-                        },
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    context.s.serverNotificationsHint,
-                    style: TextStyle(
-                        fontSize: DeckType.caption,
-                        color: DeckPalette.faint,
-                        height: 1.55),
-                  ),
-                ],
-              ),
+              const NotificationSettingsBody(),
               DeckSection(
                 title: context.s.feedbackSection,
                 description: context.s.feedbackServerIntro,
