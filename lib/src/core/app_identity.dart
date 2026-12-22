@@ -8,20 +8,27 @@
 /// Nextcloud 后台辨认我们的唯一线索，别用框架默认的 `Dio/5.x`。
 library;
 
+import 'dart:io';
+
 import '../i18n/deck_strings.dart';
 
 /// 产品名。macOS 的 CFBundleName / CFBundleDisplayName 也是这个。
 const String appName = 'Deck Desktop';
 
-/// 版本号，跟 pubspec.yaml 的 `version:` 前半段保持一致。
-const String appVersion = '0.1.0';
+/// 版本号，必须跟 pubspec.yaml 的 `version:` 前半段一致
+/// （`test/app_version_test.dart` 会核对，改版本时别只改一处）。
+const String appVersion = '0.2.2';
 
 /// 代码仓库与协议：「关于」页直接给出去，用户不用回 README 里找。
 const String appRepoUrl = 'https://github.com/ianzhi/nextcloud-deck-desktop';
 const String appLicense = 'AGPL-3.0';
 
-/// 请求头里的版本串，形如 `Deck Desktop/0.1.0 (macOS)`。
-const String appUserAgent = '$appName/$appVersion (macOS)';
+/// 请求头里的版本串，形如 `Deck Desktop/0.2.2 (macos)`。
+///
+/// 平台名按运行时取：原先写死 `macOS`，Android 上也这么报，
+/// Nextcloud 后台的「设备与安全」列表里就分不出是哪台设备。
+String get appUserAgent =>
+    '$appName/$appVersion (${Platform.operatingSystem})';
 
 /// 窗口标题：`Deck Desktop · 看板名 · N 张卡片`。
 String windowTitleFor(String boardTitle, int cardCount) =>
