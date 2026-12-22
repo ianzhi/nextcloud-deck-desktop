@@ -112,14 +112,6 @@ class _SidebarState extends ConsumerState<Sidebar> {
                   orElse: () => const SizedBox.shrink(),
                 ),
                 const Spacer(),
-                // 窄屏抽屉里不放回收站：手机上它挂在「我的」页面，
-                // 这里只留桌面分栏的入口，头部才不会挤成一排小图标。
-                if (!isCompactWidth(context))
-                  IconBtn(
-                    icon: Icons.delete_outline,
-                    tooltip: context.s.boardTrash,
-                    onTap: () => openBoardTrash(context),
-                  ),
                 IconBtn(
                   icon: Icons.refresh,
                   tooltip: context.s.refreshBoards,
@@ -255,6 +247,10 @@ class _SidebarState extends ConsumerState<Sidebar> {
               },
             ),
           ),
+          // 回收站放在看板列表下面：它是「删掉的东西」的去处，
+          // 和上面的查看入口不是一类，桌面与手机抽屉里都给这一条。
+          const Divider(height: 1),
+          const _TrashEntry(),
           // 窄屏的抽屉只是看板列表：账号在「我的」里，这里不必再放一份。
           if (!isCompactWidth(context)) ...[
             const Divider(height: 1),
@@ -314,6 +310,50 @@ class _NotificationsEntry extends ConsumerWidget {
                   ),
                 ),
                 UnreadBadge(count: unread),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 侧栏底部的「回收站」：进的是整页，不是侧栏里的一种视图。
+class _TrashEntry extends ConsumerWidget {
+  const _TrashEntry();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: DeckRadius.mdAll,
+        child: InkWell(
+          borderRadius: DeckRadius.mdAll,
+          onTap: () {
+            // 抽屉先收起来再 push，否则新页面会被遮罩压住。
+            ref.read(sidebarDrawerProvider.notifier).state = false;
+            openBoardTrash(context);
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
+            child: Row(
+              children: [
+                Icon(Icons.delete_outline, size: 16, color: DeckPalette.sub),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    context.s.boardTrash,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: DeckType.body,
+                      color: DeckPalette.text,
+                    ),
+                  ),
+                ),
               ],
             ),
           ),

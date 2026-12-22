@@ -15,7 +15,6 @@ import '../i18n/strings_scope.dart';
 import '../state/login_controller.dart';
 import '../state/providers.dart';
 import 'avatar.dart';
-import 'board_trash_page.dart';
 import 'dialogs.dart';
 import 'feedback_page.dart';
 import 'settings_view.dart'
@@ -138,13 +137,6 @@ class MeView extends ConsumerWidget {
                         Navigator.of(context).push<void>(MaterialPageRoute(
                       builder: (_) => const NotificationSettingsPage(),
                     )),
-                  ),
-                  _MeCell(
-                    icon: Icons.delete_outline,
-                    title: context.s.boardTrash,
-                    chevron: true,
-                    detail: context.s.boardTrashDetail,
-                    onTap: () => openBoardTrash(context),
                   ),
                   _MeCell(
                     icon: Icons.chat_bubble_outline,

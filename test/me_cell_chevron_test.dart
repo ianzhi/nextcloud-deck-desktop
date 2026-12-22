@@ -50,15 +50,14 @@ void main() {
         matching: find.byIcon(Icons.chevron_right),
       );
 
-  testWidgets('回收站改成跳页后也带箭头', (tester) async {
+  testWidgets('回收站搬到侧栏后，「我的」里不再有这一格', (tester) async {
     await pumpMe(tester);
-    expect(find.text('看板回收站'), findsOneWidget);
-    expect(chevronIn(tester, '看板回收站'), findsOneWidget);
+    expect(find.text('看板回收站'), findsNothing);
   });
 
   testWidgets('会进下一级的格子仍有箭头', (tester) async {
     await pumpMe(tester);
-    for (final title in ['同步', '外观', '语言', '看板回收站', '关于']) {
+    for (final title in ['同步', '外观', '语言', '关于']) {
       expect(find.text(title), findsOneWidget, reason: title);
       expect(chevronIn(tester, title), findsOneWidget, reason: title);
     }
@@ -72,10 +71,10 @@ void main() {
     // 组内顺序：同步 → 外观 → 语言。
     expect(y('同步'), lessThan(y('外观')));
     expect(y('外观'), lessThan(y('语言')));
-    // 第二组跟在后面：通知 → 看板回收站 → 反馈 → 赞赏 → 关于。
+    // 第二组跟在后面：通知 → 反馈 → 赞赏 → 关于。
     expect(y('语言'), lessThan(y('通知')));
-    expect(y('通知'), lessThan(y('看板回收站')));
-    expect(y('看板回收站'), lessThan(y('关于')));
+    expect(y('通知'), lessThan(y('反馈与建议')));
+    expect(y('反馈与建议'), lessThan(y('关于')));
 
     // 两组的间距明显大于组内格子的间距。
     final insideGap = y('语言') - y('外观');
