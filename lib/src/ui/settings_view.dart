@@ -279,7 +279,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                   ),
                 ],
               ),
-              if (isDesktopPlatform) const UpdateSection(),
+              if (supportsSelfUpdate) const UpdateSection(),
             ],
           ),
         ),

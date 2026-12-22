@@ -193,3 +193,103 @@ jobs:
           files: |
             ${{ steps.pack.outputs.apk }}
             ${{ steps.pack.outputs.apk }}.sha256
+
+  # ── 4. 打包 Linux（.deb）──────────────────────────────────────
+  # 和 Android 一样不依赖 macOS 任务，runner 排队互不影响。
+  linux:
+    needs: prepare
+    if: needs.prepare.outputs.should_release == 'true'
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 构建依赖
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev \
+            libstdc++-12-dev libayatana-appindicator3-dev
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: 依赖
+        run: flutter pub get
+
+      - name: 静态检查
+        run: flutter analyze lib
+
+      - name: 测试
+        run: flutter test
+
+      - name: 构建（Release）
+        run: flutter build linux --release
+
+      - name: 打 deb + 校验和
+        id: pack
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          set -euo pipefail
+          bash tools/make-deb.sh build/linux/x64/release/bundle "$VERSION" build
+          DEB="build/Deck-Desktop-${VERSION}-linux-amd64.deb"
+          [ -f "$DEB" ] || { echo "没打出 $DEB"; exit 1; }
+          sha256sum "$DEB" | sed 's# .*/# #' > "$DEB.sha256"
+          echo "deb=$DEB" >> "$GITHUB_OUTPUT"
+
+      - name: 发布 Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.prepare.outputs.tag }}
+          append_body: true
+          body: |
+            **Linux（.deb）**：`sudo apt install ./Deck-Desktop-${{ needs.prepare.outputs.version }}-linux-amd64.deb`。
+            需要 GTK3、libsqlite3、ayatana-appindicator（控制条图标）。
+          files: |
+            ${{ steps.pack.outputs.deb }}
+            ${{ steps.pack.outputs.deb }}.sha256
+
+  # ── 5. 打包 Windows（zip）────────────────────────────────────
+  windows:
+    needs: prepare
+    if: needs.prepare.outputs.should_release == 'true'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: 依赖
+        run: flutter pub get
+
+      - name: 静态检查
+        run: flutter analyze lib
+
+      - name: 构建（Release）
+        run: flutter build windows --release
+
+      # 顺带把 sqlite3.dll 放到 exe 旁边再压 zip（脚本里会去 sqlite.org 抓）
+      - name: 整理 zip + 校验和
+        id: pack
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          .\tools\prepare-windows-bundle.ps1 -Version $env:VERSION
+          "zip=build/Deck-Desktop-$env:VERSION-windows-x64.zip" >> $env:GITHUB_OUTPUT
+
+      - name: 发布 Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.prepare.outputs.tag }}
+          append_body: true
+          body: |
+            **Windows（x64 zip）**：解压后双击 `flutter_nc_deck.exe`。首次运行如提示 SmartScreen，点「更多信息 → 仍要运行」。
+          files: |
+            ${{ steps.pack.outputs.zip }}
+            ${{ steps.pack.outputs.zip }}.sha256

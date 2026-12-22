@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/config.dart';
+import '../core/platform.dart';
 import '../core/system_shell.dart';
 import '../i18n/strings_scope.dart';
 import '../state/providers.dart';
@@ -82,13 +83,26 @@ class NotificationSettingsBody extends ConsumerWidget {
         DeckSection(
           title: context.s.systemNotificationsSection,
           children: [
-            _SwitchRow(
-              label: context.s.remindersEnabled,
-              hint: context.s.remindersHint,
-              value: settings?.dueReminders ?? true,
-              onChanged: (v) => guard(() => actions.setDueReminders(v)),
-            ),
-            const SizedBox(height: 18),
+            if (supportsLocalReminders) ...[
+              _SwitchRow(
+                label: context.s.remindersEnabled,
+                hint: context.s.remindersHint,
+                value: settings?.dueReminders ?? true,
+                onChanged: (v) => guard(() => actions.setDueReminders(v)),
+              ),
+              const SizedBox(height: 18),
+            ] else ...[
+              // Windows 上排不了本地通知：不给假开关，直接说明白。
+              Text(
+                context.s.remindersUnsupported,
+                style: TextStyle(
+                  fontSize: DeckType.caption,
+                  color: DeckPalette.faint,
+                  height: 1.55,
+                ),
+              ),
+              const SizedBox(height: 18),
+            ],
             _SwitchRow(
               label: context.s.serverNotificationsEnabled,
               hint: context.s.serverNotificationsHint,

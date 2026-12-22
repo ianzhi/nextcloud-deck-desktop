@@ -69,7 +69,7 @@ Future<void> main() async {
 
   // 启动后静默查一次有没有新版本；查到只在设置页标出来，不弹窗、不自动下载。
   // 更新只针对桌面安装包，移动端走应用商店，不查。
-  if (isDesktopPlatform) {
+  if (supportsSelfUpdate) {
     unawaited(container.read(updateControllerProvider.notifier).checkOnStart());
   }
 

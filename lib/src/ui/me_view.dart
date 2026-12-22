@@ -720,7 +720,9 @@ class MeAboutPage extends ConsumerWidget {
             ),
           ],
         ),
-        if (isDesktopPlatform) ...[
+        // 自更新只有 macOS 有完整链路；Win/Linux 的升级归包管理器，
+        // 这里不摆一个只会下载 dmg 的按钮。
+        if (supportsSelfUpdate) ...[
           const SizedBox(height: 22),
           const UpdateSection(),
         ],

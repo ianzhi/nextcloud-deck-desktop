@@ -194,7 +194,9 @@ class LocalStore {
     final override = debugFactoryOverride;
     if (override != null) return override;
     if (Platform.isAndroid || Platform.isIOS) return databaseFactory;
-    // 桌面和 `flutter test`：FFI 直接读系统的 libsqlite3。
+    // 桌面和 `flutter test`：FFI 读系统的 libsqlite3。
+    // Windows 不自带 sqlite3.dll，打包时把它放在 exe 旁边（tools/prepare-windows-bundle.ps1）；
+    // Linux 由发行版的 libsqlite3-0 提供（.deb 里写在 Depends）。
     ffi.sqfliteFfiInit();
     return ffi.databaseFactoryFfi;
   }

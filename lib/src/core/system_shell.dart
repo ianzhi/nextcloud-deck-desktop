@@ -5,6 +5,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'platform.dart';
 
@@ -24,8 +25,14 @@ class SystemShell {
   bool get supportsAppIconBadge => Platform.isMacOS || Platform.isIOS;
 
   /// 能不能一键跳到系统的通知设置页。
+  ///
+  /// Linux 每家桌面环境各有各的面板（GNOME/KDE/XFCE 都不一样），没有
+  /// 通用入口，所以那边如实返回不支持，界面上也就不显示这个按钮。
   bool get supportsNotificationSettings =>
-      Platform.isMacOS || Platform.isAndroid || Platform.isIOS;
+      Platform.isMacOS ||
+      Platform.isWindows ||
+      Platform.isAndroid ||
+      Platform.isIOS;
 
   /// 设置图标角标；0 表示清掉。返回 false 表示这平台做不到。
   Future<bool> setAppIconBadge(int count) async {
@@ -48,6 +55,19 @@ class SystemShell {
   /// 打开本应用在系统设置里的通知页。
   Future<bool> openNotificationSettings() async {
     if (!supportsNotificationSettings) return false;
+    // Windows 的 ms-settings 只有外面这一层是通知总开关，没有「本应用」
+    // 的深链，所以交给系统自己去翻；macOS 走原生通道。
+    if (Platform.isWindows) {
+      try {
+        return await launchUrl(
+          Uri.parse('ms-settings:notifications'),
+          mode: LaunchMode.externalApplication,
+        );
+      } catch (e) {
+        debugPrint('打开通知设置失败：$e');
+        return false;
+      }
+    }
     try {
       final ok = await _channel.invokeMethod<bool>('openNotificationSettings');
       return ok ?? false;

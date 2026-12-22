@@ -2,13 +2,13 @@
 
 [English](README.md) · **简体中文**
 
-Nextcloud Deck 的**第三方客户端**（Flutter 构建）：现在有 macOS 桌面版和 Android 版，目标是 Windows、Linux（GNOME）、iOS 也覆盖上。
+Nextcloud Deck 的**第三方客户端**（Flutter 构建）：macOS、Windows、Linux 桌面版和 Android 版都有了，iOS 还在路上。
 
 它严格照着 Deck 自己的数据模型做 —— 看板 Board → 列 Stack → 卡片 Card → 标签 Label，
 不套任何额外的待办方法论，也不自造「今天 / 收集 / 本周」这类概念。用得惯网页版 Deck，
 这个客户端就是同一个东西，只是更快、能离线、不用开浏览器标签页。
 
-> 状态：个人自用成熟度。macOS 上功能完整，Windows / Linux 还没适配。
+> 状态：个人自用成熟度。macOS 上功能完整，Windows / Linux 与 Android 都能跑。
 > 你如果只是想找一个能用的 Deck 客户端，它够用；想改，欢迎提 issue / PR。
 
 ## 功能
@@ -47,6 +47,24 @@ xattr -dr com.apple.quarantine "/Applications/Deck Desktop.app"
 
 APK 用的是公共调试签名，能直接侧载，但**不能上传 Google Play**；需要上架请自己签一份。
 
+### Windows
+
+下载 `Deck-Desktop-<版本>-windows-x64.zip`，解压后双击 `flutter_nc_deck.exe`
+（首次可能被 SmartScreen 拦一下：更多信息 → 仍要运行）。要求 Windows 10 及以上。
+到期本地提醒在 Windows 上暂时没有——我们能用的通知插件版本还没实现 Windows，服务器通知和
+「到期视图」都照常。
+
+### Linux
+
+下载 `Deck-Desktop-<版本>-linux-amd64.deb` 安装：
+
+```bash
+sudo apt install ./Deck-Desktop-<版本>-linux-amd64.deb
+```
+
+需要 GTK3、libsqlite3 和 AppIndicator（`libayatana-appindicator3-1`，托盘图标用）。
+GNOME / KDE / XFCE 都能跑。升级走包管理器 `apt`，应用内的自更新仍然只有 macOS 有。
+
 ## 登录
 
 1. 首次启动就是登录页，填服务器地址（例如 `https://cloud.example.com`）。
@@ -65,9 +83,17 @@ flutter build macos --release
 open "build/macos/Build/Products/Release/Deck Desktop.app"
 
 flutter build apk --release        # Android，需要 Android SDK 与 JDK 17
+
+flutter build windows --release    # Windows，需要 Visual Studio 2022 + 桌面 C++ 工作负载
+pwsh tools/prepare-windows-bundle.ps1 -Version 0.4.0   # 带上 sqlite3.dll 压成 zip
+
+flutter build linux --release      # Linux（GTK3 与 ninja-build）
+bash tools/make-deb.sh build/linux/x64/release/bundle 0.4.0 build   # 打成 .deb
 ```
 
-需要 Flutter 3.22+ 与 Xcode 命令行工具（Android 额外需要 Android SDK 34/35 与 JDK 17）。
+需要 Flutter 3.22+ 与 Xcode 命令行工具（Android 额外需要 Android SDK 34/35 与 JDK 17）；
+Windows 需要 Visual Studio 2022 的「使用 C++ 的桌面开发」；Linux 需要
+`clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libayatana-appindicator3-dev`。
 
 ## 开发
 
@@ -122,7 +148,7 @@ tools/mock-nextcloud.mjs        本地假 Nextcloud（两个假账号，无服�
 
 ## 已知限制
 
-- 只适配了 macOS 与 Android；Windows / Linux / iOS 需要补各自的平台目录与平台相关代码。
+- macOS / Windows / Linux / Android 四个平台都有工程目录；iOS 还需要补。
 - Android 通过 `sqflite` 用系统自带的 SQLite（APK 里不带任何 so），并允许明文 HTTP（自建 Nextcloud 常常是内网 `http://`），
   与桌面版行为一致。
 - 附件只能查看和删除，**上传要回网页端**：Deck 的附件必须引用网盘里的文件，绕不开文件选择器。
@@ -131,7 +157,7 @@ tools/mock-nextcloud.mjs        本地假 Nextcloud（两个假账号，无服�
 
 ## 路线图
 
-- [ ] Windows / Linux 适配（桌面三平台同一套交互）
+- [x] Windows / Linux（桌面三平台同一套交互，Linux 出 .deb）
 - [x] Android（窄屏把看板列表收进抽屉，列横向滚动）
 - [ ] iOS
 - [ ] 卡片成员分配、依赖卡片

@@ -3,15 +3,15 @@
 **English** · [简体中文](README.zh.md)
 
 An unofficial desktop client for [Nextcloud Deck](https://github.com/nextcloud/deck), built with
-Flutter. macOS and Android today; Windows, Linux (GNOME) and iOS are the target.
+Flutter. macOS, Windows, Linux and Android today; iOS is the target.
 
 It follows Deck's own data model — Board → Stack → Card → Label — with no extra task-management
 methodology layered on top and no invented concepts like "Today / Inbox / This week". If you know
 the Deck web app, you already know this client. It is just faster, works offline, and does not need
 a browser tab.
 
-> Status: personal-use maturity. Feature-complete on macOS, runnable on Android (phones and
-> tablets); Windows / Linux / iOS are not ported yet.
+> Status: personal-use maturity. Feature-complete on macOS, runnable on Windows, Linux and Android.
+> iOS is not ported yet.
 > If you just want a Deck client that works, this one does. If you want to change it, issues and
 > PRs are welcome.
 
@@ -48,6 +48,25 @@ Requires macOS 11+, Nextcloud 16+ with Deck 1.x installed.
 Grab `Deck-Desktop-<version>-android.apk` from the same release page and open it on the phone
 (allowing installs from your browser / file manager when asked). Requires Android 5.0+ (API 21).
 
+### Windows
+
+Download `Deck-Desktop-<version>-windows-x64.zip`, unpack it and run `flutter_nc_deck.exe`
+(SmartScreen may ask once: "More info" → "Run anyway"). Requires Windows 10 or newer.
+Local due-date reminders are not available on Windows yet — the notification plugin has no
+Windows implementation at the version we can use; server notifications and the Due view work.
+
+### Linux
+
+Download `Deck-Desktop-<version>-linux-amd64.deb` and install it:
+
+```bash
+sudo apt install ./Deck-Desktop-<version>-linux-amd64.deb
+```
+
+Needs GTK3, libsqlite3 and an AppIndicator library (`libayatana-appindicator3-1`); the tray icon
+uses it. Runs on GNOME, KDE, XFCE — anywhere GTK3 runs. Updates come through the package manager
+(`apt`), not the in-app updater, which stays macOS-only.
+
 Release APKs from this repository are signed with the maintainer's own key: they can be installed
 over earlier releases of the same key, but not over debug-signed builds (uninstall those first).
 F-Droid builds and signs the APK itself from source, so its signature differs from the release APK.
@@ -70,9 +89,17 @@ flutter build macos --release
 open "build/macos/Build/Products/Release/Deck Desktop.app"
 
 flutter build apk --release        # Android, needs the Android SDK + JDK 17
+
+flutter build windows --release    # Windows, needs Visual Studio 2022 with the desktop C++ workload
+pwsh tools/prepare-windows-bundle.ps1 -Version 0.4.0   # adds sqlite3.dll and zips the bundle
+
+flutter build linux --release      # Linux (GTK3 + ninja-build)
+bash tools/make-deb.sh build/linux/x64/release/bundle 0.4.0 build   # builds the .deb
 ```
 
-Requires Flutter 3.22+ and the Xcode command line tools (Android: Android SDK 34/35 + JDK 17).
+Requires Flutter 3.22+ and the Xcode command line tools (Android: Android SDK 34/35 + JDK 17;
+Windows: Visual Studio 2022 with "Desktop development with C++"; Linux: `clang cmake ninja-build
+pkg-config libgtk-3-dev liblzma-dev libayatana-appindicator3-dev`).
 
 ### Android release signing
 

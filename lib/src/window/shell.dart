@@ -123,7 +123,15 @@ class ShellController with TrayListener, WindowListener {
   }
 
   Future<void> _setupTray() async {
-    await trayManager.setIcon('assets/tray/tray_icon.png', isTemplate: true);
+    // macOS 的托盘图标是模板图（系统按明暗自动上色）；Windows/Linux 的
+    // 托盘区不认 isTemplate，模板黑图在深色任务栏上等于隐身，所以换成彩色图。
+    final templateTray = Platform.isMacOS;
+    await trayManager.setIcon(
+      templateTray
+          ? 'assets/tray/tray_icon.png'
+          : 'assets/tray/tray_icon_color.png',
+      isTemplate: templateTray,
+    );
     await trayManager.setToolTip(appName);
     await trayManager.setContextMenu(Menu(items: [
       MenuItem(

@@ -120,6 +120,7 @@ abstract class DeckStrings {
   String get remindersHint;
   String get remindersEnabled;
   String get remindersDenied;
+  String get remindersUnsupported;
   String get notificationSettings;
   String get notificationSettingsHint;
   String get systemNotificationsSection;

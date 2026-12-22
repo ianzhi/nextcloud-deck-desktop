@@ -190,6 +190,9 @@ class EnStrings extends DeckStrings {
   String get remindersDenied =>
       'Notification permission is off; enable it in system settings.';
   @override
+  String get remindersUnsupported =>
+      'Local reminders are not available on this platform yet (Windows notification plugin is still pending). Server notifications still arrive, and due dates remain visible in the Due view.';
+  @override
   String get notificationSettings => 'Notifications';
   @override
   String get notificationSettingsHint =>

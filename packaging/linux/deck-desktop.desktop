@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Deck Desktop
+GenericName=Nextcloud Deck Client
+Comment=Browse Nextcloud Deck boards, offline first
+Exec=deck-desktop %U
+Icon=deck-desktop
+Terminal=false
+Categories=Office;Network;
+Keywords=nextcloud;deck;kanban;tasks;boards;
+StartupWMClass=deck-desktop
