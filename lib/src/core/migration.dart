@@ -35,10 +35,26 @@ class LegacyDataMigration {
   String get _containerRoot =>
       '$home/Library/Containers/$bundleId/Data/Library';
 
+  /// 做过一次就留个记号，之后永远不再碰旧容器。
+  ///
+  /// 原因很实际：非沙盒版每次启动去读 `~/Library/Containers/<别的 bundle>/…`
+  /// 都会触发 macOS 的「想访问其他 App 的数据」授权弹窗。老用户搬一次就够，
+  /// 新装用户更不该每次开机都被问一次。
+  File get _marker =>
+      File('$home/Library/Application Support/$bundleId/legacy-migration.done');
+
   /// 返回做了什么（空列表表示没什么可搬的），方便启动时打一行日志。
   Future<List<String>> run() async {
     final done = <String>[];
     if (home.isEmpty) return done;
+    if (_marker.existsSync()) return done;
+
+    // 现在这套（非沙盒）配置里已经有账号了，说明早就搬过或者根本没搬的必要：
+    // 直接落记号，一次都不去碰旧容器，连授权弹窗都不会出现。
+    if (await _hasAccountsNow()) {
+      _writeMarker('already have accounts in the current location');
+      return done;
+    }
 
     final oldPrefs = File('$_containerRoot/Preferences/$bundleId.plist');
     if (oldPrefs.existsSync() && !await _hasAccounts()) {
@@ -63,7 +79,45 @@ class LegacyDataMigration {
       }
     }
 
+    _writeMarker('legacy migration checked');
     return done;
+  }
+
+  void _writeMarker(String reason) {
+    try {
+      _marker.parent.createSync(recursive: true);
+      _marker.writeAsStringSync(
+        '${DateTime.now().toIso8601String()} $reason\n',
+      );
+    } catch (_) {
+      // 写不进去顶多下次再查一遍，不影响功能。
+    }
+  }
+
+  /// 当前（非沙盒）位置的偏好文件里有没有账号。
+  ///
+  /// 直接读 plist 文件而不是走 `defaults`：这里必须早于任何 NSUserDefaults
+  /// 访问，否则会把刚搬过来的值挡在缓存外面。
+  Future<bool> _hasAccountsNow() async {
+    final plist = File('$home/Library/Preferences/$bundleId.plist');
+    if (!plist.existsSync()) return false;
+    try {
+      final converted =
+          await Process.run('plutil', ['-convert', 'json', '-o', '-', plist.path]);
+      if (converted.exitCode != 0) return false;
+      final raw = (converted.stdout as String).trim();
+      if (raw.isEmpty) return false;
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return false;
+      final accounts = decoded[accountKey];
+      if (accounts is! String) return false;
+      final parsed = jsonDecode(accounts);
+      if (parsed is! Map) return false;
+      final list = parsed['accounts'];
+      return list is List && list.isNotEmpty;
+    } catch (_) {
+      return false;
+    }
   }
 
   /// 新位置是否已经有账号。查 cfprefsd 而不是查文件，避免读到 shell 层的旧值。
