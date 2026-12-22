@@ -85,6 +85,21 @@ void main() {
     );
   });
 
+  testWidgets('看板标题栏不再挂「在网页打开」图标，收进右侧菜单', (tester) async {
+    await pumpBoard(tester, container());
+
+    // 手机标题栏位置紧张，这个低频动作只留在溢出菜单里。
+    expect(find.byIcon(Icons.open_in_new), findsNothing);
+
+    // 列头上也有一个 more_horiz，这里只点标题栏里的那个。
+    await tester.tap(find.descendant(
+      of: find.byType(MobileTitleBar),
+      matching: find.byIcon(Icons.more_horiz),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('在网页中打开看板'), findsOneWidget);
+  });
+
   testWidgets('窄屏顶部是标题栏：看板名只出现一次，状态栏 inset 由它承担', (tester) async {
     tester.view.padding = const FakeViewPadding(top: 47 * 1.0);
     addTearDown(tester.view.resetPadding);

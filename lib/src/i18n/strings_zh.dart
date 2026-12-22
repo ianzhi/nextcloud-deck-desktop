@@ -135,6 +135,7 @@ class ZhStrings extends DeckStrings {
   @override
   String get boardTrash => '看板回收站';
   @override
+  String get boardTrashDetail => '可恢复';
   String get boardTrashEmpty => '回收站是空的';
   @override
   String get boardTrashEmptyHint => '删掉的看板会先放在这里，可以直接恢复。';

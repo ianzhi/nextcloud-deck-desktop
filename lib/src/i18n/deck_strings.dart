@@ -101,6 +101,7 @@ abstract class DeckStrings {
   String get archivedCardsEmpty;
   String get restore;
   String get boardTrash;
+  String get boardTrashDetail;
   String get boardTrashEmpty;
   String get boardTrashEmptyHint;
   String deletedAt(String when);

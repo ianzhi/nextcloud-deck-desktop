@@ -149,6 +149,7 @@ class EnStrings extends DeckStrings {
   @override
   String get boardTrash => 'Board trash';
   @override
+  String get boardTrashDetail => 'Restorable';
   String get boardTrashEmpty => 'Trash is empty';
   @override
   String get boardTrashEmptyHint =>

@@ -104,11 +104,14 @@ class _SidebarState extends ConsumerState<Sidebar> {
                   orElse: () => const SizedBox.shrink(),
                 ),
                 const Spacer(),
-                IconBtn(
-                  icon: Icons.delete_outline,
-                  tooltip: context.s.boardTrash,
-                  onTap: () => showBoardTrash(context),
-                ),
+                // 窄屏抽屉里不放回收站：手机上它挂在「我的」页面，
+                // 这里只留桌面分栏的入口，头部才不会挤成一排小图标。
+                if (!isCompactWidth(context))
+                  IconBtn(
+                    icon: Icons.delete_outline,
+                    tooltip: context.s.boardTrash,
+                    onTap: () => showBoardTrash(context),
+                  ),
                 IconBtn(
                   icon: Icons.refresh,
                   tooltip: context.s.refreshBoards,

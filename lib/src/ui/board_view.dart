@@ -126,7 +126,6 @@ class _BoardBody extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final client = ref.watch(deckClientProvider);
     final stacks = board.activeStacks;
     final selectedCards = ref.watch(selectedCardsProvider);
 
@@ -185,15 +184,6 @@ class _BoardBody extends ConsumerWidget {
                         ref.read(syncControllerProvider.notifier).syncNow());
                   },
                 ),
-              TitleBarAction(
-                icon: Icons.open_in_new,
-                tooltip: context.s.openBoardInWeb,
-                onTap: () async {
-                  if (client == null) return;
-                  final uri = Uri.parse(client.boardWebUrl(board.id));
-                  await launchUrl(uri, mode: LaunchMode.externalApplication);
-                },
-              ),
               _BoardMenu(board: board),
             ],
           ),
@@ -312,15 +302,6 @@ class _BoardBody extends ConsumerWidget {
                         ref.read(syncControllerProvider.notifier).syncNow());
                   },
                 ),
-              IconBtn(
-                icon: Icons.open_in_new,
-                tooltip: context.s.openBoardInWeb,
-                onTap: () async {
-                  if (client == null) return;
-                  final uri = Uri.parse(client.boardWebUrl(board.id));
-                  await launchUrl(uri, mode: LaunchMode.externalApplication);
-                },
-              ),
               _BoardMenu(board: board),
             ],
           ),
@@ -601,6 +582,11 @@ class _BoardMenu extends ConsumerWidget {
           case 'color':
             final color = await pickBoardColor(context, current: board.color);
             if (color != null) await actions.setBoardColor(board, color);
+          case 'web':
+            final client = ref.read(deckClientProvider);
+            if (client == null) return;
+            await launchUrl(Uri.parse(client.boardWebUrl(board.id)),
+                mode: LaunchMode.externalApplication);
           case 'delete':
             final ok = await confirm(
               context,
@@ -628,6 +614,10 @@ class _BoardMenu extends ConsumerWidget {
             value: 'archived',
             height: 34,
             child: Text(context.s.archivedCards)),
+        PopupMenuItem(
+            value: 'web',
+            height: 34,
+            child: Text(context.s.openBoardInWeb)),
         const PopupMenuDivider(),
         PopupMenuItem(
             value: 'delete',

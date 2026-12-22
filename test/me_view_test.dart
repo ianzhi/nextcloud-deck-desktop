@@ -32,14 +32,25 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('「我的」列出同步、外观、语言、关于四个入口，账号只留顶部卡', (tester) async {
+  testWidgets('「我的」列出回收站与同步、外观、语言、关于入口，账号只留顶部卡', (tester) async {
     await pumpMe(tester);
 
     expect(find.text('账号'), findsNothing);
+    // 回收站从抽屉挪到这里：手机上删看板后不打开侧栏也能恢复。
+    expect(find.text('看板回收站'), findsOneWidget);
     expect(find.text('同步'), findsOneWidget);
     expect(find.text('外观'), findsOneWidget);
     expect(find.text('语言'), findsOneWidget);
     expect(find.text('关于'), findsOneWidget);
+  });
+
+  testWidgets('点「看板回收站」弹出回收站弹窗', (tester) async {
+    await pumpMe(tester);
+
+    await tester.tap(find.text('看板回收站'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AlertDialog), findsOneWidget);
   });
 
   testWidgets('顶部账号卡点进去是账号管理页', (tester) async {

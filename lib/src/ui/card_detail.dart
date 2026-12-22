@@ -215,13 +215,6 @@ class _CardDetailDialogState extends ConsumerState<CardDetailDialog>
                 tooltip: context.s.close,
                 onTap: () => Navigator.of(context).pop(),
               ),
-              actions: [
-                TitleBarAction(
-                  icon: Icons.open_in_new,
-                  tooltip: context.s.openInWeb,
-                  onTap: _openWeb,
-                ),
-              ],
             ),
           )
         else

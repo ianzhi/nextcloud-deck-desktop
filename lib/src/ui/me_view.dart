@@ -12,6 +12,7 @@ import '../i18n/strings_scope.dart';
 import '../state/login_controller.dart';
 import '../state/providers.dart';
 import 'avatar.dart';
+import 'board_trash.dart';
 import 'dialogs.dart';
 import 'settings_view.dart'
     show
@@ -68,6 +69,18 @@ class MeView extends ConsumerWidget {
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
             children: [
               _AccountHeader(account: account),
+              const SizedBox(height: 18),
+              // 回收站按看板算，不是设置项，所以单独一组放在账号卡下面。
+              _CellGroup(
+                children: [
+                  _MeCell(
+                    icon: Icons.delete_outline,
+                    title: context.s.boardTrash,
+                    detail: context.s.boardTrashDetail,
+                    onTap: () => showBoardTrash(context),
+                  ),
+                ],
+              ),
               const SizedBox(height: 18),
               _CellGroup(
                 children: [
