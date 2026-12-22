@@ -284,7 +284,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
               ),
               DeckSection(
                 title: context.s.feedbackSection,
-                description: context.s.feedbackIntro,
+                description: context.s.feedbackServerIntro,
                 gap: 26,
                 children: [
                   Row(

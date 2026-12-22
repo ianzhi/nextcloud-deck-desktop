@@ -47,14 +47,37 @@ void main() {
           ),
         );
 
-    expect(buttonWithLabel('在 GitHub 提交').onTap, isNull);
+    expect(buttonWithLabel('提交到我的 Deck').onTap, isNull);
     expect(buttonWithLabel('复制内容').onTap, isNull);
 
     await tester.enterText(find.byType(TextField), '拖动卡片会弹回原位');
     await tester.pumpAndSettle();
 
-    expect(buttonWithLabel('在 GitHub 提交').onTap, isNotNull);
+    expect(buttonWithLabel('提交到我的 Deck').onTap, isNotNull);
     expect(buttonWithLabel('复制内容').onTap, isNotNull);
+  });
+
+  testWidgets('默认走自己的服务器，切到 GitHub 才出现公开 issue 相关文案', (tester) async {
+    await pumpFeedback(tester);
+
+    // 默认：写进服务器看板，不展示"已有反馈"这类 GitHub 专属入口。
+    expect(find.text('这台服务器'), findsOneWidget);
+    expect(find.textContaining('只有这台服务器上的人看得到'), findsOneWidget);
+    expect(find.text('看看已有反馈'), findsNothing);
+    expect(find.text('提交到我的 Deck'), findsOneWidget);
+
+    await tester.tap(find.text('GitHub'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('GitHub 账号'), findsOneWidget);
+    expect(find.text('在 GitHub 提交'), findsOneWidget);
+    expect(find.text('看看已有反馈'), findsOneWidget);
+
+    // 切回服务器，文案跟着回来。
+    await tester.tap(find.text('这台服务器'));
+    await tester.pumpAndSettle();
+    expect(find.text('在 GitHub 提交'), findsNothing);
+    expect(find.text('提交到我的 Deck'), findsOneWidget);
   });
 
   testWidgets('点复制把正文和运行环境一起放进剪贴板', (tester) async {

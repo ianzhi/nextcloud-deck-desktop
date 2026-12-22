@@ -395,6 +395,15 @@ class EnStrings extends DeckStrings {
   @override
   String get themeHint => 'System follows the light/dark setting of your OS.';
   @override
+  String get feedbackChannelBoth => 'Server / GitHub';
+  String get feedbackChannelServer => 'This server';
+  String get feedbackChannelGithub => 'GitHub';
+  String get feedbackServerIntro =>
+      'Adds a card to the "Feedback" board on your own server — visible only to people on that server, nothing goes to GitHub. The board is created if it does not exist yet.';
+  String get feedbackServerHint =>
+      'Needs a signed-in account; the text stays on your server.';
+  String get feedbackSubmitToServer => 'Submit to my Deck';
+  String get feedbackServerSent => 'Submitted — the card is on your board';
   String get feedbackSection => 'Feedback';
   String get feedbackIntro =>
       'Write it down — submitting opens a new GitHub issue with the title and body filled in. Only version, platform and language are attached, never your server address, account or board contents.';

@@ -364,6 +364,14 @@ class ZhStrings extends DeckStrings {
   @override
   String get themeHint => '跟随系统时会随着系统的亮暗设置自动切换。';
   @override
+  String get feedbackChannelBoth => '服务器 / GitHub';
+  String get feedbackChannelServer => '这台服务器';
+  String get feedbackChannelGithub => 'GitHub';
+  String get feedbackServerIntro =>
+      '会写成你这台服务器上「反馈与建议」看板里的一张卡，只有这台服务器上的人看得到，不走 GitHub。看板不存在时会自动建一块。';
+  String get feedbackServerHint => '需要已登录；内容只留在你的服务器上。';
+  String get feedbackSubmitToServer => '提交到我的 Deck';
+  String get feedbackServerSent => '已提交，看板里能看到这张卡';
   String get feedbackSection => '反馈与建议';
   String get feedbackIntro =>
       '写点东西，提交时会打开 GitHub 的新建 issue 页，标题和正文已经填好。只会带上版本、平台和语言，不会带你的服务器地址、账号或看板内容。';
