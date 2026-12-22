@@ -633,6 +633,11 @@ class ZhStrings extends DeckStrings {
   @override
   String get removeAccount => '移除账号';
   @override
+  String get donateSection => '请我喝咖啡';
+  String get donateDetail => '赞赏支持';
+  String get donateThanks => '觉得有用的话，请我喝杯咖啡';
+  String get donateHint => '用手机扫码，金额随意，一分也是心意。';
+  String get donateFooter => '赞赏是纯自愿的。这不会解锁任何功能，也不会改变你在应用里的任何东西。';
   String get aboutSection => '关于';
   @override
   String get updateFailedPlain => '更新失败。';

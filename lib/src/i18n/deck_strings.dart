@@ -379,6 +379,11 @@ abstract class DeckStrings {
   String get currentTag;
   String get switchAccount;
   String get removeAccount;
+  String get donateSection;
+  String get donateDetail;
+  String get donateThanks;
+  String get donateHint;
+  String get donateFooter;
   String get aboutSection;
   String get updateFailedPlain;
   String get updateAllVersions;

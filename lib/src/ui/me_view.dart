@@ -120,6 +120,14 @@ class MeView extends ConsumerWidget {
                     onTap: () => showFeedback(context),
                   ),
                   _MeCell(
+                    icon: Icons.coffee_outlined,
+                    title: context.s.donateSection,
+                    detail: context.s.donateDetail,
+                    onTap: () => Navigator.of(context).push<void>(
+                      MaterialPageRoute(builder: (_) => const MeDonatePage()),
+                    ),
+                  ),
+                  _MeCell(
                     icon: Icons.info_outline,
                     title: context.s.aboutSection,
                     detail: 'v$appVersion',
@@ -714,6 +722,70 @@ class MeAboutPage extends ConsumerWidget {
           const SizedBox(height: 22),
           const UpdateSection(),
         ],
+      ],
+    );
+  }
+}
+
+/// 赞赏页：一张收款码，别的都没有。
+///
+/// 放在「我的」而不是浮层里：它不是常用功能，不该在每次打开时出现；
+/// 也不做「跳浏览器」，扫码本来就是在手机上拿另一台设备的相机做的事。
+class MeDonatePage extends StatelessWidget {
+  const MeDonatePage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return _MePage(
+      title: context.s.donateSection,
+      children: [
+        DeckSurface(
+          radius: DeckRadius.lg,
+          padding: const EdgeInsets.fromLTRB(18, 22, 18, 22),
+          child: Column(
+            children: [
+              Icon(Icons.coffee_outlined, size: 22, color: DeckPalette.accent),
+              const SizedBox(height: 10),
+              Text(
+                context.s.donateThanks,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: DeckType.title,
+                  fontWeight: FontWeight.w700,
+                  color: DeckPalette.text,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                context.s.donateHint,
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: DeckType.caption, color: DeckPalette.sub),
+              ),
+              const SizedBox(height: 18),
+              // 二维码要留白才扫得动，所以外框浅底、不裁圆角。
+              ClipRRect(
+                borderRadius: DeckRadius.mdAll,
+                child: Container(
+                  color: Colors.white,
+                  padding: const EdgeInsets.all(6),
+                  child: Image.asset(
+                    'assets/branding/donate.png',
+                    width: 260,
+                    height: 260,
+                    fit: BoxFit.contain,
+                    filterQuality: FilterQuality.medium,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                context.s.donateFooter,
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: DeckType.micro, color: DeckPalette.faint),
+              ),
+            ],
+          ),
+        ),
       ],
     );
   }
