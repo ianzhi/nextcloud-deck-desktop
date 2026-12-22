@@ -89,9 +89,20 @@ class MeView extends ConsumerWidget {
             children: [
               _AccountHeader(account: account),
               const SizedBox(height: 18),
-              // 第一组：日常要调的三个偏好。
+              // 第一组：消息怎么来。通知设置和同步是同一类事——
+              // 决定这个应用会不会打扰你、数据什么时候下来。
               _CellGroup(
                 children: [
+                  _MeCell(
+                    icon: Icons.notifications_none,
+                    title: context.s.notificationSettings,
+                    chevron: true,
+                    detail: notificationDetail,
+                    onTap: () =>
+                        Navigator.of(context).push<void>(MaterialPageRoute(
+                      builder: (_) => const NotificationSettingsPage(),
+                    )),
+                  ),
                   _MeCell(
                     icon: Icons.sync,
                     title: context.s.syncSection,
@@ -102,6 +113,12 @@ class MeView extends ConsumerWidget {
                       builder: (_) => const MeSyncPage(),
                     )),
                   ),
+                ],
+              ),
+              const SizedBox(height: 18),
+              // 第二组：长什么样。外观和语言都是纯本机偏好，改完立刻生效。
+              _CellGroup(
+                children: [
                   _MeCell(
                     icon: Icons.palette_outlined,
                     title: context.s.themeSection,
@@ -125,19 +142,9 @@ class MeView extends ConsumerWidget {
                 ],
               ),
               const SizedBox(height: 18),
-              // 第二组：通知，以及「关于这个应用」的那些入口。
+              // 第三组：这个应用本身——反馈、支持、版本信息。
               _CellGroup(
                 children: [
-                  _MeCell(
-                    icon: Icons.notifications_none,
-                    title: context.s.notificationSettings,
-                    chevron: true,
-                    detail: notificationDetail,
-                    onTap: () =>
-                        Navigator.of(context).push<void>(MaterialPageRoute(
-                      builder: (_) => const NotificationSettingsPage(),
-                    )),
-                  ),
                   _MeCell(
                     icon: Icons.chat_bubble_outline,
                     title: context.s.feedbackSection,
