@@ -134,6 +134,11 @@ abstract class DeckStrings {
   String get chipDone;
   String get chipToday;
   String doneAt(String when);
+  String get myDay;
+  String get myDayAssigned;
+  String get myDayEmpty;
+  String get myDayEmptyHint;
+  String myDaySummary(int overdue, int today);
   String get markDone;
   String get markUndone;
 

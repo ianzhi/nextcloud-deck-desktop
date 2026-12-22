@@ -18,6 +18,7 @@ import '../core/server_notifications.dart';
 import 'conflicts.dart';
 import '../core/login_flow.dart';
 import '../core/models.dart';
+import '../core/my_day.dart';
 import '../core/nextcloud_files.dart';
 import '../core/reminders.dart';
 
@@ -280,6 +281,82 @@ final serverNotificationServiceProvider =
   return service;
 });
 
+/// 「我的一天」的数据：跨看板，所以不能只读当前看板。
+///
+/// 优先问服务器（每块看板一次详情请求，看板数量本来就不多），失败或没登录
+/// 就退回本地缓存——这条视图宁可显示上次的数据，也不要白屏。
+final myDayBoardsProvider = FutureProvider<List<DeckBoard>>((ref) async {
+  final store = ref.watch(localStoreProvider);
+  final client = ref.watch(deckClientProvider);
+
+  Future<List<DeckBoard>> fromCache() async {
+    if (store == null) return const [];
+    final cached = await store.readBoards();
+    final result = <DeckBoard>[];
+    for (final entry in cached?.boards ?? const <DeckBoard>[]) {
+      if (entry.archived) continue;
+      final detail = await store.readBoard(entry.id);
+      if (detail != null) result.add(detail.board);
+    }
+    return result;
+  }
+
+  if (client == null) return fromCache();
+
+  try {
+    final boards = await client.fetchBoards();
+    final active = boards.where((b) => !b.archived).toList();
+    final details = await Future.wait(active.map((board) async {
+      try {
+        return await client.fetchBoard(board.id);
+      } catch (_) {
+        return null;
+      }
+    }));
+    final loaded = details.whereType<DeckBoard>().toList();
+    if (loaded.isNotEmpty) return loaded;
+    return fromCache();
+  } catch (_) {
+    return fromCache();
+  }
+});
+
+/// 侧栏角标：只读本地缓存算"今天要处理几条"。
+///
+/// 角标要是也走 [myDayBoardsProvider]，冷启动就得为它把每块看板拉一遍；
+/// 缓存本来就是上次同步的结果，拿来当个提示绰绰有余，进页面再拉新的。
+final myDayBadgeProvider = FutureProvider<int>((ref) async {
+  final store = ref.watch(localStoreProvider);
+  final account = ref.watch(activeAccountProvider);
+  if (store == null || account == null) return 0;
+  final cached = await store.readBoards();
+  final boards = <DeckBoard>[];
+  for (final entry in cached?.boards ?? const <DeckBoard>[]) {
+    if (entry.archived) continue;
+    final detail = await store.readBoard(entry.id);
+    if (detail != null) boards.add(detail.board);
+  }
+  return collectMyDay(
+    boards,
+    uid: account.username,
+    now: DateTime.now(),
+  ).todayCount;
+});
+
+/// 「我的一天」页面是否已经打开过。没打开过就不挂它，省掉启动时的跨看板拉取。
+final myDayMountedProvider = StateProvider<bool>((ref) => false);
+
+/// 「我的一天」的分组结果。日期从 [now] 算，避免跨零点后分组不刷新。
+final myDayProvider = FutureProvider<MyDay>((ref) async {
+  final boards = await ref.watch(myDayBoardsProvider.future);
+  final account = ref.watch(activeAccountProvider);
+  return collectMyDay(
+    boards,
+    uid: account?.username ?? '',
+    now: DateTime.now(),
+  );
+});
+
 final localStoreProvider = Provider<LocalStore?>((ref) {
   final account = ref.watch(activeAccountProvider);
   if (account == null) return null;
@@ -521,7 +598,8 @@ final quickAddRequestProvider = StateProvider<int>((ref) => 0);
 /// 账号切换菜单里点「添加账号…」时置 true，账号页看到后直接把登录表单展开。
 final addAccountRequestProvider = StateProvider<bool>((ref) => false);
 
-enum PanelView { board, settings }
+/// 右侧面板显示什么：看板、「我的一天」，或设置。
+enum PanelView { board, myDay, settings }
 
 final panelViewProvider = StateProvider<PanelView>((ref) => PanelView.board);
 

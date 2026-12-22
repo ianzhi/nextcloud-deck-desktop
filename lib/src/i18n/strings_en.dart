@@ -214,6 +214,14 @@ class EnStrings extends DeckStrings {
   @override
   String doneAt(String when) => 'Completed $when';
   @override
+  String get myDay => 'My Day';
+  String get myDayAssigned => 'Assigned to me';
+  String get myDayEmpty => 'Nothing on you today';
+  String get myDayEmptyHint =>
+      'Cards due today, overdue, or assigned to you show up here.';
+  String myDaySummary(int overdue, int today) => overdue == 0 && today == 0
+      ? 'Nothing due today'
+      : '$overdue overdue, $today due today';
   String get markDone => 'Mark as done';
   @override
   String get markUndone => 'Mark as not done';

@@ -17,6 +17,7 @@ import 'card_detail.dart';
 import 'conflict_dialog.dart';
 import 'login_view.dart';
 import 'me_view.dart';
+import 'my_day_view.dart';
 import 'mobile_tabs.dart';
 import 'quick_add.dart';
 import 'responsive.dart';
@@ -220,12 +221,20 @@ class DeckShell extends ConsumerWidget {
               // 窄屏第二个标签是「我的」（入口列表），宽屏仍是完整设置页。
               // 两个目的地都一直挂着（滚动位置、正在输入的卡片不丢），切换时
               // 像系统底部标签栏那样淡入淡出，而不是硬切。
-              final index = view == PanelView.settings ? 1 : 0;
+              final index = switch (view) {
+                PanelView.board => 0,
+                PanelView.myDay => 1,
+                PanelView.settings => 2,
+              };
+              final myDayMounted = ref.watch(myDayMountedProvider);
               body = Stack(
                 children: [
-                  for (final (i, page) in const [
-                    _BoardWithSidebar(),
-                    MeView(),
+                  for (final (i, page) in [
+                    const _BoardWithSidebar(),
+                    // 没打开过就不挂：这块一挂就会跨看板拉数据，启动时白花
+                    // 一堆请求。打开过一次之后常驻，滚动位置和勾选状态不丢。
+                    myDayMounted ? const MyDayView() : const SizedBox.shrink(),
+                    const MeView(),
                   ].indexed)
                     IgnorePointer(
                       ignoring: i != index,
@@ -233,15 +242,19 @@ class DeckShell extends ConsumerWidget {
                         opacity: i == index ? 1 : 0,
                         duration: const Duration(milliseconds: 180),
                         curve: Curves.easeOut,
-                        child: page,
+                        // 看不见的页面里的转圈动画不能一直跑：既浪费帧，
+                        // 也会让测试里 pumpAndSettle 永远等不到静止。
+                        child: TickerMode(enabled: i == index, child: page),
                       ),
                     ),
                 ],
               );
             } else {
-              body = view == PanelView.settings
-                  ? const SettingsView()
-                  : const _BoardWithSidebar();
+              body = switch (view) {
+                PanelView.settings => const SettingsView(),
+                PanelView.myDay => const MyDayView(),
+                PanelView.board => const _BoardWithSidebar(),
+              };
             }
 
             final content = Column(
@@ -298,14 +311,14 @@ class DeckShell extends ConsumerWidget {
               ),
               // Android / iOS 的返回键：先收抽屉，再退「我的」，最后交给系统退出。
               child: PopScope(
-                canPop: !drawerOpen && view != PanelView.settings,
+                canPop: !drawerOpen && view == PanelView.board,
                 onPopInvoked: (didPop) {
                   if (didPop) return;
                   if (drawerOpen) {
                     ref.read(sidebarDrawerProvider.notifier).state = false;
                     return;
                   }
-                  if (view == PanelView.settings) {
+                  if (view != PanelView.board) {
                     ref.read(panelViewProvider.notifier).state =
                         PanelView.board;
                   }

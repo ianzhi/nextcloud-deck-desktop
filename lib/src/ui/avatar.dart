@@ -52,6 +52,9 @@ class AccountAvatar extends StatelessWidget {
       ),
     );
 
+    // 没存密码时这个请求必然 401，白跑一趟还可能拖慢首帧，直接上字母块。
+    if (account.appPassword.isEmpty) return fallback;
+
     return ClipOval(
       child: Image.network(
         _avatarUrl,

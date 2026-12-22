@@ -39,7 +39,8 @@ class DeckTabBar extends ConsumerWidget {
                 icon: Icons.view_kanban_outlined,
                 activeIcon: Icons.view_kanban,
                 label: context.s.boards,
-                selected: view == PanelView.board,
+                // 「我的一天」是从看板区进去的，标签栏仍停在「看板」上。
+                selected: view != PanelView.settings,
                 onTap: () => go(PanelView.board),
               ),
               _TabItem(

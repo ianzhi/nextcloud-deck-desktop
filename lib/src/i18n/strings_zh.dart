@@ -196,6 +196,13 @@ class ZhStrings extends DeckStrings {
   @override
   String doneAt(String when) => '完成于 $when';
   @override
+  String get myDay => '我的一天';
+  String get myDayAssigned => '指派给我';
+  String get myDayEmpty => '今天没有你的事';
+  String get myDayEmptyHint =>
+      '卡片到期在今天、已经逾期，或者有人指派给你，就会出现在这里。';
+  String myDaySummary(int overdue, int today) =>
+      overdue == 0 && today == 0 ? '今天没有到期的卡片' : '$overdue 条已逾期，$today 条今天到期';
   String get markDone => '标记完成';
   @override
   String get markUndone => '取消完成';

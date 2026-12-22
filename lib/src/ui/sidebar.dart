@@ -82,8 +82,12 @@ class _SidebarState extends ConsumerState<Sidebar> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          // 「我的一天」在列表上方单列一条：它是跨看板的入口，不是某块看板，
+          // 混进列表里会让人以为是一块叫这个名字的看板。
+          const _MyDayEntry(),
+          const Divider(height: 1),
           Padding(
-            padding: const EdgeInsets.fromLTRB(14, 14, 8, 6),
+            padding: const EdgeInsets.fromLTRB(14, 12, 8, 6),
             child: Row(
               children: [
                 Text(
@@ -253,6 +257,83 @@ class _SidebarState extends ConsumerState<Sidebar> {
             const AccountSwitcher(),
           ],
         ],
+      ),
+    );
+  }
+}
+
+/// 侧栏顶部的「我的一天」：点进去是跨看板的今日清单，角标是今天要处理的数量。
+class _MyDayEntry extends ConsumerWidget {
+  const _MyDayEntry();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final selected = ref.watch(panelViewProvider) == PanelView.myDay;
+    final count = ref.watch(
+      myDayBadgeProvider.select((value) => value.valueOrNull ?? 0),
+    );
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 10, 8, 6),
+      child: Material(
+        color: selected
+            ? DeckPalette.accent.withOpacity(0.12)
+            : Colors.transparent,
+        borderRadius: DeckRadius.mdAll,
+        child: InkWell(
+          borderRadius: DeckRadius.mdAll,
+          onTap: () {
+            ref.read(panelErrorProvider.notifier).state = null;
+            ref.read(panelViewProvider.notifier).state = PanelView.myDay;
+            ref.read(myDayMountedProvider.notifier).state = true;
+            // 抽屉里点完先收起来，否则新页面被盖在遮罩下面。
+            ref.read(sidebarDrawerProvider.notifier).state = false;
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.wb_sunny_outlined,
+                  size: 16,
+                  color: selected ? DeckPalette.accent : DeckPalette.sub,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    context.s.myDay,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: DeckType.body,
+                      fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                      color:
+                          selected ? DeckPalette.accent : DeckPalette.text,
+                    ),
+                  ),
+                ),
+                if (count > 0)
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                    decoration: BoxDecoration(
+                      color: DeckPalette.accent,
+                      borderRadius: DeckRadius.xsAll,
+                    ),
+                    child: Text(
+                      '$count',
+                      style: TextStyle(
+                        fontSize: DeckType.micro,
+                        fontWeight: FontWeight.w600,
+                        // 强调色都是中调，白字在上面都够对比。
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
