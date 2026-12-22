@@ -42,8 +42,21 @@ Future<List<LicenseEntry>> loadLicenses() {
   }();
 }
 
+/// 单包的条文按名字缓存：NOTICES 有几百条，每次 rebuild 都全表扫一遍没必要。
+final Map<String, List<LicenseEntry>> _licensesByPackage = {};
+
 /// 这些包对应的许可条文；一个包可能对应多条（不同版本/贡献者分开写）。
 Future<List<LicenseEntry>> licensesFor(String package) async {
+  // 测试会换掉条文来源，这时不能走缓存，否则拿到上一条用例的数据。
+  if (debugLicenseEntries != null) return _filterLicenses(package);
+  final cached = _licensesByPackage[package];
+  if (cached != null) return cached;
+  final result = await _filterLicenses(package);
+  _licensesByPackage[package] = result;
+  return result;
+}
+
+Future<List<LicenseEntry>> _filterLicenses(String package) async {
   final all = await loadLicenses();
   return all
       .where((entry) => entry.packages.contains(package))
@@ -168,13 +181,25 @@ class _PackageRow extends StatelessWidget {
 }
 
 /// 单个组件的许可原文 + 仓库地址。
-class PackageLicensePage extends StatelessWidget {
+///
+/// 是个 StatefulWidget：条文只在 initState 里查一次。放在 build 里调
+/// `FutureBuilder(future: ...)` 会让每次 rebuild 都重新查一遍。
+class PackageLicensePage extends StatefulWidget {
   const PackageLicensePage({super.key, required this.package});
 
   final ThirdPartyPackage package;
 
   @override
+  State<PackageLicensePage> createState() => _PackageLicensePageState();
+}
+
+class _PackageLicensePageState extends State<PackageLicensePage> {
+  late final Future<List<LicenseEntry>> _entries =
+      licensesFor(widget.package.name);
+
+  @override
   Widget build(BuildContext context) {
+    final package = widget.package;
     return Scaffold(
       backgroundColor: DeckPalette.bg,
       body: Column(
@@ -234,10 +259,9 @@ class PackageLicensePage extends StatelessWidget {
             ),
           Expanded(
             child: FutureBuilder<List<LicenseEntry>>(
-              future: licensesFor(package.name),
+              future: _entries,
               builder: (context, snapshot) {
                 if (!snapshot.hasData) {
-                  // 出错和还没有内容一样：如实说没有文本，不要一直转圈。
                   if (!snapshot.hasError) {
                     return const Center(
                       child: SizedBox(
@@ -259,9 +283,14 @@ class PackageLicensePage extends StatelessWidget {
                     title: context.s.noLicenseText,
                   );
                 }
-                return SingleChildScrollView(
+                // 懒构建：一条条文可能有几十段，全部一次性 layout 会明显卡一下。
+                return ListView.builder(
                   padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
-                  child: _LicenseBody(entries: entries),
+                  itemCount: entries.length,
+                  itemBuilder: (context, index) => _LicenseEntryBlock(
+                    entry: entries[index],
+                    first: index == 0,
+                  ),
                 );
               },
             ),
@@ -273,12 +302,96 @@ class PackageLicensePage extends StatelessWidget {
 }
 
 /// 应用自身的协议 + 所有随包分发的许可条文，全部是包内文件，断网也能看。
-class LicensesPage extends StatelessWidget {
+///
+/// 性能要点（这页曾经点开要卡好几秒）：
+/// 1. 自己那份 AGPL 在 assets 里，先读出来先显示，不等 NOTICES；
+/// 2. NOTICES 是流，来一批追加一批，不攒齐了再一次性 layout；
+/// 3. 正文按段落切成小片，用 sliver 懒构建，只渲染看得见的那几屏。
+class LicensesPage extends StatefulWidget {
   const LicensesPage({super.key});
 
   /// 本应用的协议原文：作为资源一起打进包里，和 NOTICES 一样不依赖网络。
   static Future<String> appLicenseText() =>
       rootBundle.loadString('assets/licenses/AGPL-3.0.txt');
+
+  @override
+  State<LicensesPage> createState() => _LicensesPageState();
+}
+
+class _LicensesPageState extends State<LicensesPage> {
+  static const int _chunkChars = 1400;
+
+  List<String> _ownChunks = const [];
+  final List<LicenseEntry> _entries = [];
+  var _loadingEntries = true;
+  var _unsent = 0;
+  StreamSubscription<LicenseEntry>? _sub;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadOwnLicense();
+    _listenNotices();
+  }
+
+  Future<void> _loadOwnLicense() async {
+    try {
+      final text = await LicensesPage.appLicenseText();
+      if (!mounted) return;
+      setState(() => _ownChunks = _splitChunks(text));
+    } catch (_) {
+      // 资源读不出来就只显示各包的条文，不阻塞整页。
+    }
+  }
+
+  void _listenNotices() {
+    final fake = debugLicenseEntries;
+    final Stream<LicenseEntry> stream = fake != null
+        ? Stream<LicenseEntry>.fromIterable(fake())
+        : LicenseRegistry.licenses;
+    void finish() {
+      if (!mounted) return;
+      setState(() => _loadingEntries = false);
+    }
+
+    _sub = stream.listen(
+      (entry) {
+        _entries.add(entry);
+        // 每十几条刷一次，避免一条一帧把主线程刷爆。
+        if (++_unsent >= 12 && mounted) {
+          _unsent = 0;
+          setState(() {});
+        }
+      },
+      onError: (_) => finish(),
+      onDone: finish,
+      cancelOnError: false,
+    );
+  }
+
+  /// 把长文按空行切段，再合并成约 1400 字一片：片太多会多几帧，太大会卡一帧。
+  static List<String> _splitChunks(String text) {
+    final out = <String>[];
+    final buffer = StringBuffer();
+    for (final paragraph in text.split(RegExp(r'\n\s*\n'))) {
+      if (paragraph.trim().isEmpty) continue;
+      if (buffer.length + paragraph.length > _chunkChars &&
+          buffer.isNotEmpty) {
+        out.add(buffer.toString());
+        buffer.clear();
+      }
+      if (buffer.isNotEmpty) buffer.write('\n\n');
+      buffer.write(paragraph);
+    }
+    if (buffer.isNotEmpty) out.add(buffer.toString());
+    return out;
+  }
+
+  @override
+  void dispose() {
+    _sub?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -296,45 +409,60 @@ class LicensesPage extends StatelessWidget {
             ),
           ),
           Expanded(
-            child: FutureBuilder<(String, List<LicenseEntry>)>(
-              future: _licensesAndOwn(),
-              builder: (context, snapshot) {
-                if (!snapshot.hasData) {
-                  return const Center(
-                    child: SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
-                  );
-                }
-                final (own, entries) = snapshot.data!;
-                return SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _LicenseHeading(title: 'Deck Desktop · AGPL-3.0'),
-                      const SizedBox(height: 6),
-                      _MonoText(text: own),
-                      const SizedBox(height: 22),
-                      _LicenseBody(entries: entries),
-                    ],
+            child: CustomScrollView(
+              slivers: [
+                const SliverPadding(
+                  padding: EdgeInsets.fromLTRB(16, 14, 16, 0),
+                  sliver: SliverToBoxAdapter(
+                    child: _LicenseHeading(title: 'Deck Desktop · AGPL-3.0'),
                   ),
-                );
-              },
+                ),
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 22),
+                  sliver: SliverList(
+                    delegate: SliverChildBuilderDelegate(
+                      (context, index) => Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: _MonoText(text: _ownChunks[index]),
+                      ),
+                      childCount: _ownChunks.length,
+                    ),
+                  ),
+                ),
+                SliverPadding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  sliver: SliverList(
+                    delegate: SliverChildBuilderDelegate(
+                      (context, index) => _LicenseEntryBlock(
+                        entry: _entries[index],
+                        first: index == 0,
+                      ),
+                      childCount: _entries.length,
+                    ),
+                  ),
+                ),
+                if (_loadingEntries)
+                  const SliverToBoxAdapter(
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(vertical: 18),
+                      child: Center(
+                        child: SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                      ),
+                    ),
+                  )
+                else
+                  const SliverToBoxAdapter(child: SizedBox(height: 24)),
+              ],
             ),
           ),
         ],
       ),
     );
   }
-}
-
-Future<(String, List<LicenseEntry>)> _licensesAndOwn() async {
-  final own = await LicensesPage.appLicenseText();
-  final entries = await loadLicenses();
-  return (own, entries);
 }
 
 class _LicenseHeading extends StatelessWidget {
@@ -379,24 +507,26 @@ class _MonoText extends StatelessWidget {
   }
 }
 
-class _LicenseBody extends StatelessWidget {
-  const _LicenseBody({required this.entries});
+/// 一条许可证条文：包名标题 + 若干段落。
+class _LicenseEntryBlock extends StatelessWidget {
+  const _LicenseEntryBlock({required this.entry, required this.first});
 
-  final List<LicenseEntry> entries;
+  final LicenseEntry entry;
+  final bool first;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        for (var i = 0; i < entries.length; i++) ...[
-          if (i > 0) const SizedBox(height: 18),
-          _LicenseHeading(title: entries[i].packages.join(', ')),
+    return Padding(
+      padding: EdgeInsets.only(top: first ? 0 : 18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _LicenseHeading(title: entry.packages.join(', ')),
           const SizedBox(height: 6),
-          for (final paragraph in entries[i].paragraphs)
+          for (final paragraph in entry.paragraphs)
             _MonoText(text: paragraph.text, indent: paragraph.indent * 8),
         ],
-      ],
+      ),
     );
   }
 }

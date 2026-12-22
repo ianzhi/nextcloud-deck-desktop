@@ -123,8 +123,28 @@ void main() {
     await tester.pump();
     await tester.pump();
 
+    // 自己那份 AGPL 不等 NOTICES 就先出来。
     expect(find.text('Deck Desktop · AGPL-3.0'), findsOneWidget);
+
+    // 各包条文排在 AGPL 后面，是懒构建的：滚到底才建出来。
+    await tester.scrollUntilVisible(
+      find.text('shared_preferences'),
+      600,
+      scrollable: find.byType(Scrollable).first,
+      maxScrolls: 200,
+    );
     expect(find.text('shared_preferences'), findsOneWidget);
     expect(find.text('BSD 3-Clause text'), findsOneWidget);
+  });
+
+  testWidgets('许可协议页不等 NOTICES 就能画出 AGPL 首屏', (tester) async {
+    // 条文迟迟不来（真实环境里 NOTICES 要解析一会儿），首屏也不该是空的。
+    debugLicenseEntries = () => const [];
+
+    await tester.pumpWidget(_wrap(const LicensesPage()));
+    await tester.pump();
+
+    expect(find.text('Deck Desktop · AGPL-3.0'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
   });
 }
