@@ -271,7 +271,11 @@ class ZhStrings extends DeckStrings {
   @override
   String attachmentSaveHint(String size) => '这个类型没法就地预览（$size）。保存到本机后可以用别的应用打开。';
   @override
-  String get uploadNeedsWebHint => '也可以直接在网页端从网盘里挑文件：';
+  String get addAttachmentTitle => '添加附件';
+  @override
+  String get uploadFromDeviceHint => '挑本机文件上传，服务器会存一份';
+  @override
+  String get uploadFromCloudHint => '从网盘挑已有文件，挂引用不占空间';
 
   @override
   String get uploadAttachment => '上传附件';

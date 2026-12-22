@@ -10,6 +10,7 @@ import '../core/models.dart';
 import '../i18n/strings_scope.dart';
 import '../state/providers.dart';
 import 'attachment_preview.dart';
+import 'attachment_source.dart';
 import 'dialogs.dart';
 import 'files_picker.dart';
 import 'mobile_title_bar.dart';
@@ -1208,6 +1209,18 @@ class _AttachmentsSection extends ConsumerWidget {
     );
   }
 
+  /// 统一的上传入口：先问「本机还是网盘」，再走对应分支。
+  Future<void> _add(BuildContext context, WidgetRef ref) async {
+    final source = await showAttachmentSourcePicker(context);
+    if (source == null || !context.mounted) return;
+    switch (source) {
+      case AttachmentSource.device:
+        await _upload(context, ref);
+      case AttachmentSource.cloud:
+        await _shareFromFiles(context, ref);
+    }
+  }
+
   /// 从本机挑文件直接传给 Deck（multipart 到 OCS 的附件接口）。
   Future<void> _upload(BuildContext context, WidgetRef ref) async {
     final result = await FilePicker.platform.pickFiles(withData: true);
@@ -1272,17 +1285,10 @@ class _AttachmentsSection extends ConsumerWidget {
               ),
               const Spacer(),
               IconBtn(
-                icon: Icons.upload_file,
-                tooltip: context.s.uploadFromDevice,
-                size: 14,
-                onTap: () => _upload(context, ref),
-              ),
-              const SizedBox(width: 2),
-              IconBtn(
-                icon: Icons.cloud_download_outlined,
-                tooltip: context.s.uploadFromCloud,
-                size: 15,
-                onTap: () => _shareFromFiles(context, ref),
+                icon: Icons.add,
+                tooltip: context.s.addAttachmentTitle,
+                size: 16,
+                onTap: () => _add(context, ref),
               ),
               const SizedBox(width: 2),
               IconBtn(
@@ -1329,22 +1335,15 @@ class _AttachmentsSection extends ConsumerWidget {
                     style: TextStyle(
                         fontSize: DeckType.body, color: DeckPalette.sub),
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    context.s.uploadNeedsWebHint,
-                    style: TextStyle(
-                        fontSize: DeckType.caption, color: DeckPalette.faint),
-                  ),
-                  const SizedBox(height: 6),
-                  TextButton(
-                    onPressed: () => _open(context, ref),
-                    style: TextButton.styleFrom(
-                      minimumSize: const Size(0, 26),
-                      padding: EdgeInsets.zero,
-                      foregroundColor: DeckPalette.accent,
-                      textStyle: const TextStyle(fontSize: DeckType.caption),
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: DeckButton(
+                      label: context.s.addAttachmentTitle,
+                      kind: DeckButtonKind.ghost,
+                      dense: true,
+                      onTap: () => _add(context, ref),
                     ),
-                    child: Text(context.s.openCardInWeb),
                   ),
                 ],
               ),

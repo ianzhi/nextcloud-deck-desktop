@@ -172,7 +172,9 @@ abstract class DeckStrings {
   String attachmentLabel(int id);
   String attachmentSaved(String path);
   String attachmentSaveHint(String size);
-  String get uploadNeedsWebHint;
+  String get addAttachmentTitle;
+  String get uploadFromDeviceHint;
+  String get uploadFromCloudHint;
 
   // ---------------------------------------------------------------- 附件上传
   String get uploadAttachment;

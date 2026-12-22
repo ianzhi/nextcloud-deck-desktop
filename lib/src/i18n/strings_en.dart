@@ -294,9 +294,13 @@ class EnStrings extends DeckStrings {
       'This type cannot be previewed in the app ($size). Save it and open it '
       'with another app.';
   @override
-  String get uploadNeedsWebHint =>
-      'Deck can also take a file straight from this device, or you can pick a '
-      'file from your cloud on the web:';
+  String get addAttachmentTitle => 'Add attachment';
+  @override
+  String get uploadFromDeviceHint =>
+      'Upload a file from this device; the server keeps a copy';
+  @override
+  String get uploadFromCloudHint =>
+      'Reference a file already in Files, no extra copy is made';
 
   @override
   String get uploadAttachment => 'Upload file';
