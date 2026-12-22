@@ -14,6 +14,7 @@ import '../i18n/deck_strings.dart';
 import '../core/local_reminders.dart';
 import '../core/local_store.dart';
 import '../core/notification_sync.dart';
+import 'notification_inbox_state.dart';
 import '../core/server_notifications.dart';
 import 'conflicts.dart';
 import '../core/login_flow.dart';
@@ -227,9 +228,14 @@ class ServerNotificationService {
     final client = _ref.read(deckClientProvider);
     final scheduler = _ref.read(reminderSchedulerProvider);
 
+    // 通知列表按账号存；开关关了只是不同步新的，旧的那份照样能翻。
+    final inboxKey = account == null ? null : '${account.baseUrl}|${account.username}';
+    unawaited(
+        _ref.read(notificationInboxProvider.notifier).useAccount(inboxKey));
+
     final key = (account == null || client == null || !settings.serverNotifications)
         ? null
-        : '${account.baseUrl}|${account.username}';
+        : inboxKey;
     if (key == _key) return;
 
     await _sync?.stop();
@@ -246,6 +252,12 @@ class ServerNotificationService {
       client: client!,
       seenStore: PrefsSeenStore('notifications.seen.$key'),
       onNew: (fresh) => _dispatch(fresh, scheduler),
+      // 列表要的是完整一屏（含历史），系统通知只要新的那些。
+      onFeed: (items, {required firstSync}) => unawaited(
+        _ref
+            .read(notificationInboxProvider.notifier)
+            .mergeFeed(items, markRead: firstSync),
+      ),
     );
     _sync = sync;
     await sync.start();
@@ -345,6 +357,9 @@ final myDayBadgeProvider = FutureProvider<int>((ref) async {
 
 /// 「我的一天」页面是否已经打开过。没打开过就不挂它，省掉启动时的跨看板拉取。
 final myDayMountedProvider = StateProvider<bool>((ref) => false);
+
+/// 通知页有没有被打开过：没打开就不挂那一页，窄屏上免得两页的标题栏叠在一起。
+final notificationsMountedProvider = StateProvider<bool>((ref) => false);
 
 /// 「我的一天」的分组结果。日期从 [now] 算，避免跨零点后分组不刷新。
 final myDayProvider = FutureProvider<MyDay>((ref) async {
@@ -599,7 +614,7 @@ final quickAddRequestProvider = StateProvider<int>((ref) => 0);
 final addAccountRequestProvider = StateProvider<bool>((ref) => false);
 
 /// 右侧面板显示什么：看板、「我的一天」，或设置。
-enum PanelView { board, myDay, settings }
+enum PanelView { board, myDay, notifications, settings }
 
 final panelViewProvider = StateProvider<PanelView>((ref) => PanelView.board);
 

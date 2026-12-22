@@ -162,6 +162,22 @@ class EnStrings extends DeckStrings {
   String get remindersSection => 'Due reminders';
   @override
   String get serverNotificationsEnabled => 'Server notifications';
+  @override
+  String get notifications => 'Notifications';
+  @override
+  String get notificationsEmpty => 'Nothing yet';
+  @override
+  String get notificationsEmptyDetail =>
+      'Due cards, assignments and comments land here, so you can still look them up after swiping the system banner away.';
+  @override
+  String get markAllRead => 'Mark all read';
+  @override
+  String get notificationsOffHint =>
+      'Server notifications are off in Me → Appearance. Turn them on to start syncing.';
+  @override
+  String get notificationToday => 'Today';
+  @override
+  String get notificationYesterday => 'Yesterday';
   String get serverNotificationsHint =>
       'Card due dates, assignments and comments, pushed by your server. Real-time with Notify Push, otherwise checked every minute or so.';
   String get remindersHint =>

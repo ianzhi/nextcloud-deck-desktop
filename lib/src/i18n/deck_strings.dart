@@ -108,6 +108,13 @@ abstract class DeckStrings {
   String dueReminderBody(String board, String stack);
   String get remindersSection;
   String get serverNotificationsEnabled;
+  String get notifications;
+  String get notificationsEmpty;
+  String get notificationsEmptyDetail;
+  String get markAllRead;
+  String get notificationsOffHint;
+  String get notificationToday;
+  String get notificationYesterday;
   String get serverNotificationsHint;
   String get remindersHint;
   String get remindersEnabled;

@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/models.dart';
 import '../i18n/strings_scope.dart';
+import '../state/notification_inbox_state.dart';
 import '../state/providers.dart';
 import 'avatar.dart';
 import 'board_trash.dart';
@@ -85,6 +86,8 @@ class _SidebarState extends ConsumerState<Sidebar> {
           // 「我的一天」在列表上方单列一条：它是跨看板的入口，不是某块看板，
           // 混进列表里会让人以为是一块叫这个名字的看板。
           const _MyDayEntry(),
+          // 通知放在「我的一天」下面：都是跨看板的入口，和看板列表分开。
+          const _NotificationsEntry(),
           const Divider(height: 1),
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 12, 8, 6),
@@ -257,6 +260,79 @@ class _SidebarState extends ConsumerState<Sidebar> {
             const AccountSwitcher(),
           ],
         ],
+      ),
+    );
+  }
+}
+
+/// 侧栏里的「通知」：角标是没读的条数。
+class _NotificationsEntry extends ConsumerWidget {
+  const _NotificationsEntry();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final selected = ref.watch(panelViewProvider) == PanelView.notifications;
+    final unread = ref.watch(notificationUnreadProvider);
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
+      child: Material(
+        color: selected
+            ? DeckPalette.accent.withOpacity(0.12)
+            : Colors.transparent,
+        borderRadius: DeckRadius.mdAll,
+        child: InkWell(
+          borderRadius: DeckRadius.mdAll,
+          onTap: () {
+            ref.read(panelErrorProvider.notifier).state = null;
+            ref.read(panelViewProvider.notifier).state = PanelView.notifications;
+            ref.read(notificationsMountedProvider.notifier).state = true;
+            // 抽屉里点完先收起来，否则新页面被盖在遮罩下面。
+            ref.read(sidebarDrawerProvider.notifier).state = false;
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.notifications_none,
+                  size: 16,
+                  color: selected ? DeckPalette.accent : DeckPalette.sub,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    context.s.notifications,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: DeckType.body,
+                      fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                      color: selected ? DeckPalette.accent : DeckPalette.text,
+                    ),
+                  ),
+                ),
+                if (unread > 0)
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                    decoration: BoxDecoration(
+                      color: DeckPalette.accent,
+                      borderRadius: DeckRadius.xsAll,
+                    ),
+                    child: Text(
+                      unread > 99 ? '99+' : '$unread',
+                      style: TextStyle(
+                        fontSize: DeckType.micro,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

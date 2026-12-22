@@ -26,6 +26,7 @@ class NotificationSync {
     required this.client,
     required this.onNew,
     required this.seenStore,
+    this.onFeed,
     this.onSourceChanged,
     this.pollInterval = const Duration(seconds: 90),
   });
@@ -37,6 +38,12 @@ class NotificationSync {
 
   /// 已读过的通知 id，读写都由调用方持久化（换账号/重启后不重复弹）。
   final NotificationSeenStore seenStore;
+
+  /// 每次拿到完整一屏通知时回调（含首次那批历史通知），用来喂应用内列表。
+  ///
+  /// `firstSync` 为真表示这是这次启动的第一次拉取，内容都是历史通知。
+  final void Function(List<ServerNotification> items, {required bool firstSync})?
+      onFeed;
 
   /// 实时通道状态变化（真连上了 / 断了），界面可以用来显示「实时」。
   final void Function(bool live)? onSourceChanged;
@@ -119,6 +126,7 @@ class NotificationSync {
       // 第一次拉到的都是历史通知，只记账不打扰。
       final first = !_seeded;
       _seeded = true;
+      onFeed?.call(feed.items, firstSync: first);
       if (!first && fresh.isNotEmpty) onNew(fresh);
     } catch (e) {
       // 推送是锦上添花：网络抖动、服务器 500 都不该让应用出错。

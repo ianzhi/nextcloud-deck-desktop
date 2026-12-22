@@ -18,6 +18,7 @@ import 'conflict_dialog.dart';
 import 'login_view.dart';
 import 'me_view.dart';
 import 'my_day_view.dart';
+import 'notifications_view.dart';
 import 'mobile_tabs.dart';
 import 'quick_add.dart';
 import 'responsive.dart';
@@ -180,6 +181,8 @@ class DeckShell extends ConsumerWidget {
       if (next == null) return;
       // 立刻清空：同一个目标被界面重复消费会连开两次卡片。
       ref.read(notificationTapProvider.notifier).state = null;
+      // 从通知列表点进卡片时先回看板，关掉卡片才不会又落回通知页。
+      ref.read(panelViewProvider.notifier).state = PanelView.board;
       _openNotificationTarget(context, ref, next);
     });
 
@@ -240,7 +243,8 @@ class DeckShell extends ConsumerWidget {
               final index = switch (view) {
                 PanelView.board => 0,
                 PanelView.myDay => 1,
-                PanelView.settings => 2,
+                PanelView.notifications => 2,
+                PanelView.settings => 3,
               };
               final myDayMounted = ref.watch(myDayMountedProvider);
               body = _SidebarDrawerOverlay(
@@ -251,6 +255,9 @@ class DeckShell extends ConsumerWidget {
                     // 没打开过就不挂：这块一挂就会跨看板拉数据，启动时白花
                     // 一堆请求。打开过一次之后常驻，滚动位置和勾选状态不丢。
                     myDayMounted ? const MyDayView() : const SizedBox.shrink(),
+                    ref.watch(notificationsMountedProvider)
+                        ? const NotificationsView()
+                        : const SizedBox.shrink(),
                     const MeView(),
                   ].indexed)
                     IgnorePointer(
@@ -272,6 +279,8 @@ class DeckShell extends ConsumerWidget {
                 // 设置页整块让出去（它自己带返回），其余都在侧栏右边换。
                 PanelView.settings => const SettingsView(),
                 PanelView.myDay => const _WideSplit(right: MyDayView()),
+                PanelView.notifications =>
+                  const _WideSplit(right: NotificationsView()),
                 PanelView.board => const _WideSplit(right: BoardView()),
               };
             }

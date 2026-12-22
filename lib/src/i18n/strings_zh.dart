@@ -146,6 +146,21 @@ class ZhStrings extends DeckStrings {
   @override
   String get remindersSection => '到期提醒';
   @override
+  @override
+  String get notifications => '通知';
+  @override
+  String get notificationsEmpty => '还没有通知';
+  @override
+  String get notificationsEmptyDetail => '卡片到期、被指派、有人评论时，服务端会推到这里，系统通知划掉了还能回来翻。';
+  @override
+  String get markAllRead => '全部已读';
+  @override
+  String get notificationsOffHint => '「服务端通知」在「我的 → 外观」里是关着的，打开后才会同步新通知。';
+  @override
+  String get notificationToday => '今天';
+  @override
+  String get notificationYesterday => '昨天';
+  @override
   String get serverNotificationsEnabled => '服务器通知';
   String get serverNotificationsHint =>
       '卡片到期、被指派、有人评论时由服务器推给你。服务器装了 Notify Push 就是实时的，没装就每隔一分多钟查一次。';
