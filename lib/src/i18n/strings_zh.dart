@@ -267,6 +267,10 @@ class ZhStrings extends DeckStrings {
   @override
   String attachmentLabel(int id) => '附件 #$id';
   @override
+  String attachmentSaved(String path) => '已保存到 $path';
+  @override
+  String attachmentSaveHint(String size) => '这个类型没法就地预览（$size）。保存到本机后可以用别的应用打开。';
+  @override
   String get uploadNeedsWebHint => '也可以直接在网页端从网盘里挑文件：';
 
   @override

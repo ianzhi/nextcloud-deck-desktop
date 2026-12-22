@@ -170,6 +170,8 @@ abstract class DeckStrings {
   String get deleteCommentDetail;
   String get deleteCommentPendingDetail;
   String attachmentLabel(int id);
+  String attachmentSaved(String path);
+  String attachmentSaveHint(String size);
   String get uploadNeedsWebHint;
 
   // ---------------------------------------------------------------- 附件上传

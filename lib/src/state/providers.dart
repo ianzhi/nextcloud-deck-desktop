@@ -1589,6 +1589,8 @@ class DeckActions {
     }
     try {
       await client.uploadAttachment(
+        boardId: board.id,
+        stackId: card.stackId,
         cardId: card.id,
         fileName: fileName,
         bytes: bytes,

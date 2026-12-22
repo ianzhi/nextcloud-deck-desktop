@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 
@@ -483,6 +484,36 @@ class DeckClient {
     );
   }
 
+  /// 取附件内容（预览 / 下载用）。
+  ///
+  /// 只能走 **v1.1** 的 `display`：它对 `file` 类型（网盘分享挂上来的）也能
+  /// 直接吐字节；老的 `/cards/{id}/attachment/{id}` 对这类附件是 403。
+  /// 系统浏览器没有应用密码，所以这里必须自己带认证把字节拉回来。
+  Future<Uint8List> downloadAttachment({
+    required int boardId,
+    required int stackId,
+    required int cardId,
+    required int attachmentId,
+    String type = 'deck_file',
+  }) async {
+    try {
+      final res = await _dio.get<List<int>>(
+        _url(
+          '/boards/$boardId/stacks/$stackId/cards/$cardId/attachments/'
+          '$type/$attachmentId',
+          v11: true,
+        ),
+        options: Options(responseType: ResponseType.bytes),
+      );
+      return Uint8List.fromList(res.data ?? const <int>[]);
+    } on DioException catch (e) {
+      if (_isOffline(e)) {
+        throw DeckException(DeckStrings.current.errorNeedsNetwork);
+      }
+      throw _mapError(e);
+    }
+  }
+
   /// 看板成员列表：卡片的负责人只能是这块板上的人。
   Future<List<DeckBoardParticipant>> fetchParticipants(int boardId) async {
     final data = await _get('/boards/$boardId/participants');
@@ -518,10 +549,16 @@ class DeckClient {
     );
   }
 
-  /// 上传附件。走 OCS 组的 `POST /cards/{id}/attachments`（multipart），
-  /// 和列表同一个前缀；服务器返回里有时是裸对象、有时包一层 `attachment`，
-  /// 两种都认。附件不走离线队列：文件内容塞不进队列，断网时直接报错更清楚。
+  /// 上传附件。
+  ///
+  /// 走 **v1.1** 的 `POST /boards/{b}/stacks/{s}/cards/{c}/attachments`：
+  /// 老的 `/cards/{id}/attachments` 在 Deck 1.19 上已经没有 POST 路由
+  /// （返回 405），v1.1 这条路能正常落到 `attachment_api_v11#create`。
+  /// 服务器返回里有时是裸对象、有时包一层 `attachment`，两种都认。
+  /// 附件不走离线队列：文件内容塞不进队列，断网时直接报错更清楚。
   Future<DeckAttachment> uploadAttachment({
+    required int boardId,
+    required int stackId,
     required int cardId,
     required String fileName,
     required List<int> bytes,
@@ -533,7 +570,10 @@ class DeckClient {
     });
     try {
       final res = await _dio.post<dynamic>(
-        _ocs('/cards/$cardId/attachments'),
+        _url(
+          '/boards/$boardId/stacks/$stackId/cards/$cardId/attachments',
+          v11: true,
+        ),
         data: form,
       );
       final data = _unwrapOcs(res.data);

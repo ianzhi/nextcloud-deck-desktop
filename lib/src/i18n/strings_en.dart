@@ -288,6 +288,12 @@ class EnStrings extends DeckStrings {
   @override
   String attachmentLabel(int id) => 'File #$id';
   @override
+  String attachmentSaved(String path) => 'Saved to $path';
+  @override
+  String attachmentSaveHint(String size) =>
+      'This type cannot be previewed in the app ($size). Save it and open it '
+      'with another app.';
+  @override
   String get uploadNeedsWebHint =>
       'Deck can also take a file straight from this device, or you can pick a '
       'file from your cloud on the web:';

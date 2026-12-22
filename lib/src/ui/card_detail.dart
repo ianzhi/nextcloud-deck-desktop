@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../core/models.dart';
 import '../i18n/strings_scope.dart';
 import '../state/providers.dart';
+import 'attachment_preview.dart';
 import 'dialogs.dart';
 import 'files_picker.dart';
 import 'mobile_title_bar.dart';
@@ -1350,7 +1351,18 @@ class _AttachmentsSection extends ConsumerWidget {
             )
           else
             for (final attachment in items)
-              Container(
+              // 整行可点：图片、文本就地预览，其它类型落盘后提示路径。
+              // 附件要带认证去取字节，系统浏览器拿不到，只能应用自己拉。
+              InkWell(
+                borderRadius: DeckRadius.smAll,
+                onTap: () => showAttachmentPreview(
+                  context,
+                  ref,
+                  board: board,
+                  card: card,
+                  attachment: attachment,
+                ),
+                child: Container(
                 margin: const EdgeInsets.only(bottom: 6),
                 padding: const EdgeInsets.fromLTRB(9, 7, 4, 7),
                 decoration: BoxDecoration(
@@ -1409,6 +1421,7 @@ class _AttachmentsSection extends ConsumerWidget {
                       onTap: () => _delete(context, ref, attachment),
                     ),
                   ],
+                ),
                 ),
               ),
         ],
