@@ -270,6 +270,12 @@ const server = createServer(async (req, res) => {
     });
   }
 
+  // --- Deck API v1.1：附件列表（空列表就够界面走通空状态） ---
+  const api11 = path.match(
+    /^\/index\.php\/apps\/deck\/api\/v1\.1\/boards\/\d+\/stacks\/\d+\/cards\/\d+\/attachments$/,
+  );
+  if (api11 && method === 'GET') return json(res, 200, []);
+
   // --- Deck API ---
   const api = path.match(/^\/index\.php\/apps\/deck\/api\/v1\.0(\/.*)$/);
   if (!api) {
