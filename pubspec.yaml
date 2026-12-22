@@ -27,6 +27,8 @@ dependencies:
   shared_preferences: ^2.2.2
   # 跳转网页编辑
   url_launcher: ^6.2.6
+  # 服务器实时推送：Notify Push 的 WebSocket（纯 Dart，无平台代码）。
+  web_socket_channel: ^3.0.3
   # 日期格式化
   intl: ^0.19.0
   # 更新包校验

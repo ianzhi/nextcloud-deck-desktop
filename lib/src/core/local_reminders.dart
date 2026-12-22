@@ -80,6 +80,23 @@ class LocalReminderScheduler implements ReminderScheduler {
   static const _channelName = '到期提醒';
   static const _channelDescription = '卡片到期日的本地提醒';
 
+  /// 服务端通知走另一个渠道：用户可以在系统设置里单独关掉"动态"，而不
+  /// 连带把到期提醒一起关掉。
+  static const _pushChannelId = 'deck_server_activity';
+  static const _pushChannelName = 'Deck 动态';
+
+  static const _pushDetails = NotificationDetails(
+    android: AndroidNotificationDetails(
+      _pushChannelId,
+      _pushChannelName,
+      channelDescription: '卡片到期、被指派、有人评论等服务器通知',
+      importance: Importance.high,
+      priority: Priority.high,
+    ),
+    macOS: DarwinNotificationDetails(),
+    linux: LinuxNotificationDetails(),
+  );
+
   static const _details = NotificationDetails(
     android: AndroidNotificationDetails(
       _channelId,
@@ -165,6 +182,22 @@ class LocalReminderScheduler implements ReminderScheduler {
             .encode(),
       );
     }
+  }
+
+  @override
+  Future<void> showNow({
+    required int id,
+    required String title,
+    String body = '',
+    int? boardId,
+    int? cardId,
+  }) async {
+    await _ensureInit();
+    final payload = (boardId != null && cardId != null)
+        ? NotificationTarget(boardId: boardId, cardId: cardId).encode()
+        : null;
+    await _plugin.show(id, title, body.isEmpty ? null : body, _pushDetails,
+        payload: payload);
   }
 
   @override

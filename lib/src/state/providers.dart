@@ -5,6 +5,7 @@ import 'dart:async';
 
 import 'package:app_kernel/app_kernel.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/config.dart';
 import '../di/deck_kernel.dart';
@@ -12,6 +13,8 @@ import '../core/deck_client.dart';
 import '../i18n/deck_strings.dart';
 import '../core/local_reminders.dart';
 import '../core/local_store.dart';
+import '../core/notification_sync.dart';
+import '../core/server_notifications.dart';
 import 'conflicts.dart';
 import '../core/login_flow.dart';
 import '../core/models.dart';
@@ -174,6 +177,106 @@ class DueReminderService {
 final dueReminderServiceProvider = Provider<DueReminderService>((ref) {
   final service = DueReminderService(ref);
   ref.onDispose(service.dispose);
+  return service;
+});
+
+/// 已弹过的服务端通知 id：按「服务器 + 账号」分开存，切账号不会互相串。
+///
+/// 存在 SharedPreferences 里而不是配置里：它是一次性的去重账本，丢了最多
+/// 重弹一次，不值得进配置结构、更不该跟着配置一起被导出。
+class PrefsSeenStore implements NotificationSeenStore {
+  PrefsSeenStore(this.key);
+
+  final String key;
+
+  @override
+  Future<Set<int>> load() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getStringList(key) ?? const <String>[];
+    return {
+      for (final item in raw)
+        if (int.tryParse(item) != null) int.parse(item),
+    };
+  }
+
+  @override
+  Future<void> save(Set<int> ids) async {
+    final prefs = await SharedPreferences.getInstance();
+    final sorted = ids.toList()..sort();
+    await prefs.setStringList(key, sorted.map((e) => '$e').toList());
+  }
+}
+
+/// 服务端通知（Nextcloud notifications）→ 系统通知。
+///
+/// 长连接优先、轮询兜底；开关在「我的 → 外观」里。
+class ServerNotificationService {
+  ServerNotificationService(this._ref);
+
+  final Ref _ref;
+  NotificationSync? _sync;
+  String? _key;
+
+  bool get live => _sync?.live ?? false;
+
+  /// 按当前账号重建。重复调用是安全的：配置没变就直接返回。
+  Future<void> restart() async {
+    final account = _ref.read(activeAccountProvider);
+    final settings = await _ref.read(settingsProvider.future);
+    final client = _ref.read(deckClientProvider);
+    final scheduler = _ref.read(reminderSchedulerProvider);
+
+    final key = (account == null || client == null || !settings.serverNotifications)
+        ? null
+        : '${account.baseUrl}|${account.username}';
+    if (key == _key) return;
+
+    await _sync?.stop();
+    _sync = null;
+    _key = key;
+    if (key == null || scheduler == null) return;
+
+    if (!await scheduler.requestPermission()) {
+      // 用户不给通知权限，就别开长连接白耗电。
+      return;
+    }
+
+    final sync = NotificationSync(
+      client: client!,
+      seenStore: PrefsSeenStore('notifications.seen.$key'),
+      onNew: (fresh) => _dispatch(fresh, scheduler),
+    );
+    _sync = sync;
+    await sync.start();
+  }
+
+  Future<void> _dispatch(
+      List<ServerNotification> fresh, ReminderScheduler scheduler) async {
+    for (final n in fresh) {
+      // 卡片链接解析出来才带跳转目标：点开就是那张卡，不用用户自己找。
+      final target = cardLinkTarget(n.link);
+      await scheduler.showNow(
+        // 通知 id 是服务器全局自增的小整数，和到期提醒用的卡片 id 不在一个
+        // 量级；取负数再加一层保险，两边永远不会互相覆盖。
+        id: -n.id,
+        title: notificationTitleOf(n),
+        body: notificationBodyOf(n),
+        boardId: target?.$1,
+        cardId: target?.$2,
+      );
+    }
+  }
+
+  /// 用户手动刷新、或刚切完账号：立刻补拉一次。
+  Future<void> refreshNow() async => _sync?.poll();
+
+  Future<void> dispose() async => _sync?.stop();
+}
+
+final serverNotificationServiceProvider =
+    Provider<ServerNotificationService>((ref) {
+  final service = ServerNotificationService(ref);
+  ref.onDispose(() => unawaited(service.dispose()));
   return service;
 });
 
@@ -821,6 +924,23 @@ class AccountActions {
       return false;
     }
     await _ref.read(dueReminderServiceProvider).sync();
+    return true;
+  }
+
+  /// 服务器通知开关。打开时申请权限并立刻起一次同步；拒绝就回滚成关。
+  Future<bool> setServerNotifications(bool enabled) async {
+    final settings = await _load();
+    if (settings.serverNotifications == enabled) return true;
+    await _save(settings.copyWith(serverNotifications: enabled));
+    final scheduler = _ref.read(reminderSchedulerProvider);
+    if (enabled) {
+      final granted = await scheduler?.requestPermission() ?? false;
+      if (!granted) {
+        await _save(settings.copyWith(serverNotifications: false));
+        return false;
+      }
+    }
+    await _ref.read(serverNotificationServiceProvider).restart();
     return true;
   }
 

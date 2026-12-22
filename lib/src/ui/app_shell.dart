@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Ian Zhi
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -172,6 +174,12 @@ class DeckShell extends ConsumerWidget {
         return;
       }
       ref.read(dueReminderServiceProvider).scheduleSync();
+    });
+
+    // 切账号、改开关都会让 settings 变一次：通知同步跟着重建。
+    ref.listen(settingsProvider, (previous, next) {
+      if (!next.hasValue) return;
+      unawaited(ref.read(serverNotificationServiceProvider).restart());
     });
 
     ref.listen<int>(quickAddRequestProvider, (previous, next) {

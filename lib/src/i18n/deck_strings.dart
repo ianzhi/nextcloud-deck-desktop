@@ -107,6 +107,8 @@ abstract class DeckStrings {
   String deletedAt(String when);
   String dueReminderBody(String board, String stack);
   String get remindersSection;
+  String get serverNotificationsEnabled;
+  String get serverNotificationsHint;
   String get remindersHint;
   String get remindersEnabled;
   String get remindersDenied;

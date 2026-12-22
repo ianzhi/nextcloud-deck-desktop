@@ -77,4 +77,16 @@ abstract class ReminderScheduler {
 
   /// 清掉所有已排的提醒（关掉开关、退出登录时用）。
   Future<void> cancelAll();
+
+  /// 立刻弹一条通知（服务端推送的事件走这里，不排期）。
+  ///
+  /// [id] 由调用方给：同一条服务端通知重复弹时用同一个 id 覆盖，而不是堆
+  /// 一屏。带了 [boardId] / [cardId] 的，点开直接进那张卡片。
+  Future<void> showNow({
+    required int id,
+    required String title,
+    String body = '',
+    int? boardId,
+    int? cardId,
+  });
 }

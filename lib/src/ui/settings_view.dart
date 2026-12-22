@@ -280,6 +280,38 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                       ),
                     ],
                   ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          context.s.serverNotificationsEnabled,
+                          style: TextStyle(
+                              fontSize: DeckType.body, color: DeckPalette.text),
+                        ),
+                      ),
+                      Switch.adaptive(
+                        value: settings?.serverNotifications ?? true,
+                        onChanged: (enabled) async {
+                          final ok = await ref
+                              .read(accountActionsProvider)
+                              .setServerNotifications(enabled);
+                          if (ok || !enabled || !context.mounted) return;
+                          ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+                            SnackBar(content: Text(context.s.remindersDenied)),
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    context.s.serverNotificationsHint,
+                    style: TextStyle(
+                        fontSize: DeckType.caption,
+                        color: DeckPalette.faint,
+                        height: 1.55),
+                  ),
                 ],
               ),
               DeckSection(

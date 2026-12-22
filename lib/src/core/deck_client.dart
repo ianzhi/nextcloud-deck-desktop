@@ -11,6 +11,7 @@ import '../i18n/deck_strings.dart';
 import 'app_identity.dart';
 import 'local_store.dart';
 import 'models.dart';
+import 'server_notifications.dart';
 
 /// Deck API 统一异常。UI 直接展示 [message] 即可。
 class DeckException implements Exception {
@@ -38,6 +39,14 @@ class DeckOfflineException extends DeckException {
 
   /// 被拦下来的那次请求，网络恢复后原样重放。
   final PendingOp op;
+}
+
+/// `notify_push` 暴露的两个端点，原样取自 capabilities。
+class PushEndpoints {
+  const PushEndpoints({required this.websocket, required this.preAuth});
+
+  final String websocket;
+  final String preAuth;
 }
 
 /// Nextcloud Deck REST 客户端（API v1.0），覆盖看板 / 列 / 卡片三层增删改查。
@@ -168,6 +177,84 @@ class DeckClient {
     } catch (_) {
       return null;
     }
+  }
+
+  // ------------------------------------------------------- 通知与推送
+
+  /// 我这台服务器支持哪些推送能力。
+  ///
+  /// `notify_push` 是 Nextcloud 的官方推送前端（WebSocket + redis）；没装
+  /// 这玩意的实例在 capabilities 里根本不会出现这一项，那就只能轮询。
+  Future<PushEndpoints?> fetchPushEndpoints() async {
+    try {
+      final resp = await _dio.get<dynamic>(
+        '$baseUrl/ocs/v2.php/cloud/capabilities',
+        queryParameters: {'format': 'json'},
+      );
+      final data = _unwrapOcs(resp.data);
+      final caps = data is Map ? data['capabilities'] : null;
+      final push = caps is Map ? caps['notify_push'] : null;
+      if (push is! Map) return null;
+      final endpoints = push['endpoints'];
+      if (endpoints is! Map) return null;
+      final ws = (endpoints['websocket'] ?? endpoints['webSocket'] ?? '')
+          .toString()
+          .trim();
+      final preAuth = (endpoints['pre_auth'] ?? endpoints['preAuth'] ?? '')
+          .toString()
+          .trim();
+      if (ws.isEmpty || preAuth.isEmpty) return null;
+      return PushEndpoints(websocket: ws, preAuth: preAuth);
+    } catch (_) {
+      // 能力查询失败不该影响任何主流程，当成「没有推送」。
+      return null;
+    }
+  }
+
+  /// 换一个一次性 token 用于 WebSocket 握手。
+  Future<String?> requestPushToken(String preAuthUrl) async {
+    try {
+      final resp = await _dio.post<dynamic>(
+        preAuthUrl,
+        options: Options(
+          responseType: ResponseType.plain,
+          contentType: Headers.textPlainContentType,
+        ),
+      );
+      final text = '${resp.data ?? ''}'.trim();
+      return text.isEmpty ? null : text;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// 拉一遍服务端通知。带 [etag] 时服务器没有新东西会回 304，几乎不花流量。
+  ///
+  /// 注意客户端全局把 4xx 当异常，所以这里单独放开 304。
+  Future<NotificationFeed> fetchNotifications({String? etag}) async {
+    final resp = await _dio.get<dynamic>(
+      '$baseUrl/ocs/v2.php/apps/notifications/api/v2/notifications',
+      queryParameters: {'format': 'json'},
+      options: Options(
+        headers: etag == null ? null : {'If-None-Match': etag},
+        validateStatus: (status) =>
+            status != null && (status < 400 || status == 304),
+      ),
+    );
+    final newEtag = resp.headers.value('etag');
+    if (resp.statusCode == 304) {
+      return NotificationFeed(etag: newEtag ?? etag, notModified: true);
+    }
+    final data = _unwrapOcs(resp.data);
+    final items = <ServerNotification>[];
+    if (data is List) {
+      for (final raw in data) {
+        if (raw is Map) {
+          items.add(ServerNotification.fromJson(Map<String, dynamic>.from(raw)));
+        }
+      }
+    }
+    return NotificationFeed(items: items, etag: newEtag);
   }
 
   // ---------------------------------------------------------------- 看板

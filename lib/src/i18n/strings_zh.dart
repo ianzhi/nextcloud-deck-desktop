@@ -146,6 +146,9 @@ class ZhStrings extends DeckStrings {
   @override
   String get remindersSection => '到期提醒';
   @override
+  String get serverNotificationsEnabled => '服务器通知';
+  String get serverNotificationsHint =>
+      '卡片到期、被指派、有人评论时由服务器推给你。服务器装了 Notify Push 就是实时的，没装就每隔一分多钟查一次。';
   String get remindersHint => '在卡片到期日发本地通知；只选了日期的卡片在当天 9:00 提醒。';
   @override
   String get remindersEnabled => '开启到期提醒';

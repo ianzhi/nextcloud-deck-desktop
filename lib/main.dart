@@ -76,6 +76,8 @@ Future<void> main() async {
   // 上次退出前没发出去的写操作，启动后补发一次（网络不通就留着）。
   if (initial.hasAccounts) {
     unawaited(container.read(syncControllerProvider.notifier).flush());
+    // 服务器通知：有 notify_push 就走长连接，没有就定时轮询。
+    unawaited(container.read(serverNotificationServiceProvider).restart());
   }
 }
 

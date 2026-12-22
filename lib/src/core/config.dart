@@ -212,6 +212,7 @@ class DeckSettings {
     this.textSize = DeckTextSize.system,
     this.accent = DeckAccent.blue,
     this.dueReminders = true,
+    this.serverNotifications = true,
   });
 
   final List<DeckAccount> accounts;
@@ -232,6 +233,10 @@ class DeckSettings {
   /// 到期提醒（本地通知）开关。默认开，用户拒绝系统权限时由界面关掉。
   final bool dueReminders;
 
+  /// 服务器通知开关：把 Nextcloud 的 notifications（卡片到期、被指派、
+  /// 被评论……）弹成系统通知。没有 notify_push 的实例退回轮询。
+  final bool serverNotifications;
+
   bool get hasAccounts => accounts.isNotEmpty;
 
   @override
@@ -244,6 +249,7 @@ class DeckSettings {
           textSize == other.textSize &&
           accent == other.accent &&
           dueReminders == other.dueReminders &&
+          serverNotifications == other.serverNotifications &&
           _listEquals(accounts, other.accounts);
 
   @override
@@ -254,6 +260,7 @@ class DeckSettings {
       textSize,
       accent,
       dueReminders,
+      serverNotifications,
       Object.hashAll(accounts));
 
   /// 当前账号；activeAccountId 失效时退回第一个，避免界面空掉。
@@ -273,6 +280,7 @@ class DeckSettings {
     DeckTextSize? textSize,
     DeckAccent? accent,
     bool? dueReminders,
+    bool? serverNotifications,
   }) =>
       DeckSettings(
         accounts: accounts ?? this.accounts,
@@ -282,6 +290,7 @@ class DeckSettings {
         textSize: textSize ?? this.textSize,
         accent: accent ?? this.accent,
         dueReminders: dueReminders ?? this.dueReminders,
+        serverNotifications: serverNotifications ?? this.serverNotifications,
       );
 
   /// 同 id 则替换，否则追加。
@@ -305,6 +314,7 @@ class DeckSettings {
       textSize: textSize,
       accent: accent,
       dueReminders: dueReminders,
+      serverNotifications: serverNotifications,
     );
   }
 
@@ -322,6 +332,7 @@ class DeckSettings {
       textSize: textSize,
       accent: accent,
       dueReminders: dueReminders,
+      serverNotifications: serverNotifications,
     );
   }
 
@@ -335,6 +346,7 @@ class DeckSettings {
         'textSize': textSize.id,
         'accent': accent.id,
         'dueReminders': dueReminders,
+        'serverNotifications': serverNotifications,
       };
 
   factory DeckSettings.fromJson(Map<String, dynamic> json) {
@@ -355,6 +367,7 @@ class DeckSettings {
       textSize: DeckTextSize.fromId(json['textSize'] as String?),
       accent: DeckAccent.fromId(json['accent'] as String?),
       dueReminders: json['dueReminders'] as bool? ?? true,
+      serverNotifications: json['serverNotifications'] as bool? ?? true,
     );
   }
 }
