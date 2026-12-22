@@ -608,7 +608,7 @@ final panelViewProvider = StateProvider<PanelView>((ref) => PanelView.board);
 final sidebarDrawerProvider = StateProvider<bool>((ref) => false);
 
 /// 看板的两种看法：列视图（原来的看板）与到期视图（按时限归组）。
-enum BoardViewMode { columns, due }
+enum BoardViewMode { columns, due, timeline }
 
 final boardViewModeProvider =
     StateProvider<BoardViewMode>((ref) => BoardViewMode.columns);

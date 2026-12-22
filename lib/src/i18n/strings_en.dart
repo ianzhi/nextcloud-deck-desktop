@@ -178,6 +178,8 @@ class EnStrings extends DeckStrings {
   @override
   String get viewDue => 'Due';
   @override
+  String get viewTimeline => 'Timeline';
+  @override
   String get filterLabels => 'Labels';
   @override
   String get filterAssignees => 'Assignees';
@@ -197,6 +199,16 @@ class EnStrings extends DeckStrings {
   String get dueNoDate => 'No due date';
   @override
   String get dueEmpty => 'No cards match the filters.';
+  @override
+  String get timelineEmpty => 'Nothing has a due date yet.';
+  @override
+  String get timelineUnscheduled => 'No due date';
+  @override
+  String get timelineToday => 'Today';
+  @override
+  String get timelineOverdueLane => 'Overdue';
+  @override
+  @override
   @override
   String get searchHint => 'Search titles and descriptions';
   @override

@@ -73,4 +73,34 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.getTopLeft(find.byType(Sidebar)).dx, lessThan(0));
   });
+
+  testWidgets('从「我的一天」点看板能切回看板面板', (tester) async {
+    final c = await pumpShell(tester);
+
+    // 抽屉 → 我的一天。
+    await tester.tap(find.descendant(
+      of: find.byType(MobileTitleBar),
+      matching: find.byIcon(Icons.menu),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('我的一天'));
+    // 这一页会挂着加载态（这里没有真客户端），不能用 pumpAndSettle 等静止。
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(c.read(panelViewProvider), PanelView.myDay);
+
+    // 再开抽屉点看板：面板必须跟着回去，否则看起来就是卡死在这一页。
+    // 隐藏页的按钮不可点，这里直接把抽屉掀开，验的是「点看板」这一段。
+    c.read(sidebarDrawerProvider.notifier).state = true;
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.descendant(
+      of: find.byType(Sidebar),
+      matching: find.text('移动端看板'),
+    ));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(c.read(panelViewProvider), PanelView.board);
+  });
 }

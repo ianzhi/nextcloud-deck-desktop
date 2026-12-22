@@ -115,6 +115,7 @@ abstract class DeckStrings {
   String get searchTitle;
   String get viewColumns;
   String get viewDue;
+  String get viewTimeline;
   String get filterLabels;
   String get filterAssignees;
   String get filterClear;
@@ -125,6 +126,10 @@ abstract class DeckStrings {
   String get dueLater;
   String get dueNoDate;
   String get dueEmpty;
+  String get timelineEmpty;
+  String get timelineUnscheduled;
+  String get timelineToday;
+  String get timelineOverdueLane;
   String get searchHint;
   String get searchEmptyHint;
   String get searchNoResults;

@@ -437,6 +437,9 @@ class _BoardTile extends ConsumerWidget {
         child: InkWell(
           borderRadius: DeckRadius.smAll,
           onTap: () {
+            // 点看板有两个含义：选中它，并且回到看板面板。只改 id 不切面板的话，
+            // 停在「我的一天」上点看板会毫无反应，看起来就像卡死在那一页。
+            ref.read(panelViewProvider.notifier).state = PanelView.board;
             ref.read(deckActionsProvider).selectBoard(board.id);
             // 手机上选完看板就把抽屉收起来，别挡着列。
             ref.read(sidebarDrawerProvider.notifier).state = false;

@@ -16,6 +16,7 @@ import '../state/providers.dart';
 import 'board_filters.dart';
 import 'card_detail.dart';
 import 'due_view.dart';
+import 'timeline_view.dart';
 import 'dialogs.dart';
 import 'search_sheet.dart';
 import 'mobile_title_bar.dart';
@@ -146,17 +147,10 @@ class _BoardBody extends ConsumerWidget {
             ),
             actions: [
               TitleBarAction(
-                icon: ref.watch(boardViewModeProvider) == BoardViewMode.due
-                    ? Icons.view_column_outlined
-                    : Icons.event_note_outlined,
-                tooltip: ref.watch(boardViewModeProvider) == BoardViewMode.due
-                    ? context.s.viewColumns
-                    : context.s.viewDue,
+                icon: _modeIcon(ref.watch(boardViewModeProvider)),
+                tooltip: _modeTooltip(context, ref.watch(boardViewModeProvider)),
                 onTap: () {
-                  final next =
-                      ref.read(boardViewModeProvider) == BoardViewMode.due
-                          ? BoardViewMode.columns
-                          : BoardViewMode.due;
+                  final next = _nextMode(ref.read(boardViewModeProvider));
                   ref.read(boardViewModeProvider.notifier).state = next;
                 },
               ),
@@ -188,12 +182,13 @@ class _BoardBody extends ConsumerWidget {
             ],
           ),
           const _SyncBar(),
-          if (ref.watch(boardViewModeProvider) == BoardViewMode.columns)
+          if (ref.watch(boardViewModeProvider) != BoardViewMode.due)
             BoardFilterBar(board: board),
           Expanded(
-            child: ref.watch(boardViewModeProvider) == BoardViewMode.due
-                ? DueView(board: board)
-                : stacks.isEmpty
+            child: switch (ref.watch(boardViewModeProvider)) {
+              BoardViewMode.due => DueView(board: board),
+              BoardViewMode.timeline => TimelineView(board: board),
+              BoardViewMode.columns => stacks.isEmpty
                     ? EmptyHint(
                         icon: Icons.view_column_outlined,
                         title: context.s.noStacks,
@@ -204,7 +199,8 @@ class _BoardBody extends ConsumerWidget {
                           onTap: () => _newStack(context, ref, board),
                         ),
                       )
-                    : _StackRail(board: board),
+                  : _StackRail(board: board),
+            },
           ),
           if (selectedCards.isNotEmpty) _SelectionBar(board: board),
         ],
@@ -262,17 +258,10 @@ class _BoardBody extends ConsumerWidget {
               ],
               const Spacer(),
               IconBtn(
-                icon: ref.watch(boardViewModeProvider) == BoardViewMode.due
-                    ? Icons.view_column_outlined
-                    : Icons.event_note_outlined,
-                tooltip: ref.watch(boardViewModeProvider) == BoardViewMode.due
-                    ? context.s.viewColumns
-                    : context.s.viewDue,
+                icon: _modeIcon(ref.watch(boardViewModeProvider)),
+                tooltip: _modeTooltip(context, ref.watch(boardViewModeProvider)),
                 onTap: () {
-                  final next =
-                      ref.read(boardViewModeProvider) == BoardViewMode.due
-                          ? BoardViewMode.columns
-                          : BoardViewMode.due;
+                  final next = _nextMode(ref.read(boardViewModeProvider));
                   ref.read(boardViewModeProvider.notifier).state = next;
                 },
               ),
@@ -308,12 +297,13 @@ class _BoardBody extends ConsumerWidget {
         ),
         const Divider(height: 1),
         const _SyncBar(),
-        if (ref.watch(boardViewModeProvider) == BoardViewMode.columns)
+        if (ref.watch(boardViewModeProvider) != BoardViewMode.due)
           BoardFilterBar(board: board),
         Expanded(
-          child: ref.watch(boardViewModeProvider) == BoardViewMode.due
-              ? DueView(board: board)
-              : stacks.isEmpty
+          child: switch (ref.watch(boardViewModeProvider)) {
+            BoardViewMode.due => DueView(board: board),
+            BoardViewMode.timeline => TimelineView(board: board),
+            BoardViewMode.columns => stacks.isEmpty
                   ? EmptyHint(
                       icon: Icons.view_column_outlined,
                       title: context.s.noStacks,
@@ -324,7 +314,8 @@ class _BoardBody extends ConsumerWidget {
                         onTap: () => _newStack(context, ref, board),
                       ),
                     )
-                  : _StackRail(board: board),
+                : _StackRail(board: board),
+          },
         ),
         if (selectedCards.isNotEmpty) _SelectionBar(board: board),
       ],
@@ -1720,5 +1711,40 @@ class _SelectionBar extends ConsumerWidget {
         ],
       ),
     );
+  }
+}
+
+
+IconData _modeIcon(BoardViewMode mode) {
+  switch (mode) {
+    case BoardViewMode.columns:
+      return Icons.view_column_outlined;
+    case BoardViewMode.due:
+      return Icons.event_note_outlined;
+    case BoardViewMode.timeline:
+      return Icons.timeline_outlined;
+  }
+}
+
+String _modeTooltip(BuildContext context, BoardViewMode mode) {
+  switch (mode) {
+    case BoardViewMode.columns:
+      return context.s.viewColumns;
+    case BoardViewMode.due:
+      return context.s.viewDue;
+    case BoardViewMode.timeline:
+      return context.s.viewTimeline;
+  }
+}
+
+/// 三种视图轮换：看板 → 到期 → 时间线 → 看板。
+BoardViewMode _nextMode(BoardViewMode mode) {
+  switch (mode) {
+    case BoardViewMode.columns:
+      return BoardViewMode.due;
+    case BoardViewMode.due:
+      return BoardViewMode.timeline;
+    case BoardViewMode.timeline:
+      return BoardViewMode.columns;
   }
 }

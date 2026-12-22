@@ -161,6 +161,8 @@ class ZhStrings extends DeckStrings {
   @override
   String get viewDue => '到期';
   @override
+  String get viewTimeline => '时间线';
+  @override
   String get filterLabels => '标签';
   @override
   String get filterAssignees => '负责人';
@@ -180,6 +182,16 @@ class ZhStrings extends DeckStrings {
   String get dueNoDate => '没有到期日';
   @override
   String get dueEmpty => '没有符合条件的卡片。';
+  @override
+  String get timelineEmpty => '还没有到期日，排不进时间线。';
+  @override
+  String get timelineUnscheduled => '没有到期日';
+  @override
+  String get timelineToday => '今天';
+  @override
+  String get timelineOverdueLane => '逾期';
+  @override
+  @override
   @override
   String get searchHint => '搜索标题和描述';
   @override
