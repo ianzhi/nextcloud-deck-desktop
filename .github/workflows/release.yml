@@ -146,7 +146,23 @@ jobs:
       - name: 依赖
         run: flutter pub get
 
+      # 正式签名：把仓库 secrets 里的 keystore 落盘，再用环境变量交给 Gradle。
+      # 没有配 secrets 时这里跳过，Gradle 会退回 debug 签名（能在 Actions 里看到警告）。
+      - name: 准备签名材料
+        env:
+          KEYSTORE_BASE64: ${{ secrets.DECK_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          # 没配 secret 时直接跳过，下面的构建会用 debug 签名。
+          [ -n "$KEYSTORE_BASE64" ] || { echo "未配置 DECK_KEYSTORE_BASE64，跳过"; exit 0; }
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/deck-release.jks"
+
       - name: 构建 APK
+        env:
+          DECK_KEYSTORE_FILE: ${{ secrets.DECK_KEYSTORE_BASE64 != '' && format('{0}/deck-release.jks', runner.temp) || '' }}
+          DECK_KEYSTORE_PASSWORD: ${{ secrets.DECK_KEYSTORE_PASSWORD }}
+          DECK_KEY_ALIAS: ${{ secrets.DECK_KEY_ALIAS }}
+          DECK_KEY_PASSWORD: ${{ secrets.DECK_KEY_PASSWORD }}
         run: flutter build apk --release
 
       - name: 改名 + 校验和
@@ -171,7 +187,7 @@ jobs:
             **Deck Desktop ${{ needs.prepare.outputs.version }}** · macOS 与 Android
 
             - macOS：下载 `.dmg`，把 `Deck Desktop.app` 拖进「应用程序」。未做 Apple 公证，首次打开请右键 →「打开」。
-            - Android：下载 `.apk` 直接安装（Android 5.0+）。APK 为调试签名，可侧载，不可上架 Google Play。
+            - Android：下载 `.apk` 直接安装（Android 5.0+）。正式签名版可直接覆盖升级；换签名安装需先卸载旧版（本地数据会清空）。
 
             校验：`shasum -a 256 -c <文件名>.sha256`
           files: |

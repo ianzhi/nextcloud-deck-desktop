@@ -1,0 +1,6 @@
+# 本地正式签名配置：复制成 android/key.properties 后填自己的值（该文件不入库）。
+# 路径建议写绝对路径，避免依赖 Gradle 的工作目录。
+storeFile=/Users/you/.deck-signing/deck-release.jks
+storePassword=换成你自己的密码
+keyAlias=deck
+keyPassword=换成你自己的密码

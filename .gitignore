@@ -37,6 +37,11 @@ app.*.symbols
 # Obfuscation related
 app.*.map.json
 
+# 正式签名材料：私钥与口令绝不入库
+android/key.properties
+*.jks
+*.keystore
+
 # Android Studio will place build artifacts here
 /android/app/debug
 /android/app/profile

@@ -23,6 +23,29 @@ if (flutterVersionName == null) {
     flutterVersionName = "1.0"
 }
 
+// 正式签名：优先读 android/key.properties（本地文件，不入库），
+// 没有就退到环境变量（CI 里由 secrets 注入），两者都没有才算「没配签名」。
+def signingFile = new Properties()
+def signingFileHandle = rootProject.file("key.properties")
+if (signingFileHandle.exists()) {
+    signingFileHandle.withReader("UTF-8") { reader -> signingFile.load(reader) }
+}
+
+def signingValue = { String key, String envName ->
+    def value = signingFile.getProperty(key)
+    if (value == null || value.trim().isEmpty()) {
+        value = System.getenv(envName)
+    }
+    return (value == null || value.trim().isEmpty()) ? null : value.trim()
+}
+
+def releaseStorePath = signingValue("storeFile", "DECK_KEYSTORE_FILE")
+def releaseStorePassword = signingValue("storePassword", "DECK_KEYSTORE_PASSWORD")
+def releaseKeyAliasValue = signingValue("keyAlias", "DECK_KEY_ALIAS")
+def releaseKeyPassword = signingValue("keyPassword", "DECK_KEY_PASSWORD")
+def hasReleaseSigning = releaseStorePath != null &&
+        releaseStorePassword != null && releaseKeyAliasValue != null && releaseKeyPassword != null
+
 android {
     namespace = "com.ianzhi.flutter_nc_deck"
     compileSdk = flutter.compileSdkVersion
@@ -46,15 +69,29 @@ android {
         versionName = flutterVersionName
     }
 
+    signingConfigs {
+        if (hasReleaseSigning) {
+            release {
+                storeFile file(releaseStorePath)
+                storePassword releaseStorePassword
+                keyAlias releaseKeyAliasValue
+                keyPassword releaseKeyPassword
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.debug
+            // 没配正式签名时退回 debug 签名：本地照样能跑，但别拿这种包发版。
+            signingConfig = hasReleaseSigning ? signingConfigs.release : signingConfigs.debug
         }
     }
 }
 
 flutter {
     source = "../.."
+}
+
+if (!hasReleaseSigning) {
+    logger.warn("Deck: 未找到 release 签名配置，本次 release 使用 debug 签名（android/key.properties 或 DECK_KEYSTORE_* 环境变量）。")
 }

@@ -48,8 +48,9 @@ Requires macOS 11+, Nextcloud 16+ with Deck 1.x installed.
 Grab `Deck-Desktop-<version>-android.apk` from the same release page and open it on the phone
 (allowing installs from your browser / file manager when asked). Requires Android 5.0+ (API 21).
 
-The APK is signed with the shared debug key so it can be sideloaded but **cannot be uploaded to
-Google Play**; build your own signed APK if you need that.
+Release APKs from this repository are signed with the maintainer's own key: they can be installed
+over earlier releases of the same key, but not over debug-signed builds (uninstall those first).
+F-Droid builds and signs the APK itself from source, so its signature differs from the release APK.
 
 ## Signing in
 
@@ -72,6 +73,22 @@ flutter build apk --release        # Android, needs the Android SDK + JDK 17
 ```
 
 Requires Flutter 3.22+ and the Xcode command line tools (Android: Android SDK 34/35 + JDK 17).
+
+### Android release signing
+
+Release builds pick the signing config up from `android/key.properties` (git-ignored, copy
+`android/key.properties.example`) or from environment variables, which is what CI uses:
+
+| Variable | Meaning |
+| --- | --- |
+| `DECK_KEYSTORE_FILE` | absolute path to the `.jks` |
+| `DECK_KEYSTORE_PASSWORD` | store password |
+| `DECK_KEY_ALIAS` | key alias |
+| `DECK_KEY_PASSWORD` | key password |
+
+Without either source Gradle falls back to the debug key and prints a warning — that APK runs fine
+but must not be published. The GitHub release workflow expects `DECK_KEYSTORE_BASE64`
+(`base64 -i deck-release.jks`) plus the three password/alias secrets.
 
 ## Development
 
