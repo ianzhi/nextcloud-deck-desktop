@@ -637,6 +637,10 @@ class ZhStrings extends DeckStrings {
   String get donateDetail => '赞赏支持';
   String get donateThanks => '觉得有用的话，请我喝杯咖啡';
   String get donateHint => '用手机扫码，金额随意，一分也是心意。';
+  String get donateSave => '保存收款码';
+  String get donatesaving => '保存中…';
+  String get donateSaved => '已保存';
+  String donateSaveFailed(String error) => '保存失败：$error';
   String get donateFooter => '赞赏是纯自愿的。这不会解锁任何功能，也不会改变你在应用里的任何东西。';
   String get aboutSection => '关于';
   @override

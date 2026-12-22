@@ -1,7 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Ian Zhi
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -727,12 +729,49 @@ class MeAboutPage extends ConsumerWidget {
   }
 }
 
-/// 赞赏页：一张收款码，别的都没有。
+/// 赞赏页：一张收款码，其余的都没有。
 ///
 /// 放在「我的」而不是浮层里：它不是常用功能，不该在每次打开时出现；
 /// 也不做「跳浏览器」，扫码本来就是在手机上拿另一台设备的相机做的事。
-class MeDonatePage extends StatelessWidget {
+/// 图能存下来：有人习惯先存到相册再扫，或者另一半是在另一台手机上。
+class MeDonatePage extends StatefulWidget {
   const MeDonatePage({super.key});
+
+  @override
+  State<MeDonatePage> createState() => _MeDonatePageState();
+}
+
+class _MeDonatePageState extends State<MeDonatePage> {
+  bool _saving = false;
+
+  /// 存图走系统「保存到…」：手机上是文件选择器的另存为，桌面上是原生保存面板。
+  /// 用应用私有目录落盘的话，安卓上用户根本翻不到，等于没存。
+  Future<void> _save() async {
+    setState(() => _saving = true);
+    try {
+      final bytes = await rootBundle.load('assets/branding/donate.png');
+      final path = await FilePicker.platform.saveFile(
+        dialogTitle: context.s.donateSave,
+        fileName: 'deck-donate-qr.png',
+        type: FileType.image,
+        bytes: bytes.buffer.asUint8List(),
+      );
+      if (!mounted) return;
+      // 用户取消时返回 null，不是错误，什么都不用说。
+      if (path != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.s.donateSaved)),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.s.donateSaveFailed('$e'))),
+      );
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -776,6 +815,14 @@ class MeDonatePage extends StatelessWidget {
                     filterQuality: FilterQuality.medium,
                   ),
                 ),
+              ),
+              const SizedBox(height: 16),
+              PrimaryButton(
+                label: _saving ? context.s.donatesaving : context.s.donateSave,
+                icon: Icons.download_outlined,
+                busy: _saving,
+                dense: true,
+                onTap: _saving ? null : _save,
               ),
               const SizedBox(height: 14),
               Text(

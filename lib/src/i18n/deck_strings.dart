@@ -383,6 +383,10 @@ abstract class DeckStrings {
   String get donateDetail;
   String get donateThanks;
   String get donateHint;
+  String get donateSave;
+  String get donatesaving;
+  String get donateSaved;
+  String donateSaveFailed(String error);
   String get donateFooter;
   String get aboutSection;
   String get updateFailedPlain;

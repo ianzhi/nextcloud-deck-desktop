@@ -699,6 +699,10 @@ class EnStrings extends DeckStrings {
   String get donateDetail => 'Support development';
   String get donateThanks => 'If this app helps you, buy me a coffee';
   String get donateHint => 'Scan the code with your phone. Any amount is appreciated.';
+  String get donateSave => 'Save the code';
+  String get donatesaving => 'Saving…';
+  String get donateSaved => 'Saved';
+  String donateSaveFailed(String error) => 'Could not save: $error';
   String get donateFooter =>
       'Purely optional. It unlocks nothing and changes nothing in the app.';
   String get aboutSection => 'About';
