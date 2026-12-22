@@ -398,6 +398,8 @@ class EnStrings extends DeckStrings {
   @override
   String get backToBoard => 'Back to board';
   @override
+  String get back => 'Back';
+  @override
   String get addAccount => 'Add account';
   @override
   String get newAccount => 'New account';
@@ -839,6 +841,19 @@ class EnStrings extends DeckStrings {
   String get repoLabel => 'Repository';
   @override
   String get licenseLabel => 'License';
+  @override
+  String get thirdPartyLabel => 'Third-party packages';
+  @override
+  String thirdPartyCount(int count) => count == 1 ? '1 package' : '$count packages';
+  @override
+  String get thirdPartyIntro =>
+      'These packages ship with the app. Their license texts are bundled, so they read fine offline.';
+  @override
+  String get openRepo => 'Open repository';
+  @override
+  String get licenseLocalHint => 'License texts are bundled; no network needed.';
+  @override
+  String get noLicenseText => 'This package ships no license text.';
   @override
   String get settingsNoAccounts => 'No account yet — add one to start syncing.';
 }

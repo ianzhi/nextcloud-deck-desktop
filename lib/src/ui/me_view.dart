@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../core/app_identity.dart';
+import '../core/third_party.dart';
 import '../core/config.dart';
 import '../core/platform.dart';
 import '../i18n/strings_scope.dart';
@@ -28,6 +29,7 @@ import 'settings_view.dart'
         UpdateSection;
 import 'mobile_title_bar.dart';
 import 'theme.dart';
+import 'third_party_page.dart';
 import 'widgets.dart';
 import 'design/components.dart';
 
@@ -739,8 +741,20 @@ class MeAboutPage extends ConsumerWidget {
               icon: Icons.gavel_outlined,
               title: context.s.licenseLabel,
               detail: appLicense,
-              external: true,
-              onTap: () => _open(context, appRepoUrl),
+              // 协议原文随包分发，本地就能看，不把人推去浏览器。
+              chevron: true,
+              onTap: () => Navigator.of(context).push<void>(MaterialPageRoute(
+                builder: (_) => const LicensesPage(),
+              )),
+            ),
+            _MeCell(
+              icon: Icons.inventory_2_outlined,
+              title: context.s.thirdPartyLabel,
+              detail: context.s.thirdPartyCount(thirdPartyPackages.length),
+              chevron: true,
+              onTap: () => Navigator.of(context).push<void>(MaterialPageRoute(
+                builder: (_) => const ThirdPartyPage(),
+              )),
             ),
           ],
         ),

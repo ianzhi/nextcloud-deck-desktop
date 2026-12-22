@@ -366,6 +366,8 @@ class ZhStrings extends DeckStrings {
   @override
   String get backToBoard => '返回看板';
   @override
+  String get back => '返回';
+  @override
   String get addAccount => '添加账号';
   @override
   String get newAccount => '新账号';
@@ -771,6 +773,18 @@ class ZhStrings extends DeckStrings {
   String get repoLabel => '代码仓库';
   @override
   String get licenseLabel => '许可协议';
+  @override
+  String get thirdPartyLabel => '第三方组件';
+  @override
+  String thirdPartyCount(int count) => '$count 个组件';
+  @override
+  String get thirdPartyIntro => '这些包随应用一起分发，协议原文都打包在应用里，断网也能看。';
+  @override
+  String get openRepo => '打开仓库';
+  @override
+  String get licenseLocalHint => '协议原文离线可看，不需要联网。';
+  @override
+  String get noLicenseText => '这个组件没有随包附带许可文本。';
   @override
   String get settingsNoAccounts => '还没有账号，先添加一个才能同步看板。';
 }

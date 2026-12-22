@@ -227,6 +227,7 @@ abstract class DeckStrings {
   String get accounts;
   String get settingsIntro;
   String get backToBoard;
+  String get back;
   String get addAccount;
   String get newAccount;
   String get saveAndConnect;
@@ -456,4 +457,10 @@ abstract class DeckStrings {
   String get versionLabel;
   String get repoLabel;
   String get licenseLabel;
+  String get thirdPartyLabel;
+  String thirdPartyCount(int count);
+  String get thirdPartyIntro;
+  String get openRepo;
+  String get licenseLocalHint;
+  String get noLicenseText;
 }
