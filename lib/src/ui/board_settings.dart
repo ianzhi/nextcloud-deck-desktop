@@ -81,6 +81,12 @@ class _BoardSettingsDialog extends ConsumerWidget {
                 board: current,
                 onChanged: () => _afterChange(ref),
               ),
+              // 改板设置要管理权限，服务端对普通成员也是 403。
+              if (current.canManage)
+                _ReminderSection(
+                  board: current,
+                  onChanged: () => _afterChange(ref),
+                ),
             ],
           ),
         ),
@@ -398,6 +404,91 @@ class _MembersSectionState extends ConsumerState<_MembersSection> {
               ),
             ),
           ),
+      ],
+    );
+  }
+}
+
+/// 提醒与日历：到期提醒三档 + 日历同步开关。
+///
+/// 值以 config 路由回读的为准（板详情里不一定带 `settings` 段），读不到就退回
+/// 板详情里那份。开关点下去先禁用自己，等回读回来再放开，避免连点打乱状态。
+class _ReminderSection extends ConsumerStatefulWidget {
+  const _ReminderSection({required this.board, required this.onChanged});
+
+  final DeckBoard board;
+  final VoidCallback onChanged;
+
+  @override
+  ConsumerState<_ReminderSection> createState() => _ReminderSectionState();
+}
+
+class _ReminderSectionState extends ConsumerState<_ReminderSection> {
+  String? _busyKey;
+
+  DeckBoardSettings get _settings =>
+      ref.watch(boardConfigProvider(widget.board.id)).valueOrNull ??
+      widget.board.settings;
+
+  Future<void> _save(String key, Object? value) async {
+    if (_busyKey != null) return;
+    setState(() => _busyKey = key);
+    final ok = await ref
+        .read(deckActionsProvider)
+        .setBoardSetting(widget.board, key, value);
+    if (!mounted) return;
+    setState(() => _busyKey = null);
+    if (ok) widget.onChanged();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = _settings;
+    final busy = _busyKey != null;
+    final options = <String, String>{
+      'off': context.s.notifyDueOff,
+      'assigned': context.s.notifyDueAssigned,
+      'all': context.s.notifyDueAll,
+    };
+
+    return DeckSection(
+      title: context.s.boardReminderSection,
+      description: context.s.boardReminderHint,
+      children: [
+        Text(context.s.notifyDueLabel,
+            style: DeckText.caption(color: DeckPalette.sub)),
+        const SizedBox(height: DeckSpace.xs),
+        for (final entry in options.entries)
+          Padding(
+            padding: const EdgeInsets.only(bottom: DeckSpace.xs),
+            child: DeckListTile(
+              title: entry.value,
+              highlight: settings.notifyDue == entry.key,
+              trailing: settings.notifyDue == entry.key
+                  ? Icon(Icons.check,
+                      size: 16, color: DeckPalette.accent)
+                  : null,
+              onTap: busy || settings.notifyDue == entry.key
+                  ? null
+                  : () => _save('notify-due', entry.key),
+            ),
+          ),
+        const SizedBox(height: DeckSpace.sm),
+        DeckListTile(
+          title: context.s.boardCalendarLabel,
+          subtitle: context.s.boardCalendarHint,
+          trailing: SizedBox(
+            height: 28,
+            child: Transform.scale(
+              scale: 0.72,
+              child: Switch(
+                value: settings.calendar,
+                onChanged: busy ? null : (v) => _save('calendar', v),
+                activeColor: DeckPalette.accent,
+              ),
+            ),
+          ),
+        ),
       ],
     );
   }

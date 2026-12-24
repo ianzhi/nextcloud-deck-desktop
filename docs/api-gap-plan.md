@@ -114,7 +114,7 @@
 
 验收：一张 120 条评论的卡能翻到底；编辑后刷新一致；别人的评论没有编辑入口。
 
-## 5. 阶段四（P1）：板级设置
+## 5. 阶段四（P1）：板级设置 ✅ 已完成
 
 `POST /ocs/v2.php/apps/deck/api/v1.0/config/{boardId}/{key}`，body `{"value": ...}`。
 
@@ -125,6 +125,8 @@
 | `cardIdBadge` | `true` / `false` |
 | `cardDetailsInModal` | `true` / `false` |
 
+> **已落地**：`fetchBoardConfig`（`GET /config/{boardId}`）+ `setBoardConfig`（`POST /config/{boardId}/{key}`，body `{"value": ...}`）；板设置里新增「提醒与日历」分区（到期提醒三档、日历开关），值以 config 回读为准、读不到退回板详情；只有管理权限才显示。测试见 `test/board_settings_test.dart`。
+>
 > 文档里对「板级设置要不要加 `board:{id}:` 前缀」自相矛盾，先用 `POST /config/{boardId}/{key}` 实测，不行再换 `POST /config/board:{boardId}:{key}`。结论要补进代码注释。
 
 UI：看板设置里加两项——到期提醒策略（三选一）、是否同步到日历（开关，文案说明「开启后卡片会作为任务出现在你的日历里」）。

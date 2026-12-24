@@ -200,6 +200,16 @@ abstract class DeckStrings {
   String get permissionShare;
   String get permissionManage;
   String get noMembersInBoard;
+
+  // 板级设置（config）
+  String get boardReminderSection;
+  String get boardReminderHint;
+  String get notifyDueLabel;
+  String get notifyDueOff;
+  String get notifyDueAssigned;
+  String get notifyDueAll;
+  String get boardCalendarLabel;
+  String get boardCalendarHint;
   String get shareeUser;
   String get shareeGroup;
   String get shareeCircle;

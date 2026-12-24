@@ -355,6 +355,25 @@ class EnStrings extends DeckStrings {
   String get permissionManage => 'Can manage';
   @override
   String get noMembersInBoard => 'No members besides the owner yet.';
+
+  // 板级设置（config）
+  @override
+  String get boardReminderSection => 'Reminders & calendar';
+  @override
+  String get boardReminderHint => 'Applies to this board only, saved right away.';
+  @override
+  String get notifyDueLabel => 'Due reminders';
+  @override
+  String get notifyDueOff => 'Off';
+  @override
+  String get notifyDueAssigned => 'Only cards assigned to me';
+  @override
+  String get notifyDueAll => 'All cards on this board';
+  @override
+  String get boardCalendarLabel => 'Sync to calendar';
+  @override
+  String get boardCalendarHint =>
+      'Cards show up as tasks in your calendar when this is on.';
   @override
   String get shareeUser => 'User';
   @override

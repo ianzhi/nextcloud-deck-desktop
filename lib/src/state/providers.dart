@@ -723,6 +723,24 @@ final boardsProvider = StreamProvider<List<DeckBoard>>((ref) async* {
 });
 
 /// 当前看板详情（带列与卡片）。同样是「缓存先出、网络后到」。
+/// 一块板的设置（`notify-due` / `calendar` / …）。
+///
+/// 板详情里不一定带 `settings` 段，所以单独去 config 路由拿；拿不到就返回
+/// null，界面退回板详情里那份（老服务端可能整段没有）。离线读失败不当错误，
+/// 设置页没必要因为断网整片报红。
+final boardConfigProvider =
+    FutureProvider.family<DeckBoardSettings?, int>((ref, boardId) async {
+  final client = ref.watch(deckClientProvider);
+  if (client == null) return null;
+  try {
+    final config = await client.fetchBoardConfig(boardId);
+    ref.read(syncControllerProvider.notifier).markOnline();
+    return DeckBoardSettings.fromJson(config);
+  } on DeckException {
+    return null;
+  }
+});
+
 final boardProvider = StreamProvider<DeckBoard?>((ref) async* {
   final boardId = ref.watch(currentBoardIdProvider);
   final client = ref.watch(deckClientProvider);
@@ -1821,6 +1839,30 @@ class DeckActions {
         createdAt: DateTime.now(),
       ),
     );
+  }
+
+  // --- 板级设置（config，只在线上做） ---
+
+  /// 改一项板设置。config 写是可回读的状态，离线排队重放容易盖掉别处的改动，
+  /// 所以只在线做，失败直接提示。
+  Future<bool> setBoardSetting(
+      DeckBoard board, String key, Object? value) async {
+    final client = _ref.read(deckClientProvider);
+    if (client == null) {
+      _banner(DeckStrings.current.errorNotLoggedIn);
+      return false;
+    }
+    try {
+      await client.setBoardConfig(board.id, key, value);
+      _ref.read(syncControllerProvider.notifier).markOnline();
+      _ref.invalidate(boardConfigProvider(board.id));
+      // 顺带把板详情里的那份也刷新：日历/提醒会跟着语言之外的地方显示。
+      _ref.invalidate(boardProvider);
+      return true;
+    } on DeckException catch (e) {
+      _banner(e.message);
+      return false;
+    }
   }
 
   // --- 评论（本地优先，走 OCS 前缀） ---

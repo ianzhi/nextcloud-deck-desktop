@@ -312,6 +312,24 @@ class ZhStrings extends DeckStrings {
   String get permissionShare => '可再分享';
   String get permissionManage => '可管理';
   String get noMembersInBoard => '除了拥有者还没有别的成员。';
+
+  // 板级设置（config）
+  @override
+  String get boardReminderSection => '提醒与日历';
+  @override
+  String get boardReminderHint => '只影响这块板，改完立刻生效。';
+  @override
+  String get notifyDueLabel => '到期提醒';
+  @override
+  String get notifyDueOff => '关闭';
+  @override
+  String get notifyDueAssigned => '仅指派给我的卡片';
+  @override
+  String get notifyDueAll => '板上所有卡片';
+  @override
+  String get boardCalendarLabel => '同步到日历';
+  @override
+  String get boardCalendarHint => '开启后卡片会作为任务出现在你的日历里。';
   String get shareeUser => '用户';
   String get shareeGroup => '组';
   String get shareeCircle => 'Circle';
