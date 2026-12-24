@@ -323,6 +323,25 @@ class EnStrings extends DeckStrings {
   String get noLabelsInBoard =>
       'This board has no labels yet. Create them on the web.';
   @override
+  String get boardSettings => 'Board settings';
+  @override
+  String get boardSettingsEllipsis => 'Board settings…';
+  @override
+  String get labelsSection => 'Labels';
+  @override
+  String get newLabel => 'New label';
+  @override
+  String get editLabel => 'Edit label';
+  @override
+  String get labelNameHint => 'Label name';
+  @override
+  String get labelColorHint => 'Color, e.g. FF7A66';
+  @override
+  String deleteLabelTitle(String title) => 'Delete label “$title”?';
+  @override
+  String get deleteLabelDetail =>
+      'The label is removed from every card and cannot be restored.';
+  @override
   String get statusField => 'Status';
   @override
   String get statusOpen => 'Open';

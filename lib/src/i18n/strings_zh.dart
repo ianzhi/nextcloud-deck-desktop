@@ -296,6 +296,15 @@ class ZhStrings extends DeckStrings {
   String get labelsField => '标签';
   @override
   String get noLabelsInBoard => '这个看板还没有标签，可在网页端创建。';
+  String get boardSettings => '看板设置';
+  String get boardSettingsEllipsis => '看板设置…';
+  String get labelsSection => '标签';
+  String get newLabel => '新建标签';
+  String get editLabel => '编辑标签';
+  String get labelNameHint => '标签名称';
+  String get labelColorHint => '颜色，例如 FF7A66';
+  String deleteLabelTitle(String title) => '删除标签「$title」？';
+  String get deleteLabelDetail => '所有卡片都会去掉这个标签，删除后无法恢复。';
   @override
   String get statusField => '状态';
   @override

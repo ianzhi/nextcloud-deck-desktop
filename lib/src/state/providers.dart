@@ -1235,6 +1235,62 @@ class DeckActions {
         ),
       );
 
+  // --- 标签（需要联网；标签是板的属性，改完重拉一次板就行） ---
+
+  Future<bool> createBoardLabel(
+    DeckBoard board,
+    String title,
+    String color,
+  ) =>
+      _remote((c) =>
+          c.createLabel(boardId: board.id, title: title, color: color));
+
+  Future<bool> updateBoardLabel(
+    DeckBoard board,
+    DeckLabel label, {
+    required String title,
+    required String color,
+  }) =>
+      _remote((c) => c.updateLabel(
+            boardId: board.id,
+            labelId: label.id,
+            title: title,
+            color: color,
+          ));
+
+  Future<bool> deleteBoardLabel(DeckBoard board, DeckLabel label) async {
+    final ok = await _remote(
+        (c) => c.deleteLabel(boardId: board.id, labelId: label.id));
+    if (!ok) return false;
+    await _stripLabelFromCache(board.id, label.id);
+    return true;
+  }
+
+  /// 服务端删标签会把所有卡片上的引用一起清掉；本地缓存也要跟着清，
+  /// 否则断网重开还能看到已经不存在于服务器的标签。
+  Future<void> _stripLabelFromCache(int boardId, int labelId) async {
+    final store = _store;
+    if (store == null) return;
+    final board = (await store.readBoard(boardId))?.board;
+    if (board == null) return;
+    final stacks = [
+      for (final stack in board.stacks)
+        stack.copyWith(cards: [
+          for (final card in stack.cards)
+            card.labels.any((l) => l.id == labelId)
+                ? card.copyWith(
+                    labels:
+                        card.labels.where((l) => l.id != labelId).toList())
+                : card,
+        ]),
+    ];
+    await store.writeBoard(board.copyWith(
+      labels: board.labels.where((l) => l.id != labelId).toList(),
+      stacks: stacks,
+    ));
+    _refresh();
+  }
+
   /// 本地搜索：直接查账号缓存库里的卡片（标题 + 描述）。
   ///
   /// 不碰网络：断网时也能搜，代价是只覆盖已经缓存过的看板，界面里要写明。

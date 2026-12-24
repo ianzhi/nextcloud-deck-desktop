@@ -24,6 +24,7 @@ import 'responsive.dart';
 import 'theme.dart';
 import 'widgets.dart';
 import 'design/components.dart';
+import 'board_settings.dart';
 
 /// 看板主体：一列列 Stack，列里是卡片。
 class BoardView extends ConsumerWidget {
@@ -564,6 +565,8 @@ class _BoardMenu extends ConsumerWidget {
         switch (value) {
           case 'stack':
             await _newStack(context, ref, board);
+          case 'settings':
+            await showBoardSettings(context, ref, board);
           case 'rename':
             final name = await promptText(context,
                 title: context.s.renameBoard, initial: board.title);
@@ -593,6 +596,10 @@ class _BoardMenu extends ConsumerWidget {
             value: 'stack',
             height: 34,
             child: Text(context.s.newStackEllipsis)),
+        PopupMenuItem(
+            value: 'settings',
+            height: 34,
+            child: Text(context.s.boardSettingsEllipsis)),
         PopupMenuItem(
             value: 'rename',
             height: 34,

@@ -390,6 +390,13 @@ class DeckClient {
       archived: board.archived,
       labels: board.labels,
       stacks: byId.values.toList(),
+      // 权限、ACL、成员、设置只在元数据接口里，合并 stacks 时别丢掉，
+      // 否则上层永远看不到 PERMISSION_MANAGE。
+      ownerUid: board.ownerUid,
+      permissions: board.permissions,
+      acl: board.acl,
+      members: board.members,
+      settings: board.settings,
     );
   }
 
@@ -411,6 +418,51 @@ class DeckClient {
 
   Future<void> deleteBoard(int boardId) async {
     await _delete('/boards/$boardId');
+  }
+
+  // -------------------------------------------------------------- 标签
+
+  /// Deck 的标签颜色是 6 位十六进制、不带 `#`；服务端对长度和字符很挑，
+  /// 所以这里统一清洗一遍，别让 UI 传进来 `# FF7A66` 这种。
+  static String _cleanLabelColor(String color) {
+    final hex = color.replaceAll('#', '').trim().toUpperCase();
+    if (hex.length == 8) return hex.substring(2);
+    if (hex.length == 3) {
+      return hex.split('').map((c) => '$c$c').join();
+    }
+    return hex.padRight(6, '0').substring(0, 6);
+  }
+
+  Future<DeckLabel> createLabel({
+    required int boardId,
+    required String title,
+    required String color,
+  }) async {
+    final data = await _post('/boards/$boardId/labels', body: {
+      'title': title.trim(),
+      'color': _cleanLabelColor(color),
+    });
+    return DeckLabel.fromJson(_asMap(data));
+  }
+
+  Future<DeckLabel> updateLabel({
+    required int boardId,
+    required int labelId,
+    required String title,
+    required String color,
+  }) async {
+    final data = await _put('/boards/$boardId/labels/$labelId', body: {
+      'title': title.trim(),
+      'color': _cleanLabelColor(color),
+    });
+    return DeckLabel.fromJson(_asMap(data));
+  }
+
+  Future<void> deleteLabel({
+    required int boardId,
+    required int labelId,
+  }) async {
+    await _delete('/boards/$boardId/labels/$labelId');
   }
 
   // ---------------------------------------------------------------- 列

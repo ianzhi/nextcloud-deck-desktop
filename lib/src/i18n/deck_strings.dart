@@ -185,6 +185,15 @@ abstract class DeckStrings {
   String get colorField;
   String get labelsField;
   String get noLabelsInBoard;
+  String get boardSettings;
+  String get boardSettingsEllipsis;
+  String get labelsSection;
+  String get newLabel;
+  String get editLabel;
+  String get labelNameHint;
+  String get labelColorHint;
+  String deleteLabelTitle(String title);
+  String get deleteLabelDetail;
   String get statusField;
   String get statusOpen;
   String get statusDone;
