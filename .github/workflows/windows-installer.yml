@@ -9,9 +9,21 @@ on:
 
 jobs:
   windows:
-    runs-on: windows-latest
+    runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
+
+      # flutter 3.22 靠 vswhere 挑 Visual Studio；挑错就会出现
+      # "Generator Visual Studio 16 2019 could not find any instance"
+      - name: 诊断 Visual Studio
+        run: |
+          $vs = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          if (Test-Path $vs) {
+            & $vs -all -products * -format json -utf8
+          } else {
+            Write-Host "vswhere 不存在"
+          }
+          Get-ChildItem "${env:ProgramFiles}\Microsoft Visual Studio" -ErrorAction SilentlyContinue | Select-Object Name
 
       - uses: subosito/flutter-action@v2
         with:
