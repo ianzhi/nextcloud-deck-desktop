@@ -42,10 +42,16 @@ jobs:
       - name: 打 zip + 安装包
         id: pack
         run: |
-          $v = (Select-String -Path pubspec.yaml -Pattern '^version:\s*([0-9.]+)' ).Matches[0].Groups[1].Value
-          .\tools\prepare-windows-bundle.ps1 -Version $v
-          .\tools\make-windows-installer.ps1 -Version $v
-          "version=$v" >> $env:GITHUB_OUTPUT
+          try {
+            $v = (Select-String -Path pubspec.yaml -Pattern '^version:\s*([0-9.]+)' ).Matches[0].Groups[1].Value
+            Write-Host "version=$v"
+            .\tools\prepare-windows-bundle.ps1 -Version $v
+            .\tools\make-windows-installer.ps1 -Version $v
+            "version=$v" >> $env:GITHUB_OUTPUT
+          } catch {
+            Write-Host "::error title=pack-failed::$($_.Exception.Message) @ $($_.InvocationInfo.ScriptName):$($_.InvocationInfo.ScriptLineNumber)"
+            throw
+          }
 
       - uses: actions/upload-artifact@v4
         with:
