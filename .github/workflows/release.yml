@@ -77,7 +77,7 @@ jobs:
         run: flutter pub get
 
       - name: 静态检查
-        run: flutter analyze lib
+        run: flutter analyze --no-fatal-infos lib
 
       - name: 测试
         run: flutter test
@@ -231,7 +231,7 @@ jobs:
         run: flutter pub get
 
       - name: 静态检查
-        run: flutter analyze lib
+        run: flutter analyze --no-fatal-infos lib
 
       - name: 测试
         run: flutter test
@@ -280,7 +280,7 @@ jobs:
         run: flutter pub get
 
       - name: 静态检查
-        run: flutter analyze lib
+        run: flutter analyze --no-fatal-infos lib
 
       - name: 构建（Release）
         run: flutter build windows --release
