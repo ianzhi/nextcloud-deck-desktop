@@ -1,0 +1,62 @@
+name: Windows Installer
+
+# 只用来验证 Windows 安装包能不能打出来，不动 Release。
+# 触发：手动点，或往 ci/windows-installer 分支推（发版前先在这儿试一遍）。
+on:
+  workflow_dispatch:
+  push:
+    branches: ['ci/windows-installer']
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.22.1'
+          cache: true
+
+      - name: 依赖
+        run: flutter pub get
+
+      - name: 构建
+        run: flutter build windows --release
+
+      - name: 装 Inno Setup
+        run: choco install innosetup --no-progress -y
+
+      - name: 打 zip + 安装包
+        id: pack
+        run: |
+          $v = (Select-String -Path pubspec.yaml -Pattern '^version:\s*([0-9.]+)' ).Matches[0].Groups[1].Value
+          .\tools\prepare-windows-bundle.ps1 -Version $v
+          .\tools\make-windows-installer.ps1 -Version $v
+          "version=$v" >> $env:GITHUB_OUTPUT
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deck-windows-${{ steps.pack.outputs.version }}
+          path: |
+            build/Deck-Desktop-*-windows-x64.zip
+            build/Deck-Desktop-*-windows-x64-setup.exe
+            build/*.sha256
+          retention-days: 14
+
+      # 装包后能不能起来：静默装一遍，看 exe 和卸载项都在
+      - name: 冒烟测试（静默安装 → 检查文件 → 卸载）
+        run: |
+          $setup = Get-ChildItem build -Filter 'Deck-Desktop-*-windows-x64-setup.exe' | Select-Object -First 1
+          Write-Host "setup=$($setup.FullName)"
+          Start-Process -FilePath $setup.FullName -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait
+          $exe = "$env:LOCALAPPDATA\Programs\Deck Desktop\flutter_nc_deck.exe"
+          if (-not (Test-Path $exe)) { throw "装完找不到 $exe" }
+          $dll = "$env:LOCALAPPDATA\Programs\Deck Desktop\sqlite3.dll"
+          if (-not (Test-Path $dll)) { throw "装完找不到 sqlite3.dll" }
+          $app = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' |
+            Where-Object { $_.DisplayName -like 'Deck Desktop*' } | Select-Object -First 1
+          $app | Format-List DisplayName, DisplayVersion, Publisher, DisplayIcon
+          if (-not $app) { throw "注册表里没有卸载项，winget 会找不到" }
+          Start-Process -FilePath "$env:LOCALAPPDATA\Programs\Deck Desktop\unins000.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait
+          if (Test-Path $exe) { throw "卸载后 exe 还在" }

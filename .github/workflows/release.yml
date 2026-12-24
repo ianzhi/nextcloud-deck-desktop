@@ -294,13 +294,30 @@ jobs:
           .\tools\prepare-windows-bundle.ps1 -Version $env:VERSION
           "zip=build/Deck-Desktop-$env:VERSION-windows-x64.zip" >> $env:GITHUB_OUTPUT
 
+      # winget 只收「能静默安装」的安装包，zip 进不了仓库，所以同时出一个
+      # Inno Setup 的 setup.exe（工具都从 choco 装，runner 上是干净的）。
+      - name: 安装 Inno Setup
+        run: choco install innosetup --no-progress -y
+
+      - name: 打安装包
+        id: setup
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          .\tools\make-windows-installer.ps1 -Version $env:VERSION
+          "setup=build/Deck-Desktop-$env:VERSION-windows-x64-setup.exe" >> $env:GITHUB_OUTPUT
+
       - name: 发布 Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ needs.prepare.outputs.tag }}
           append_body: true
           body: |
-            **Windows（x64 zip）**：解压后双击 `flutter_nc_deck.exe`。首次运行如提示 SmartScreen，点「更多信息 → 仍要运行」。
+            **Windows（x64）**：下载 `-setup.exe` 双击安装（按用户安装，不弹 UAC），
+            或下载 zip 解压后双击 `flutter_nc_deck.exe`。未做代码签名，首次运行如提示
+            SmartScreen，点「更多信息 → 仍要运行」。
           files: |
             ${{ steps.pack.outputs.zip }}
             ${{ steps.pack.outputs.zip }}.sha256
+            ${{ steps.setup.outputs.setup }}
+            ${{ steps.setup.outputs.setup }}.sha256
