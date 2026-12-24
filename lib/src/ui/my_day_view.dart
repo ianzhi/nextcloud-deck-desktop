@@ -61,7 +61,32 @@ class MyDayView extends ConsumerWidget {
                   ),
           );
         }
-        final children = <Widget>[];
+        // 日期与汇总跟着列表一起滚，不做页面顶部第二层标题——和到期、通知
+        // 两个列表页同一个骨架。
+        final children = <Widget>[
+          Padding(
+            padding: const EdgeInsets.only(bottom: DeckSpace.xl),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  // 用 MaterialLocalizations 而不是 intl 的 DateFormat：它跟着
+                  // 应用的语言走，也不需要额外的日期符号初始化。
+                  MaterialLocalizations.of(context).formatFullDate(today),
+                  style: DeckText.caption(color: DeckPalette.faint),
+                ),
+                const SizedBox(height: DeckSpace.xxs),
+                Text(
+                  context.s.myDaySummary(
+                    myDay.overdue.length,
+                    myDay.today.length,
+                  ),
+                  style: DeckText.body(color: DeckPalette.sub),
+                ),
+              ],
+            ),
+          ),
+        ];
         void group(String title, List<MyDayItem> items, {bool danger = false}) {
           if (items.isEmpty) return;
           children.add(_GroupHeader(
@@ -94,27 +119,6 @@ class MyDayView extends ConsumerWidget {
       },
     );
 
-    final header = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          // 用 MaterialLocalizations 而不是 intl 的 DateFormat：它跟着应用的
-          // 语言走，也不需要额外的日期符号初始化。
-          MaterialLocalizations.of(context).formatFullDate(today),
-          style: DeckText.caption(color: DeckPalette.faint),
-        ),
-        const SizedBox(height: DeckSpace.xxs),
-        Text(
-          context.s.myDaySummary(
-            myDayAsync.valueOrNull?.overdue.length ?? 0,
-            myDayAsync.valueOrNull?.today.length ?? 0,
-          ),
-          style: DeckText.body(color: DeckPalette.sub),
-        ),
-        const SizedBox(height: DeckSpace.xl),
-      ],
-    );
-
     if (compact) {
       return Column(
         children: [
@@ -135,16 +139,7 @@ class MyDayView extends ConsumerWidget {
               ),
             ],
           ),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                  DeckSpace.xxl, DeckSpace.md, DeckSpace.xxl, 0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [header, Expanded(child: body)],
-              ),
-            ),
-          ),
+          Expanded(child: body),
         ],
       );
     }
@@ -165,8 +160,7 @@ class MyDayView extends ConsumerWidget {
                 context.s.myDay,
                 style: DeckText.title(color: DeckPalette.text),
               ),
-              const SizedBox(width: DeckSpace.lg),
-              Expanded(child: header),
+              const Spacer(),
               IconBtn(
                 icon: Icons.refresh,
                 tooltip: context.s.refreshBoards,
@@ -175,7 +169,7 @@ class MyDayView extends ConsumerWidget {
             ],
           ),
         ),
-        const Divider(height: 1),
+        Divider(height: 1, color: DeckPalette.border),
         Expanded(child: body),
       ],
     );
@@ -197,8 +191,8 @@ class _GroupHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = danger ? DeckPalette.danger : DeckPalette.sub;
     return Padding(
-      padding: const EdgeInsets.only(
-          left: DeckSpace.xxs, right: DeckSpace.xxs, bottom: DeckSpace.sm),
+      padding: const EdgeInsets.fromLTRB(
+          DeckSpace.xxs, DeckSpace.xs, DeckSpace.xxs, DeckSpace.sm),
       child: Row(
         children: [
           Text(
@@ -236,15 +230,26 @@ class _MyDayRow extends ConsumerWidget {
         onTap: () => showCardDetail(context, board: item.board, card: card),
         child: Row(
           children: [
-            IconBtn(
-              icon: done ? Icons.check_circle : Icons.radio_button_unchecked,
-              tooltip: done ? context.s.markUndone : context.s.markDone,
-              color: done ? DeckPalette.ok : DeckPalette.faint,
-              onTap: () => ref
-                  .read(deckActionsProvider)
-                  .setCardDone(item.board, card, !done),
+            // 勾选框占 18 的槽位，和「到期」的行同一个起点；热区靠上下留白
+            // 撑到 44 高，不再用带内边距的 IconBtn——那会把标题整体往右推。
+            Tooltip(
+              message: done ? context.s.markUndone : context.s.markDone,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => ref
+                    .read(deckActionsProvider)
+                    .setCardDone(item.board, card, !done),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: DeckSpace.xl),
+                  child: Icon(
+                    done ? Icons.check_circle : Icons.radio_button_unchecked,
+                    size: 18,
+                    color: done ? DeckPalette.ok : DeckPalette.faint,
+                  ),
+                ),
+              ),
             ),
-            const SizedBox(width: DeckSpace.xs),
+            const SizedBox(width: DeckSpace.sm),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

@@ -79,11 +79,12 @@ class DueView extends ConsumerWidget {
       for (final item in items) {
         children.add(_DueRow(board: board, item: item));
       }
-      children.add(const SizedBox(height: 10));
+      children.add(const SizedBox(height: DeckSpace.xl));
     }
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 18),
+      padding: const EdgeInsets.fromLTRB(
+          DeckSpace.xxl, DeckSpace.xl, DeckSpace.xxl, DeckSpace.xxl),
       children: children,
     );
   }
@@ -147,23 +148,16 @@ class _GroupHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = danger ? DeckPalette.danger : DeckPalette.sub;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(2, 4, 2, 6),
+      padding: const EdgeInsets.fromLTRB(
+          DeckSpace.xxs, DeckSpace.xs, DeckSpace.xxs, DeckSpace.sm),
       child: Row(
         children: [
           Text(
             title,
-            style: TextStyle(
-              fontSize: DeckType.caption,
-              fontWeight: FontWeight.w700,
-              color: color,
-            ),
+            style: DeckText.caption(color: color, weight: FontWeight.w700),
           ),
-          const SizedBox(width: 6),
-          Text(
-            '$count',
-            style:
-                TextStyle(fontSize: DeckType.micro, color: DeckPalette.faint),
-          ),
+          const SizedBox(width: DeckSpace.sm),
+          Text('$count', style: DeckText.micro(color: DeckPalette.faint)),
         ],
       ),
     );
@@ -192,10 +186,10 @@ class _DueRow extends ConsumerWidget {
           children: [
             Icon(
               done ? Icons.check_circle_outline : Icons.radio_button_unchecked,
-              size: 14,
+              size: 18,
               color: done ? DeckPalette.ok : DeckPalette.faint,
             ),
-            const SizedBox(width: DeckSpace.xs),
+            const SizedBox(width: DeckSpace.sm),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
