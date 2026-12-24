@@ -45,14 +45,15 @@ jobs:
           echo "APK=$APK" >> "$GITHUB_ENV"
           echo "APK=$APK VERSION=$VERSION VERSIONCODE=$VERSIONCODE"
 
-      - uses: android-actions/setup-android@v3
-
       - name: 安装 apksigner
         run: |
           set -euo pipefail
-          sdkmanager --install "build-tools;34.0.0"
-          echo "$ANDROID_HOME/build-tools/34.0.0" >> "$GITHUB_PATH"
-          export PATH="$ANDROID_HOME/build-tools/34.0.0:$PATH"
+          curl -sL -o /tmp/build-tools.zip https://dl.google.com/android/repository/build-tools_r34-linux.zip
+          unzip -q /tmp/build-tools.zip -d /tmp/build-tools
+          BT=/tmp/build-tools/android-14
+          chmod +x "$BT/apksigner"
+          echo "$BT" >> "$GITHUB_PATH"
+          export PATH="$BT:$PATH"
           apksigner --version
 
       - name: 生成 F-Droid 索引（v1 + v2，仓库密钥签名索引）
