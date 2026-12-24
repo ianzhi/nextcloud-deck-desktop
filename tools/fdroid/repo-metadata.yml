@@ -8,6 +8,7 @@ Changelog: https://github.com/ianzhi/nextcloud-deck-desktop/blob/HEAD/CHANGELOG.
 
 AutoName: Deck Desktop
 Summary: Nextcloud Deck 第三方桌面与安卓客户端
+AllowedAPKSigningKeys: 5d50a71ab34bf4b3416c5b9d6a8e4c32202a3eaa04f1b19b2c4cd7e20e41bdaf
 
 Description: |
   Deck Desktop 是 Nextcloud Deck 的第三方客户端，遵循 Deck 原生的看板、列、
