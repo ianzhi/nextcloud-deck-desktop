@@ -82,11 +82,11 @@ with the Deck app enabled; no accounts, no analytics.
 | 赞赏收款码 | 纯本地图片，只显示二维码与「纯自愿、不解锁功能」的说明，没有任何购买或付费解锁逻辑 |
 | 应用依赖外部服务 | 只连用户自己填的 Nextcloud 实例，不是某家厂商的云；无 `NonFreeNet` |
 
-## 构建环境的两处让步（MR !63997）
+## 构建环境的两处让步（MR !64001）
 
 | 项目 | 现状 | 原因 |
 | --- | --- | --- |
-| `sudo` 装 OpenJDK 17 | Builds 里用 `update-alternatives` 把 java/javac 指到 17，并 export `JAVA_HOME` | Flutter 3.22 带的是 Gradle 7.6.3 + AGP 7.3，跑不了 F-Droid 构建机的默认 JDK 21（`Unsupported class file major version 65`） |
+| `sudo` 装 JDK 17 | 从 Adoptium 下载固定版本 Temurin 17.0.21.1+2 的 tarball（带 sha256 校验）解到 `/opt/jdk17`，构建步骤 export `JAVA_HOME=/opt/jdk17` 并把其 bin 放到 PATH 最前 | Flutter 3.22 带的是 Gradle 7.6.3 + AGP 7.3，跑不了 F-Droid 构建机的默认 JDK 21（`Unsupported class file major version 65`）；Debian trixie 已不再提供 `openjdk-17-jdk-headless` 包 |
 | `UpdateCheckMode: None` | 版本升级目前手动提 MR | Flutter 在构建时才把 `versionName/versionCode` 从 pubspec 注入，`AndroidManifest.xml` 里没有版本号，`fdroid checkupdates` 读不到。下个版本在 manifest 里写死版本号后可改回 `Tags` |
 | 可复现构建 | 暂未开启 | Flutter 工具链尚未做到可复现；APK 由 F-Droid 重新签名，同时 `AllowedAPKSigningKeys` 留了上游发布签名 |
 
