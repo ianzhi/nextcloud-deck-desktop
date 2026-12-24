@@ -20,7 +20,7 @@ ReleaseDate: 2026-12-25
 Installers:
   - Architecture: x64
     InstallerUrl: https://github.com/ianzhi/nextcloud-deck-desktop/releases/download/v0.4.8/Deck-Desktop-0.4.8-windows-x64-setup.exe
-    InstallerSha256: PLACEHOLDER
+    InstallerSha256: 6497245330d45401430fdb28a7fa856b5e80673a4682d9e25834390a483b056d
     AppsAndFeaturesEntries:
       - DisplayName: Deck Desktop
         DisplayVersion: 0.4.8
