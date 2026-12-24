@@ -32,11 +32,9 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p /tmp/deck-apk
-          if [ -n "${RUN_ID:-}" ]; then
-            gh run download "$RUN_ID" -n deck-android-apk -D /tmp/deck-apk
-          else
-            gh release download --pattern '*-android.apk' -D /tmp/deck-apk
-          fi
+          # Release 由 android job 发布，workflow_run 触发时 Release 必然已存在；
+          # 若 Release run 是「版本已存在而跳过」，则没有 artifact，不能依赖 gh run download。
+          gh release download --repo "$GITHUB_REPOSITORY" --pattern '*-android.apk' -D /tmp/deck-apk
           APK=$(find /tmp/deck-apk -name '*-android.apk' -type f | head -1)
           [ -n "$APK" ] || { echo "找不到 APK"; exit 1; }
           VERSION=$(basename "$APK" | sed -E 's/^Deck-Desktop-([0-9.]+)-android\.apk$/\1/')
