@@ -6,12 +6,12 @@
 ## 提审前检查
 
 1. **仓库公开可匿名 clone**：`https://github.com/ianzhi/nextcloud-deck-desktop`
-2. **tag 已推送**：元数据里 `commit: v0.4.6` 要能在远端解析（`git push origin main --tags`）
+2. **tag 已推送**：元数据里 `commit: v0.4.7` 要能在远端解析（`git push origin main --tags`）
 3. **`pubspec.lock` 已入库**：构建走 `flutter pub get --enforce-lockfile`
-4. **版本号来源**：`pubspec.yaml` 的 `version: 0.4.6+23` → versionName 0.4.6 / versionCode 23，
+4. **版本号来源**：`pubspec.yaml` 的 `version: 0.4.7+24` → versionName 0.4.7 / versionCode 24，
    与元数据里的 `Builds` 和 `CurrentVersion(-Code)` 一致
 5. **fastlane 素材齐全**：`fastlane/metadata/android/{en-US,zh-CN}/` 下的描述、图标、
-   截图与 `changelogs/23.txt`
+   截图与 `changelogs/24.txt`
 6. **签名指纹**：`AllowedAPKSigningKeys` 是我们的 release key
    （`keytool -printcert -jarfile app-release.apk` 得 `5D50:A7:1A:…:AF`，元数据里写成小写无冒号）
 
@@ -69,7 +69,7 @@ with the Deck app enabled; no accounts, no analytics.
   so users can move between the two without uninstalling.
 - No Google Play Services / Firebase / ads / crash reporters. SQLite is the system
   library (no bundled libsqlite3.so).
-- Changelog for this version: fastlane/metadata/android/en-US/changelogs/23.txt
+- Changelog for this version: fastlane/metadata/android/en-US/changelogs/24.txt
 ```
 
 ## 审核大概率会问的三件事
@@ -82,9 +82,9 @@ with the Deck app enabled; no accounts, no analytics.
 
 ## 后续每一版
 
-1. 升 `pubspec.yaml` 的 version（`0.4.7+24`），打注解 tag 并 push
-2. 新增 `fastlane/metadata/android/{en-US,zh-CN}/changelogs/24.txt`
-3. 给 fdroiddata 提一个 MR，`Builds` 里加一条 0.4.7 / 24（`AutoUpdateMode: Version` +
+1. 升 `pubspec.yaml` 的 version（`0.4.8+25`），打注解 tag 并 push
+2. 新增 `fastlane/metadata/android/{en-US,zh-CN}/changelogs/25.txt`
+3. 给 fdroiddata 提一个 MR，`Builds` 里加一条 0.4.8 / 25（`AutoUpdateMode: Version` +
    `UpdateCheckMode: Tags` 生效后，维护者也可以自动跟上）
 
 ## 待办

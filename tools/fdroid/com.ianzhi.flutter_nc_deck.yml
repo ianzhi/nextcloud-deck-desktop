@@ -17,9 +17,9 @@ RepoType: git
 Repo: https://github.com/ianzhi/nextcloud-deck-desktop.git
 
 Builds:
-  - versionName: 0.4.6
-    versionCode: 23
-    commit: v0.4.6
+  - versionName: 0.4.7
+    versionCode: 24
+    commit: v0.4.7
     output: build/app/outputs/flutter-apk/app-release.apk
     srclibs:
       - flutter@stable
@@ -42,5 +42,5 @@ AllowedAPKSigningKeys: 5d50a71ab34bf4b3416c5b9d6a8e4c32202a3eaa04f1b19b2c4cd7e20
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags ^v[0-9]+\.[0-9]+\.[0-9]+$
-CurrentVersion: 0.4.6
-CurrentVersionCode: 23
+CurrentVersion: 0.4.7
+CurrentVersionCode: 24

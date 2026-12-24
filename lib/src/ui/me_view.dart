@@ -306,23 +306,31 @@ class _MeCell extends StatelessWidget {
           children: [
             Icon(icon, size: 18, color: DeckPalette.sub),
             const SizedBox(width: 12),
+            // 标题优先：英文界面里右侧摘要比标题还长，不限制它会把标题挤成
+            // 「Not…」。标题能换到两行，摘要最多占三成宽。
             Expanded(
+              flex: 3,
               child: Text(
                 title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+                maxLines: 2,
                 style: TextStyle(
                     fontSize: DeckType.label, color: DeckPalette.text),
               ),
             ),
-            if (detail != null)
-              Text(
-                detail!,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                    fontSize: DeckType.caption, color: DeckPalette.faint),
+            if (detail != null) ...[
+              const SizedBox(width: 10),
+              Flexible(
+                flex: 2,
+                child: Text(
+                  detail!,
+                  maxLines: 1,
+                  textAlign: TextAlign.end,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontSize: DeckType.caption, color: DeckPalette.faint),
+                ),
               ),
+            ],
             if (chevron || external) ...[
               const SizedBox(width: 4),
               Icon(

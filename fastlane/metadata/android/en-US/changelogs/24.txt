@@ -1,0 +1,2 @@
+- Cell titles on the Me page are no longer squeezed by the summary text in English
+- Store screenshots redone so they match the current 0.4.x interface

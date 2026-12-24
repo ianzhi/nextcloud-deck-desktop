@@ -2,6 +2,20 @@
 
 格式按 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号按语义化版本。
 
+## [0.4.7] - 2026-12-24
+
+### 修复
+
+- 英文界面「我的」里的格子标题不再被右侧摘要挤成「Not…」：标题最多两行，
+  摘要让出宽度；中文界面不受影响
+
+### 工程
+
+- 新增手机截图生成脚本 `tools/screenshots/`：用真实的界面代码在手机尺寸下渲染
+  （中文 / 英文各一套，1170×2532），F-Droid 的 phoneScreenshots 由它产出
+- 两套商店截图重做：看板、我的一天、通知、到期、我的；之前的英文目录里放的是
+  手机型号各异的旧版界面，内容与 0.4.x 的实际界面不一致
+
 ## [0.4.6] - 2026-12-24
 
 ### 体验
@@ -409,6 +423,7 @@
 - 列排序 405：改走不带 `api/v1.0` 前缀的老路由
 - 连点同一个看板时列表与卡片闪一下：设置写盘导致客户端实例重建，改为值相等 + 实例缓存
 
+[0.4.7]: https://github.com/ianzhi/nextcloud-deck-desktop/compare/v0.4.6...v0.4.7
 [0.4.6]: https://github.com/ianzhi/nextcloud-deck-desktop/releases/tag/v0.4.6
 [0.4.5]: https://github.com/ianzhi/nextcloud-deck-desktop/releases/tag/v0.4.5
 [0.4.4]: https://github.com/ianzhi/nextcloud-deck-desktop/releases/tag/v0.4.4
