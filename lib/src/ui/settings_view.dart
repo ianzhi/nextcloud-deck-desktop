@@ -256,7 +256,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
               const NotificationSettingsBody(),
               DeckSection(
                 title: context.s.feedbackSection,
-                description: context.s.feedbackServerIntro,
+                description: context.s.feedbackIntro,
                 gap: 26,
                 children: [
                   Row(
@@ -753,8 +753,7 @@ class AccentPicker extends StatelessWidget {
                                 dark: DeckPalette.isDark),
                             shape: BoxShape.circle,
                             border: accent == value
-                                ? Border.all(
-                                    color: DeckPalette.text, width: 2)
+                                ? Border.all(color: DeckPalette.text, width: 2)
                                 : null,
                           ),
                           child: accent == value

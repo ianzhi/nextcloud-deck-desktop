@@ -148,7 +148,7 @@ class MeView extends ConsumerWidget {
                     icon: Icons.chat_bubble_outline,
                     title: context.s.feedbackSection,
                     chevron: true,
-                    detail: context.s.feedbackChannelBoth,
+                    detail: context.s.feedbackChannel,
                     onTap: () => showFeedback(context),
                   ),
                   _MeCell(

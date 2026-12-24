@@ -153,7 +153,8 @@ class ZhStrings extends DeckStrings {
   @override
   String get notificationsEmpty => '还没有通知';
   @override
-  String get notificationsEmptyDetail => '卡片到期、被指派、有人评论时，服务端会推到这里，系统通知划掉了还能回来翻。';
+  String get notificationsEmptyDetail =>
+      '卡片到期、被指派、有人评论时，服务端会推到这里，系统通知划掉了还能回来翻。';
   @override
   String get markAllRead => '全部已读';
   @override
@@ -260,8 +261,7 @@ class ZhStrings extends DeckStrings {
   String get myDay => '我的一天';
   String get myDayAssigned => '指派给我';
   String get myDayEmpty => '今天没有你的事';
-  String get myDayEmptyHint =>
-      '卡片到期在今天、已经逾期，或者有人指派给你，就会出现在这里。';
+  String get myDayEmptyHint => '卡片到期在今天、已经逾期，或者有人指派给你，就会出现在这里。';
   String myDaySummary(int overdue, int today) =>
       overdue == 0 && today == 0 ? '今天没有到期的卡片' : '$overdue 条已逾期，$today 条今天到期';
   String get markDone => '标记完成';
@@ -364,7 +364,8 @@ class ZhStrings extends DeckStrings {
   @override
   String attachmentSaved(String path) => '已保存到 $path';
   @override
-  String attachmentSaveHint(String size) => '这个类型没法就地预览（$size）。保存到本机后可以用别的应用打开。';
+  String attachmentSaveHint(String size) =>
+      '这个类型没法就地预览（$size）。保存到本机后可以用别的应用打开。';
   @override
   String get addAttachmentTitle => '添加附件';
   @override
@@ -460,14 +461,7 @@ class ZhStrings extends DeckStrings {
   @override
   String get themeHint => '跟随系统时会随着系统的亮暗设置自动切换。';
   @override
-  String get feedbackChannelBoth => '服务器 / GitHub';
-  String get feedbackChannelServer => '这台服务器';
-  String get feedbackChannelGithub => 'GitHub';
-  String get feedbackServerIntro =>
-      '会写成你这台服务器上「反馈与建议」看板里的一张卡，只有这台服务器上的人看得到，不走 GitHub。看板不存在时会自动建一块。';
-  String get feedbackServerHint => '需要已登录；内容只留在你的服务器上。';
-  String get feedbackSubmitToServer => '提交到我的 Deck';
-  String get feedbackServerSent => '已提交，看板里能看到这张卡';
+  String get feedbackChannel => 'GitHub Issues';
   String get feedbackSection => '反馈与建议';
   String get feedbackIntro =>
       '写点东西，提交时会打开 GitHub 的新建 issue 页，标题和正文已经填好。只会带上版本、平台和语言，不会带你的服务器地址、账号或看板内容。';
