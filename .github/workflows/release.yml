@@ -8,6 +8,7 @@ name: Release
 # 版本号已是线上最新时，流程会跳过打包，不会重复发版；此时仍会触发 F-Droid 仓库同步。
 # Flutter 固定 3.22.1，与 pubspec.lock、本地开发环境及 F-Droid 官方元数据保持一致。
 # F-Droid 仓库同步一律从已发布的 Release 取 APK，不依赖 workflow artifact。
+# macOS runner 用 macos-latest（macos-13/14 在当前账户不可用）。
 on:
   push:
     branches: [main]
@@ -62,7 +63,7 @@ jobs:
   macos:
     needs: prepare
     if: needs.prepare.outputs.should_release == 'true'
-    runs-on: macos-14
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
 

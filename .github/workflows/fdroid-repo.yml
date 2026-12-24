@@ -45,7 +45,7 @@ jobs:
           echo "APK=$APK" >> "$GITHUB_ENV"
           echo "APK=$APK VERSION=$VERSION VERSIONCODE=$VERSIONCODE"
 
-      - name: 生成 F-Droid 索引（v1 + v2，仓库密钥重签 APK）
+      - name: 生成 F-Droid 索引（v1 + v2，仓库密钥签名索引）
         env:
           FDROID_REPO_KEYSTORE_BASE64: ${{ secrets.FDROID_REPO_KEYSTORE_BASE64 }}
           FDROID_REPO_STOREPASS: ${{ secrets.FDROID_REPO_STOREPASS }}
@@ -55,25 +55,23 @@ jobs:
           [ -n "${FDROID_REPO_KEYSTORE_BASE64:-}" ] || { echo "缺少 FDROID_REPO_KEYSTORE_BASE64"; exit 1; }
           [ -n "${FDROID_REPO_STOREPASS:-}" ] || { echo "缺少 FDROID_REPO_STOREPASS"; exit 1; }
           [ -n "${FDROID_REPO_KEYPASS:-}" ] || { echo "缺少 FDROID_REPO_KEYPASS"; exit 1; }
+          python3 -m pip install --user -q fdroidserver
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.local/bin:$PATH"
+          fdroid --version
           mkdir -p fdroid-work/keys fdroid-work/metadata fdroid-work/repo
           echo "$FDROID_REPO_KEYSTORE_BASE64" | base64 -d > fdroid-work/keys/fdroid-repo-key.jks
           cp tools/fdroid/repo-metadata.yml fdroid-work/metadata/com.ianzhi.flutter_nc_deck.yml
           cp "$APK" "fdroid-work/repo/com.ianzhi.flutter_nc_deck_${VERSIONCODE}.apk"
           cat > fdroid-work/config.yml <<EOF
-          keystore: /repo/keys/fdroid-repo-key.jks
+          keystore: $PWD/fdroid-work/keys/fdroid-repo-key.jks
           keystorepass: $FDROID_REPO_STOREPASS
           keypass: $FDROID_REPO_KEYPASS
           keyalias: fdroid
           repo_url: https://www.dnote.cn/droid/repo
           repo_name: Deck Desktop F-Droid Repo
           EOF
-          docker run --rm \
-            -v "$PWD/fdroid-work:/repo" \
-            -e FDROID_REPO_STOREPASS \
-            -e FDROID_REPO_KEYPASS \
-            -w /repo \
-            registry.gitlab.com/fdroid/fdroidserver:buildserver \
-            fdroid update --create-metadata --clean
+          fdroid update --create-metadata --clean
           ls -l fdroid-work/repo
 
       - name: 推送到 dnote.cn
