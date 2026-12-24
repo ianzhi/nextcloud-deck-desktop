@@ -66,24 +66,27 @@ jobs:
           [ -n "${FDROID_REPO_KEYSTORE_BASE64:-}" ] || { echo "缺少 FDROID_REPO_KEYSTORE_BASE64"; exit 1; }
           [ -n "${FDROID_REPO_STOREPASS:-}" ] || { echo "缺少 FDROID_REPO_STOREPASS"; exit 1; }
           [ -n "${FDROID_REPO_KEYPASS:-}" ] || { echo "缺少 FDROID_REPO_KEYPASS"; exit 1; }
-          python3 -m pip install --user -q fdroidserver
+          python3 -m pip install --user -q fdroidserver==2.4.6
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           export PATH="$HOME/.local/bin:$PATH"
           fdroid --version
-          mkdir -p fdroid-work/keys fdroid-work/metadata fdroid-work/repo
-          echo "$FDROID_REPO_KEYSTORE_BASE64" | base64 -d > fdroid-work/keys/fdroid-repo-key.jks
-          cp tools/fdroid/repo-metadata.yml fdroid-work/metadata/com.ianzhi.flutter_nc_deck.yml
-          cp "$APK" "fdroid-work/repo/com.ianzhi.flutter_nc_deck_${VERSIONCODE}.apk"
-          cat > fdroid-work/config.yml <<EOF
-          keystore: $PWD/fdroid-work/keys/fdroid-repo-key.jks
+          WORK="$PWD/fdroid-work"
+          mkdir -p "$WORK/keys" "$WORK/metadata" "$WORK/repo"
+          # 本地 keystore 实为 PKCS12，alias=fdroid；fdroidserver 2.4.x 需要 .p12 + repo_keyalias
+          echo "$FDROID_REPO_KEYSTORE_BASE64" | base64 -d > "$WORK/keys/keystore.p12"
+          cp tools/fdroid/repo-metadata.yml "$WORK/metadata/com.ianzhi.flutter_nc_deck.yml"
+          cp "$APK" "$WORK/repo/com.ianzhi.flutter_nc_deck_${VERSIONCODE}.apk"
+          cat > "$WORK/config.yml" <<EOF
+          keystore: $WORK/keys/keystore.p12
+          repo_keyalias: fdroid
           keystorepass: $FDROID_REPO_STOREPASS
           keypass: $FDROID_REPO_KEYPASS
-          keyalias: fdroid
           repo_url: https://www.dnote.cn/droid/repo
           repo_name: Deck Desktop F-Droid Repo
           EOF
-          fdroid update --create-metadata --clean
-          ls -l fdroid-work/repo
+          cd "$WORK"
+          fdroid update -c config.yml --create-metadata --clean
+          ls -l repo
 
       - name: 推送到 dnote.cn
         env:
