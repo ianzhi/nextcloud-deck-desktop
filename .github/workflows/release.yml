@@ -5,7 +5,8 @@ name: Release
 #   2) 手动打标签：git tag v0.2.0 && git push origin v0.2.0
 #   3) Actions 页面手动点（workflow_dispatch）
 #
-# 版本号已是线上最新时，流程会跳过打包，不会重复发版。
+# 版本号已是线上最新时，流程会跳过打包，不会重复发版；此时仍会触发 F-Droid 仓库同步。
+# Flutter 固定 3.22.1，与 pubspec.lock、本地开发环境及 F-Droid 官方元数据保持一致。
 on:
   push:
     branches: [main]
