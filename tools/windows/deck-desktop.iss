@@ -56,8 +56,9 @@ CloseApplications=yes
 RestartApplications=no
 
 [Languages]
+; Inno Setup 官方安装包只带 Default.isl，ChineseSimplified.isl 在非官方翻译包里，
+; CI 上不存在这份文件（会导致 include 失败），所以先只保留英文界面。
 Name: "english"; MessagesFile: "compiler:Default.isl"
-Name: "chinesesimplified"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
