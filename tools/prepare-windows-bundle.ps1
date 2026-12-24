@@ -25,10 +25,10 @@ if (-not (Test-Path "$release/flutter_nc_deck.exe")) {
 # ── sqlite3.dll ───────────────────────────────────────────────
 if (-not (Test-Path "$release/sqlite3.dll")) {
   Write-Host "下载 sqlite3.dll…"
-  $page = Invoke-WebRequest -UseBasicParsing "https://www.sqlite.org/download.html"
-  $href = ($page.Links |
-    Where-Object { $_.href -match '^\d{4}/sqlite-dll-win-x64-.*\.zip$' } |
-    Select-Object -First 1).href
+  # PowerShell 7 的 Invoke-WebRequest 不再解析 HTML，.Links 是空的，
+  # 所以直接从页面正文里正则抓下载路径。
+  $html = (Invoke-WebRequest -UseBasicParsing "https://www.sqlite.org/download.html").Content
+  $href = [regex]::Match($html, '\d{4}/sqlite-dll-win-x64-\d+\.zip').Value
   if (-not $href) { throw "没能从 sqlite.org 找到 win-x64 的 dll 包" }
 
   $zip = Join-Path $env:TEMP "sqlite-dll-win-x64.zip"
