@@ -130,6 +130,15 @@ class ZhStrings extends DeckStrings {
   String get archivedCards => '已归档卡片';
   @override
   String get archivedCardsEmpty => '这个看板里没有已归档的卡片。';
+
+  @override
+  String archivedStacksHeader(int count) => '已归档列（$count）';
+  @override
+  String get archivedStacksHint => '归档的列不在看板上显示，卡片都还在。';
+  @override
+  String archivedStackCards(int count) => '$count 张卡';
+  @override
+  String get restoreStack => '恢复这一列';
   @override
   String get restore => '恢复';
   @override
@@ -351,6 +360,15 @@ class ZhStrings extends DeckStrings {
   String removeAttachmentTitle(String file) => '移除附件「$file」？';
   @override
   String get removeAttachmentDetail => '只是把这个文件从卡片上摘下来，网盘里的文件不会被删除。';
+
+  @override
+  String get attachmentShowDeleted => '显示已删除';
+  @override
+  String get attachmentHideDeleted => '隐藏已删除';
+  @override
+  String get attachmentDeletedTag => '已删除';
+  @override
+  String get restoreAttachment => '恢复附件';
   @override
   String get attachmentsEmpty => '这张卡片还没有附件。';
   @override

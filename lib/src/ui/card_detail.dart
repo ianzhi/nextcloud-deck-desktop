@@ -1384,7 +1384,12 @@ class _AttachmentsSection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(attachmentsProvider(card.id));
-    final items = async.valueOrNull ?? const <DeckAttachment>[];
+    final all = async.valueOrNull ?? const <DeckAttachment>[];
+    final showDeleted = ref.watch(attachmentShowDeletedProvider(card.id));
+    // 软删的附件默认藏起来，需要恢复时才展开看。
+    final items =
+        all.where((a) => showDeleted || !a.isDeleted).toList();
+    final deletedCount = all.where((a) => a.isDeleted).length;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(18, 10, 18, 16),
@@ -1406,6 +1411,19 @@ class _AttachmentsSection extends ConsumerWidget {
                 onTap: () => _add(context, ref),
               ),
               const SizedBox(width: 2),
+              if (deletedCount > 0)
+                IconBtn(
+                  icon: showDeleted
+                      ? Icons.visibility_off_outlined
+                      : Icons.visibility_outlined,
+                  tooltip: showDeleted
+                      ? context.s.attachmentHideDeleted
+                      : context.s.attachmentShowDeleted,
+                  size: 13,
+                  onTap: () => ref
+                      .read(attachmentShowDeletedProvider(card.id).notifier)
+                      .state = !showDeleted,
+                ),
               IconBtn(
                 icon: Icons.refresh,
                 tooltip: context.s.refresh,
@@ -1469,13 +1487,16 @@ class _AttachmentsSection extends ConsumerWidget {
               // 附件要带认证去取字节，系统浏览器拿不到，只能应用自己拉。
               InkWell(
                 borderRadius: DeckRadius.smAll,
-                onTap: () => showAttachmentPreview(
-                  context,
-                  ref,
-                  board: board,
-                  card: card,
-                  attachment: attachment,
-                ),
+                // 已删除的附件取不到内容，别让人点了报错。
+                onTap: attachment.isDeleted
+                    ? null
+                    : () => showAttachmentPreview(
+                          context,
+                          ref,
+                          board: board,
+                          card: card,
+                          attachment: attachment,
+                        ),
                 child: Container(
                 margin: const EdgeInsets.only(bottom: 6),
                 padding: const EdgeInsets.fromLTRB(9, 7, 4, 7),
@@ -1497,14 +1518,41 @@ class _AttachmentsSection extends ConsumerWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            attachment.fileName.isEmpty
-                                ? context.s.attachmentLabel(attachment.id)
-                                : attachment.fileName,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                                fontSize: DeckType.body,
-                                color: DeckPalette.text),
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  attachment.fileName.isEmpty
+                                      ? context.s
+                                          .attachmentLabel(attachment.id)
+                                      : attachment.fileName,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                      fontSize: DeckType.body,
+                                      color: attachment.isDeleted
+                                          ? DeckPalette.faint
+                                          : DeckPalette.text),
+                                ),
+                              ),
+                              if (attachment.isDeleted) ...[
+                                const SizedBox(width: 6),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 4, vertical: 1),
+                                  decoration: BoxDecoration(
+                                    color:
+                                        DeckPalette.warn.withOpacity(0.16),
+                                    borderRadius: DeckRadius.xsAll,
+                                  ),
+                                  child: Text(
+                                    context.s.attachmentDeletedTag,
+                                    style: TextStyle(
+                                        fontSize: DeckType.micro,
+                                        color: DeckPalette.warn),
+                                  ),
+                                ),
+                              ],
+                            ],
                           ),
                           if (attachment.path != null ||
                               attachment.size != null)
@@ -1522,12 +1570,22 @@ class _AttachmentsSection extends ConsumerWidget {
                         ],
                       ),
                     ),
-                    IconBtn(
-                      icon: Icons.open_in_new,
-                      tooltip: context.s.openInWeb,
-                      size: 14,
-                      onTap: () => _open(context, ref),
-                    ),
+                    if (attachment.isDeleted)
+                      IconBtn(
+                        icon: Icons.restore,
+                        tooltip: context.s.restoreAttachment,
+                        size: 14,
+                        onTap: () => ref
+                            .read(deckActionsProvider)
+                            .restoreAttachment(board, card, attachment),
+                      )
+                    else
+                      IconBtn(
+                        icon: Icons.open_in_new,
+                        tooltip: context.s.openInWeb,
+                        size: 14,
+                        onTap: () => _open(context, ref),
+                      ),
                     IconBtn(
                       icon: Icons.close,
                       tooltip: context.s.removeAttachment,

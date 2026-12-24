@@ -842,6 +842,21 @@ final commentsProvider =
 });
 
 /// Deck 活动流（只读，来自 Nextcloud 活动应用）。离线时只能报错，本地不存。
+/// 一块板里已归档的列。板详情的 `stacks` 不带它们，得单独拉一次。
+/// 只在展开「已归档列」时才读，不占首屏。
+final archivedStacksProvider =
+    FutureProvider.family<List<DeckStack>, int>((ref, boardId) async {
+  final client = ref.watch(deckClientProvider);
+  if (client == null) return const [];
+  final stacks = await client.fetchArchivedStacks(boardId);
+  ref.read(syncControllerProvider.notifier).markOnline();
+  return stacks;
+});
+
+/// 附件区是否显示已删除（软删）的附件。按卡片分开记，切换卡片不串。
+final attachmentShowDeletedProvider =
+    StateProvider.family<bool, int>((ref, cardId) => false);
+
 /// 卡片附件：直接读服务器，不做本地缓存（附件的真相在服务器上）。
 final attachmentsProvider =
     FutureProvider.family<List<DeckAttachment>, int>((ref, cardId) async {
@@ -2125,6 +2140,63 @@ class DeckActions {
       );
     }
     _ref.invalidate(attachmentsProvider(card.id));
+    _ref.invalidate(boardProvider);
+    _ref.invalidate(boardsProvider);
+    return true;
+  }
+
+  /// 恢复一个被软删的附件。只在线上做——附件在服务器上，本地改了也没用。
+  Future<bool> restoreAttachment(
+    DeckBoard board,
+    DeckCard card,
+    DeckAttachment attachment,
+  ) async {
+    final client = _client;
+    if (client == null) {
+      _banner(DeckStrings.current.errorNotLoggedIn);
+      return false;
+    }
+    try {
+      await client.restoreAttachment(
+        boardId: board.id,
+        stackId: card.stackId,
+        cardId: card.id,
+        attachmentId: attachment.id,
+        type: attachment.type,
+      );
+    } on DeckOfflineException {
+      _ref.read(syncControllerProvider.notifier).markOffline();
+      _banner(DeckStrings.current.errorNeedsNetwork);
+      return false;
+    } on DeckException catch (e) {
+      _banner(e.message);
+      return false;
+    }
+    _ref.read(syncControllerProvider.notifier).markOnline();
+    _ref.invalidate(attachmentsProvider(card.id));
+    _ref.invalidate(boardProvider);
+    return true;
+  }
+
+  /// 恢复归档的列：`PUT /boards/{id}/stacks/{sid}` 把 `archived` 置回 false。
+  Future<bool> restoreStack(DeckBoard board, DeckStack stack) async {
+    final client = _client;
+    if (client == null) {
+      _banner(DeckStrings.current.errorNotLoggedIn);
+      return false;
+    }
+    try {
+      await client.updateStack(boardId: board.id, stack: stack, archived: false);
+    } on DeckOfflineException {
+      _ref.read(syncControllerProvider.notifier).markOffline();
+      _banner(DeckStrings.current.errorNeedsNetwork);
+      return false;
+    } on DeckException catch (e) {
+      _banner(e.message);
+      return false;
+    }
+    _ref.read(syncControllerProvider.notifier).markOnline();
+    _ref.invalidate(archivedStacksProvider(board.id));
     _ref.invalidate(boardProvider);
     _ref.invalidate(boardsProvider);
     return true;

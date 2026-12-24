@@ -585,6 +585,14 @@ class DeckClient {
     return DeckStack.fromJson(_asMap(data), boardId: boardId);
   }
 
+  /// 已归档的列：服务端单独一个路由，板详情的 `stacks` 里不带它们。
+  Future<List<DeckStack>> fetchArchivedStacks(int boardId) async {
+    final data = await _get('/boards/$boardId/stacks/archived');
+    return _asList(data)
+        .map((e) => DeckStack.fromJson(_asMap(e), boardId: boardId))
+        .toList();
+  }
+
   /// 调整列的顺序。走 Deck 的老路由（不带 api/v1.0），`order` 是 0 起的序号。
   Future<void> reorderStack({
     required int boardId,
@@ -789,11 +797,31 @@ class DeckClient {
         v11: true,
       ),
     );
-    // 软删除的附件还留在列表里，只是 deletedAt 有值，这里直接滤掉。
+    // 软删除的附件还在列表里（`deletedAt` 有值），要不要显示交给界面决定：
+    // 这里全量返回，调用方自己按 [DeckAttachment.isDeleted] 过滤。
     return _asList(data)
         .map((e) => DeckAttachment.fromJson(_asMap(e)))
-        .where((a) => !a.isDeleted)
         .toList();
+  }
+
+  /// 恢复一个被软删的附件。
+  ///
+  /// 上游文档把 restore 写在 v1.0 组（路径不带 `{type}`），v1.1 也照着同形状
+  /// 收了一份。这里先试 v1.1（新服务端走这条），404/405 再回落 v1.0。
+  Future<void> restoreAttachment({
+    required int boardId,
+    required int stackId,
+    required int cardId,
+    required int attachmentId,
+    String type = 'deck_file',
+  }) async {
+    final base = '/boards/$boardId/stacks/$stackId/cards/$cardId/attachments';
+    try {
+      await _put('$base/$type/$attachmentId/restore', v11: true, body: null);
+    } on DeckException catch (e) {
+      if (e.statusCode != 404 && e.statusCode != 405) rethrow;
+      await _put('$base/$attachmentId/restore', body: null);
+    }
   }
 
   /// 删附件。v1.1 的路径里带 `{type}`（`deck_file` / `file`），
@@ -1030,10 +1058,11 @@ class DeckClient {
     Object? body,
     bool ocs = false,
     bool legacy = false,
+    bool v11 = false,
   }) async {
     final res = await _guard(
-        () =>
-            _dio.put<dynamic>(_url(path, ocs: ocs, legacy: legacy), data: body),
+        () => _dio.put<dynamic>(_url(path, ocs: ocs, legacy: legacy, v11: v11),
+            data: body),
         path: path,
         method: 'PUT',
         body: body,

@@ -145,6 +145,15 @@ class EnStrings extends DeckStrings {
   @override
   String get archivedCardsEmpty => 'No archived cards in this board.';
   @override
+  String archivedStacksHeader(int count) => 'Archived columns ($count)';
+  @override
+  String get archivedStacksHint =>
+      'Archived columns stay off the board, their cards are kept.';
+  @override
+  String archivedStackCards(int count) => '$count cards';
+  @override
+  String get restoreStack => 'Restore column';
+  @override
   String get restore => 'Restore';
   @override
   String get boardTrash => 'Board trash';
@@ -403,6 +412,14 @@ class EnStrings extends DeckStrings {
   @override
   String get removeAttachmentDetail =>
       'This only detaches the file from the card; the file stays on your cloud.';
+  @override
+  String get attachmentShowDeleted => 'Show deleted';
+  @override
+  String get attachmentHideDeleted => 'Hide deleted';
+  @override
+  String get attachmentDeletedTag => 'Deleted';
+  @override
+  String get restoreAttachment => 'Restore attachment';
   @override
   String get attachmentsEmpty => 'No attachments on this card yet.';
   @override

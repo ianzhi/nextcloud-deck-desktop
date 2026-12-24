@@ -131,9 +131,11 @@
 
 UI：看板设置里加两项——到期提醒策略（三选一）、是否同步到日历（开关，文案说明「开启后卡片会作为任务出现在你的日历里」）。
 
-## 6. 阶段五（P2）：归档列与附件恢复
+## 6. 阶段五（P2）：归档列与附件恢复 ✅ 已完成
 
-1. 归档列：新增 `fetchArchivedStacks(boardId)` → `GET /boards/{id}/stacks/archived`；看板底部加「已归档列」折叠区，列出归档列及卡片数，点「恢复」调已有的 `updateStack(archived: false)`。
+> **已落地**：`fetchArchivedStacks`（`GET /boards/{id}/stacks/archived`）+ 看板底部「已归档列」折叠条（列出列名与卡片数，一键恢复）；`fetchAttachments` 不再过滤 `isDeleted`，附件区加了「显示已删除」开关，软删项标灰并给「恢复」（先试 v1.1，404/405 回落 v1.0）。测试见 `test/attachment_restore_test.dart`。
+>
+> 1. 归档列：新增 `fetchArchivedStacks(boardId)` → `GET /boards/{id}/stacks/archived`；看板底部加「已归档列」折叠区，列出归档列及卡片数，点「恢复」调已有的 `updateStack(archived: false)`。
 2. 附件恢复：`fetchAttachments` 不再过滤 `isDeleted`，改由调用方决定是否展示；新增 `restoreAttachment(...)` → `PUT /boards/{b}/stacks/{s}/cards/{c}/attachments/{id}/restore`（文档在 v1.0 组，实测 v1.1 是否支持，不支持就回落 v1.0）；卡片附件区加「显示已删除」开关，已删除项显示恢复/彻底删除。
 
 ## 7. 阶段六（P2）：性能与信息补齐

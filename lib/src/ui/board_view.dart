@@ -200,7 +200,12 @@ class _BoardBody extends ConsumerWidget {
                           onTap: () => _newStack(context, ref, board),
                         ),
                       )
-                  : _StackRail(board: board),
+                  : Column(
+                      children: [
+                        Expanded(child: _StackRail(board: board)),
+                        _ArchivedStacksBar(board: board),
+                      ],
+                    ),
             },
           ),
           if (selectedCards.isNotEmpty) _SelectionBar(board: board),
@@ -1523,6 +1528,116 @@ class _CardDropSlotState extends State<_CardDropSlot> {
             ),
           ),
           widget.child,
+        ],
+      ),
+    );
+  }
+}
+
+/// 已归档列：归档后这一列整列从看板上消失（卡片都还在），收在底部一条里
+/// 恢复。没有归档列时整条不出现。
+class _ArchivedStacksBar extends ConsumerStatefulWidget {
+  const _ArchivedStacksBar({required this.board});
+
+  final DeckBoard board;
+
+  @override
+  ConsumerState<_ArchivedStacksBar> createState() => _ArchivedStacksBarState();
+}
+
+class _ArchivedStacksBarState extends ConsumerState<_ArchivedStacksBar> {
+  bool _expanded = false;
+  int? _busy;
+
+  @override
+  Widget build(BuildContext context) {
+    final async = ref.watch(archivedStacksProvider(widget.board.id));
+    final stacks = async.valueOrNull ?? const <DeckStack>[];
+    if (stacks.isEmpty && !async.isLoading) return const SizedBox.shrink();
+
+    return Container(
+      decoration: BoxDecoration(
+        color: DeckPalette.surface,
+        border: Border(top: BorderSide(color: DeckPalette.border)),
+      ),
+      padding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          InkWell(
+            borderRadius: DeckRadius.smAll,
+            onTap: () => setState(() => _expanded = !_expanded),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Row(
+                children: [
+                  Icon(Icons.archive_outlined,
+                      size: 13, color: DeckPalette.faint),
+                  const SizedBox(width: 6),
+                  Text(
+                    stacks.isEmpty
+                        ? context.s.loading
+                        : context.s.archivedStacksHeader(stacks.length),
+                    style: TextStyle(
+                        fontSize: DeckType.caption, color: DeckPalette.sub),
+                  ),
+                  const Spacer(),
+                  Icon(
+                    _expanded ? Icons.expand_more : Icons.expand_less,
+                    size: 16,
+                    color: DeckPalette.faint,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (_expanded) ...[
+            Text(context.s.archivedStacksHint,
+                style: TextStyle(
+                    fontSize: DeckType.micro, color: DeckPalette.faint)),
+            const SizedBox(height: 4),
+            for (final stack in stacks)
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      stack.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontSize: DeckType.body, color: DeckPalette.sub),
+                    ),
+                  ),
+                  Text(
+                    context.s
+                        .archivedStackCards(stack.cards.length),
+                    style: TextStyle(
+                        fontSize: DeckType.micro, color: DeckPalette.faint),
+                  ),
+                  const SizedBox(width: 6),
+                  TextButton(
+                    onPressed: _busy == stack.id
+                        ? null
+                        : () async {
+                            setState(() => _busy = stack.id);
+                            await ref
+                                .read(deckActionsProvider)
+                                .restoreStack(widget.board, stack);
+                            if (!mounted) return;
+                            setState(() => _busy = null);
+                          },
+                    style: TextButton.styleFrom(
+                      foregroundColor: DeckPalette.accent,
+                      minimumSize: const Size(0, 28),
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      textStyle: const TextStyle(fontSize: DeckType.caption),
+                    ),
+                    child: Text(context.s.restore),
+                  ),
+                ],
+              ),
+          ],
         ],
       ),
     );

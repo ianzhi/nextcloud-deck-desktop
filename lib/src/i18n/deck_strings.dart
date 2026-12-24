@@ -99,6 +99,12 @@ abstract class DeckStrings {
   String get archivedBoards;
   String get archivedCards;
   String get archivedCardsEmpty;
+  /// 已归档列：折叠区标题，带列数。
+  String archivedStacksHeader(int count);
+  String get archivedStacksHint;
+  /// 已归档列里一行的卡片数说明。
+  String archivedStackCards(int count);
+  String get restoreStack;
   String get restore;
   String get boardTrash;
   String get boardTrashDetail;
@@ -225,6 +231,10 @@ abstract class DeckStrings {
   String get archiveCardAction;
   String removeAttachmentTitle(String file);
   String get removeAttachmentDetail;
+  String get attachmentShowDeleted;
+  String get attachmentHideDeleted;
+  String get attachmentDeletedTag;
+  String get restoreAttachment;
   String get attachmentsEmpty;
   String get commentsEmpty;
   String get activityEmpty;
