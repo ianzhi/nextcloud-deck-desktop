@@ -20,7 +20,9 @@ permissions:
 
 jobs:
   publish:
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    # 只要 Release 跑完了就试一次：桌面端（尤其 Linux 的测试）失败不代表 APK 没出，
+    # 下面会先确认 release 里确实有 APK，没有就自己退出。
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion != 'cancelled'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
