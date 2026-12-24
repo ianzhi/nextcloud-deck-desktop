@@ -40,8 +40,13 @@ Write-Host "ISCC=$iscc"
 $iss = Join-Path $PSScriptRoot "windows/deck-desktop.iss"
 $bundleAbs = (Resolve-Path $BundleDir).Path
 
-& $iscc "/DAppVersion=$Version" "/DBundleDir=$bundleAbs" $iss
-if ($LASTEXITCODE -ne 0) { throw "ISCC 编译失败（exit $LASTEXITCODE）" }
+& $iscc "/DAppVersion=$Version" "/DBundleDir=$bundleAbs" $iss 2>&1 | Tee-Object -Variable isccOut | Write-Host
+if ($LASTEXITCODE -ne 0) {
+  # CI 里看不到完整日志，把最后几行塞进注解，方便一眼定位
+  $tail = ($isccOut | Out-String) -split "`r?`n" | Where-Object { $_ -match '\S' } | Select-Object -Last 5
+  Write-Host "::error title=iscc::$((Get-Item $iscc).VersionInfo.ProductVersion) | $($tail -join ' / ')"
+  throw "ISCC 编译失败（exit $LASTEXITCODE）"
+}
 
 $setup = Join-Path $OutDir "Deck-Desktop-$Version-windows-x64-setup.exe"
 if (-not (Test-Path $setup)) { throw "没打出 $setup" }
