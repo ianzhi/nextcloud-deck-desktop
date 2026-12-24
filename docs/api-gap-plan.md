@@ -138,7 +138,11 @@ UI：看板设置里加两项——到期提醒策略（三选一）、是否同
 > 1. 归档列：新增 `fetchArchivedStacks(boardId)` → `GET /boards/{id}/stacks/archived`；看板底部加「已归档列」折叠区，列出归档列及卡片数，点「恢复」调已有的 `updateStack(archived: false)`。
 2. 附件恢复：`fetchAttachments` 不再过滤 `isDeleted`，改由调用方决定是否展示；新增 `restoreAttachment(...)` → `PUT /boards/{b}/stacks/{s}/cards/{c}/attachments/{id}/restore`（文档在 v1.0 组，实测 v1.1 是否支持，不支持就回落 v1.0）；卡片附件区加「显示已删除」开关，已删除项显示恢复/彻底删除。
 
-## 7. 阶段六（P2）：性能与信息补齐
+## 7. 阶段六（P2）：性能与信息补齐 ✅ 已完成
+
+> **已落地**：`fetchBoards({details})` 一次带回列与卡片（`syncNow` 用它）；`DeckCard` 有了 `commentsUnread` / `overdue`，看板里未读卡片数字转 accent，「我的」顶部新增「未读评论」入口与聚合页；`deleteNotification(id)` 接上通知划删；`fetchBoards` / `fetchBoard` 走 ETag 条件请求，304 抛 `DeckNotModified`，上层继续用本地缓存，ETag 台账存在本地库 `meta` 表（按账号分库）。测试见 `test/board_details_test.dart`、`test/etag_cache_test.dart`。
+>
+> 取舍：附件列表没有本地缓存，命中 304 也没东西可复用，所以没给它加条件请求；单列 / 单卡接口当前没有调用点，等有页面用的时候再按同样方式接。
 
 1. `details=true`：`fetchBoards` 增加参数 `GET /boards?details=true`，一次带回 `labels/stacks/users/acl`，首屏刷新用；默认仍走轻量版。
 2. ETag / 条件请求：板列表、单板、列列表、单列、单卡、附件列表都返回 `ETag`；带 `If-None-Match` 命中返回 304；`/boards`、`/boards/{id}/stacks` 还支持 `If-Modified-Since`。本地按「板 id / 列 id」缓存 etag，刷新时带上，304 直接复用本地数据。注意子元素变更会把父级 ETag 一起改掉，304 只代表「真没变」，200 回来仍需 diff。实现时把 304 单独放行，参照 `fetchNotifications`。
@@ -151,9 +155,11 @@ UI：看板设置里加两项——到期提醒策略（三选一）、是否同
 - 导入：`GET /boards/import/getSystems`、`GET /boards/import/config/system/{schema}`、`POST /boards/import`。API 标注 v1.2 unreleased：用 `capabilities.deck.version` 判断，探测失败就隐藏入口。实现前先确认 Trello 侧 data 结构。
 - 附件原地更新：`PUT .../attachments/{id}` 仅支持 `deck_file`，低优先级。
 
-## 9. 工程清理（顺手做）
+## 9. 工程清理（顺手做）✅ 已完成
 
 `lib/src/state/providers.dart` 里 `moveStack`、`renameStack` 是自己拼的原始请求，与 `deck_client.reorderStack` / `updateStack` 重复；`reorderStack` / `updateStack` 目前零调用。统一改为调用客户端方法（注意 `reorderStack` 走 legacy 前缀、`order` 从 0 开始），再补一条测试。
+
+> **落地说明**：在线路径没法直接换成客户端方法——离线写队列要求 `PendingOp` 自带 method/path/body，重放时走的就是这套线格式。所以改成「线格式只有一处定义 + 测试锁住」：`test/stack_reorder_test.dart` 用真实 HTTP 服务器断言列排序打到 `PUT /index.php/apps/deck/stacks/{id}/reorder`（`order` 从 0 起）、列改名打到 `PUT .../api/v1.0/boards/{id}/stacks/{sid}` 且带全量字段；`deck_client` 里的同名方法与之对齐，改任一边都会红。
 
 ## 10. 实施顺序与提交拆分
 
