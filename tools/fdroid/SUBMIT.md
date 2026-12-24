@@ -11,7 +11,9 @@
 4. **版本号来源**：`pubspec.yaml` 的 `version: 0.4.7+24` → versionName 0.4.7 / versionCode 24，
    与元数据里的 `Builds` 和 `CurrentVersion(-Code)` 一致
 5. **fastlane 素材齐全**：`fastlane/metadata/android/{en-US,zh-CN}/` 下的描述、图标、
-   截图与 `changelogs/24.txt`
+   截图与 `changelogs/24.txt`；截图由 `bash tools/screenshots/install.sh` 从界面代码
+   生成（zh/en 各 5 张，1170×2532，用的是 mock 数据的演示看板，不含真实账号内容），
+   不需要真机或模拟器
 6. **签名指纹**：`AllowedAPKSigningKeys` 是我们的 release key
    （`keytool -printcert -jarfile app-release.apk` 得 `5D50:A7:1A:…:AF`，元数据里写成小写无冒号）
 
@@ -87,7 +89,17 @@ with the Deck app enabled; no accounts, no analytics.
 3. 给 fdroiddata 提一个 MR，`Builds` 里加一条 0.4.8 / 25（`AutoUpdateMode: Version` +
    `UpdateCheckMode: Tags` 生效后，维护者也可以自动跟上）
 
+## 截图
+
+```bash
+bash tools/screenshots/install.sh   # 渲染 → tools/screenshots/out/ → 拷进 fastlane
+```
+
+`tools/screenshots/export_screens_test.dart` 用假数据把真实的看板 / 我的一天 / 通知 /
+到期 / 我的页面按 1170×2532 渲染成 PNG：不连服务器、不含任何真实账号内容，改界面后
+重跑一次就能跟上，提交的截图与 `out/` 逐字节一致。
+
 ## 待办
 
-- `zh-CN/images/phoneScreenshots/` 目前是 en-US 截图的副本，需要真机中文界面重截
 - 上传前跑一次 `fdroid lint`，确认没有「No changelog for version」这类告警
+
