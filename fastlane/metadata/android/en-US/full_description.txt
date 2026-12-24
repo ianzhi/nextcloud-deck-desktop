@@ -1,19 +1,49 @@
 An unofficial client for Nextcloud Deck, built with Flutter.
 
 It follows Deck's own data model — Board → Stack → Card → Label — and adds no extra task
-methodology and no invented views like "Today" or "Inbox". If you know the Deck web app, you
-already know this client; it is just faster, works offline, and does not need a browser tab.
+methodology. If you know the Deck web app, you already know this client; it is just faster,
+works offline, and does not need a browser tab.
 
-Features:
-• Boards: list, switch, create, rename, recolor, delete, archive, open in browser
+Boards and cards
+• Boards: list, switch, create, rename, recolor, delete (to trash, restorable), archive,
+  open in browser
 • Stacks: horizontal layout, drag to reorder, create, rename, archive, delete
 • Cards: create as you type, drag across stacks, edit title, description, due date, color,
-  labels and stack; archive, delete, open in browser
+  labels and stack; archive, delete, open in browser; filter by label and assignee
 • Card detail with four tabs: details, attachments, comments, activity
-• Login Flow v2: authorize once in the browser and the server hands out the app password
-• Multiple accounts, each remembering its last board
+• Attachments: upload local files, or pick a file from your Nextcloud and attach it as a share;
+  images and text preview in place
+• Search: find cards by keyword across the board
+
+Other ways to look at it
+• My Day: overdue, due-today and assigned cards in one list you can tick off, with a counter
+  badge in the sidebar
+• Due view: grouped as overdue / today / tomorrow / this week / later / no due date
+• Timeline (Gantt): one lane per stack, each card drawn as a bar to its due date, so you can
+  see how much time is left or how far it slipped
+
+Notifications
+• Notification inbox: server notifications stay in the app, grouped by day, unread in bold,
+  swipe to delete, mark all read
+• Tapping a notification jumps straight to the card, including from a cold start
+• Real-time push over WebSocket when the server has Notify Push installed, 90-second polling
+  with ETag caching when it does not
+• Due reminders, unread number / dot / app icon badge all live in one notification settings page
+
+Offline and accounts
 • Local-first: cache and outgoing writes share one SQLite database, so nothing is lost offline;
   boards render from cache first, then refresh from the network
-• Dark, light or follow-system theme; Chinese and English UI
+• Writes the server rejects stay in a failed queue; retry with your version or drop it in favour
+  of the server's
+• Login Flow v2: authorize once in the browser and the server hands out the app password;
+  manual app passwords work too
+• Multiple accounts, each remembering its last board
 
-This is a community client, not affiliated with Nextcloud.
+Looks
+• Dark, light or follow-system theme, six accent colours, Chinese and English UI, adjustable
+  text size
+• About shows your Nextcloud and Deck server versions, the third-party package list and
+  offline licence texts
+
+This is a community client, not affiliated with Nextcloud. It needs your own Nextcloud
+instance with the Deck app enabled.

@@ -1,33 +1,93 @@
-# fdroiddata 提审材料
+# 提审 fdroiddata（F-Droid 主仓库）
 
-本目录是提给 [fdroiddata](https://gitlab.com/fdroid/fdroiddata) 的元数据草稿。
-正式提交流程（需要 GitLab 账号，`fdroidserver` 在本地或容器里跑）：
+本目录的 `com.ianzhi.flutter_nc_deck.yml` 就是最终要放进 fdroiddata 元数据目录的文件，
+不含注释，可直接复制。提审前先确认下面几条，缺一条都会被 CI 打回。
+
+## 提审前检查
+
+1. **仓库公开可匿名 clone**：`https://github.com/ianzhi/nextcloud-deck-desktop`
+2. **tag 已推送**：元数据里 `commit: v0.4.5` 要能在远端解析（`git push origin main --tags`）
+3. **`pubspec.lock` 已入库**：构建走 `flutter pub get --enforce-lockfile`
+4. **版本号来源**：`pubspec.yaml` 的 `version: 0.4.5+22` → versionName 0.4.5 / versionCode 22，
+   与元数据里的 `Builds` 和 `CurrentVersion(-Code)` 一致
+5. **fastlane 素材齐全**：`fastlane/metadata/android/{en-US,zh-CN}/` 下的描述、图标、
+   截图与 `changelogs/22.txt`
+6. **签名指纹**：`AllowedAPKSigningKeys` 是我们的 release key
+   （`keytool -printcert -jarfile app-release.apk` 得 `5D50:A7:1A:…:AF`，元数据里写成小写无冒号）
+
+## 本地复现构建（跟 F-Droid 一样从干净源码树开始）
 
 ```bash
-# 1. fork + 克隆（首次体积较大，可以 --depth 1）
+rm -rf /tmp/fdcheck && mkdir -p /tmp/fdcheck
+git archive HEAD | tar -x -C /tmp/fdcheck
+cd /tmp/fdcheck && rm -rf linux macos windows
+export PUB_CACHE=$(pwd)/.pub-cache
+~/flutter/bin/flutter config --no-analytics
+~/flutter/bin/flutter pub get --enforce-lockfile
+~/flutter/bin/flutter build apk --release
+ls -l build/app/outputs/flutter-apk/app-release.apk
+```
+
+没有 `android/key.properties` 时 gradle 会退回 debug 签名，这是**预期行为**：
+F-Droid 拿到 APK 后会用自己的仓库密钥重签，仓库里不放任何私钥。
+
+## 提交流程
+
+```bash
+# 1. fork https://gitlab.com/fdroid/fdroiddata（GitLab 账号，首次 clone 可 --depth 1）
 git clone --depth 1 https://gitlab.com/<你的账号>/fdroiddata.git
 cd fdroiddata
 
-# 2. 放进元数据
+# 2. 放元数据
 cp <本项目>/tools/fdroid/com.ianzhi.flutter_nc_deck.yml metadata/
 
-# 3. 本地校验与试构建（需要 fdroidserver；Docker 镜像 registry.gitlab.com/fdroid/fdroidserver:buildserver）
-fdroid lint com.ianzhi.flutter_nc_deck
-fdroid build -v -l com.ianzhi.flutter_nc_deck:4
+# 3. 本地校验（推荐用 buildserver 镜像，本机装 fdroidserver 也行）
+docker run --rm -v $(pwd):/repo -w /repo \
+  registry.gitlab.com/fdroid/fdroidserver:buildserver \
+  bash -c "apt-get update -qq && fdroid lint com.ianzhi.flutter_nc_deck"
 
-# 4. 提交 MR，标题 "New App: Deck Desktop (com.ianzhi.flutter_nc_deck)"，关联 issue
+# 4. 提交 MR
 git checkout -b deck-desktop
 git add metadata/com.ianzhi.flutter_nc_deck.yml
-git commit -m "New App: Deck Desktop"
+git commit -m "New App: Deck Desktop (com.ianzhi.flutter_nc_deck)"
 git push origin deck-desktop
 ```
 
-提交前须知：
+MR 标题：`New app: Deck Desktop (com.ianzhi.flutter_nc_deck)`，标签选 **New App**。
 
-- 构建只依赖 `flutter@stable` srclib + 仓库内 `pubspec.lock`，`macos/` 目录在构建时删掉；
-  签名由 F-Droid 用自己的密钥重签，仓库里的 `release` 签名配置在 CI 之外不影响构建。
-- 版本条目里的 `commit:` 必须能解析到 tag：发版后先 `git push --tags`，再提 MR。
-- 截图放在 `fastlane/metadata/android/{en-US,zh-CN}/images/phoneScreenshots/1..5.png`，
-  尺寸 1080×2340（要求 320–3840px）。
-- F-Droid 会跑病毒/跟踪器扫描：工程里没有专有依赖，SQLite 走系统实现，不再打包 `libsqlite3.so`。
-- `AntiFeatures` 目前为空；如果以后加了非自由组件，记得补这一项。
+## MR 描述（可直接粘贴）
+
+```
+Unofficial Nextcloud Deck client (Flutter). Requires the user's own Nextcloud instance
+with the Deck app enabled; no accounts, no analytics.
+
+- Build: flutter 3.22.1 srclib, `flutter pub get --enforce-lockfile` then
+  `flutter build apk --release`. Desktop platform dirs are removed before build.
+- The repo does not ship any signing key; gradle falls back to debug signing and
+  F-Droid re-signs the APK as usual.
+- AllowedAPKSigningKeys is the upstream release key used for the GitHub APK builds,
+  so users can move between the two without uninstalling.
+- No Google Play Services / Firebase / ads / crash reporters. SQLite is the system
+  library (no bundled libsqlite3.so).
+- Changelog for this version: fastlane/metadata/android/en-US/changelogs/22.txt
+```
+
+## 审核大概率会问的三件事
+
+| 问题 | 答复 |
+| --- | --- |
+| `android:usesCleartextTraffic="true"` | 自建 Nextcloud 常跑在内网 http 上（家庭 NAS、局域网），客户端要和网页版一样能连；不连任何第三方服务 |
+| 赞赏收款码 | 纯本地图片，只显示二维码与「纯自愿、不解锁功能」的说明，没有任何购买或付费解锁逻辑 |
+| 应用依赖外部服务 | 只连用户自己填的 Nextcloud 实例，不是某家厂商的云；无 `NonFreeNet` |
+
+## 后续每一版
+
+1. 升 `pubspec.yaml` 的 version（`0.4.6+23`），打注解 tag 并 push
+2. 新增 `fastlane/metadata/android/{en-US,zh-CN}/changelogs/23.txt`
+3. 给 fdroiddata 提一个 MR，`Builds` 里加一条 0.4.6 / 23（`AutoUpdateMode: Version` +
+   `UpdateCheckMode: Tags` 生效后，维护者也可以自动跟上）
+
+## 待办
+
+- `zh-CN/images/phoneScreenshots/` 目前是 en-US 截图的副本，需要真机中文界面重截
+- 上传前跑一次 `fdroid lint`，确认没有「No changelog for version」这类告警

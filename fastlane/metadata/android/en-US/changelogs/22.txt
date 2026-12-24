@@ -1,0 +1,5 @@
+My Day gathers overdue, due-today and assigned cards into one list you can tick off.
+New timeline (Gantt) view draws every card as a bar from today to its due date.
+A notification inbox keeps server notifications in the app, with real push support,
+and tapping one jumps to the card. About shows your Nextcloud and Deck server
+versions, the third-party package list and offline licence texts.

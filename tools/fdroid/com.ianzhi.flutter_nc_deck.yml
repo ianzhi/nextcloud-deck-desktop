@@ -1,7 +1,3 @@
-# 提给 fdroiddata 的元数据草稿：
-#   fork https://gitlab.com/fdroid/fdroiddata → 放到 metadata/com.ianzhi.flutter_nc_deck.yml
-#   → fdroid lint / fdroid build → MR 打 "New App" 标签。
-# 发版后把 commit 换成对应 tag 的 SHA（这里先写 tag 名，方便读）。
 Categories:
   - Task
 
@@ -21,32 +17,16 @@ RepoType: git
 Repo: https://github.com/ianzhi/nextcloud-deck-desktop.git
 
 Builds:
-  - versionName: 0.2.1
-    versionCode: 3
-    commit: v0.2.1
+  - versionName: 0.4.5
+    versionCode: 22
+    commit: v0.4.5
     output: build/app/outputs/flutter-apk/app-release.apk
     srclibs:
       - flutter@stable
     rm:
+      - linux
       - macos
-    prebuild:
-      - git -C $$flutter$$ checkout -f 3.22.1
-      - export PUB_CACHE=$(pwd)/.pub-cache
-      - $$flutter$$/bin/flutter config --no-analytics
-      - $$flutter$$/bin/flutter pub get --enforce-lockfile
-    scandelete:
-      - .pub-cache
-    build:
-      - export PUB_CACHE=$(pwd)/.pub-cache
-      - $$flutter$$/bin/flutter build apk --release
-  - versionName: 0.2.2
-    versionCode: 4
-    commit: v0.2.2
-    output: build/app/outputs/flutter-apk/app-release.apk
-    srclibs:
-      - flutter@stable
-    rm:
-      - macos
+      - windows
     prebuild:
       - git -C $$flutter$$ checkout -f 3.22.1
       - export PUB_CACHE=$(pwd)/.pub-cache
@@ -58,7 +38,9 @@ Builds:
       - export PUB_CACHE=$(pwd)/.pub-cache
       - $$flutter$$/bin/flutter build apk --release
 
+AllowedAPKSigningKeys: 5d50a71ab34bf4b3416c5b9d6a8e4c32202a3eaa04f1b19b2c4cd7e20e41bdaf
+
 AutoUpdateMode: Version
-UpdateCheckMode: Tags
-CurrentVersion: 0.2.2
-CurrentVersionCode: 4
+UpdateCheckMode: Tags ^v[0-9]+\.[0-9]+\.[0-9]+$
+CurrentVersion: 0.4.5
+CurrentVersionCode: 22
