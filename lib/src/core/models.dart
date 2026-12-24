@@ -496,6 +496,41 @@ class DeckAcl {
       );
 }
 
+/// 分享搜索的候选项（`files_sharing` 的 sharees 接口）。
+///
+/// Deck 的身份体系跟文件分享共用一套，所以加成员第一步是去
+/// `sharees` 里搜人/组/Circle，再拿 `shareWith` 当 ACL 的 participant。
+class DeckSharee {
+  const DeckSharee({
+    required this.label,
+    required this.value,
+    this.type = DeckAclType.user,
+    this.hint = '',
+  });
+
+  final String label;
+
+  /// 真正写进 ACL 的 participant 值（用户 uid / 组 id / Circle id）。
+  final String value;
+  final DeckAclType type;
+
+  /// 同名区分用的补充说明，例如邮箱或组描述，可能为空。
+  final String hint;
+
+  factory DeckSharee.fromJson(Map<String, dynamic> json, DeckAclType type) {
+    final rawValue = json['value'];
+    final value = rawValue is Map
+        ? (rawValue['shareWith'] ?? rawValue['share'] ?? '').toString()
+        : (rawValue ?? json['shareWith'] ?? '').toString();
+    return DeckSharee(
+      label: (json['label'] ?? value).toString(),
+      value: value,
+      type: type,
+      hint: (json['subline'] ?? json['hint'] ?? '').toString(),
+    );
+  }
+}
+
 /// 板级设置。写入走 `POST /ocs/v2.php/apps/deck/api/v1.0/config/{boardId}/{key}`，
 /// 读回时是 `GET /boards/{id}` 里的 `settings` 段。
 class DeckBoardSettings {

@@ -1235,6 +1235,53 @@ class DeckActions {
         ),
       );
 
+  // --- 成员与权限（需要联网，且要求 PERMISSION_MANAGE） ---
+
+  /// 分享检索只是选人用的，失败当空结果，不弹错误条。
+  Future<List<DeckSharee>> searchSharees(String term) async {
+    final client = _client;
+    if (client == null || term.trim().isEmpty) return const [];
+    try {
+      return await client.searchSharees(term.trim());
+    } on DeckException {
+      return const [];
+    }
+  }
+
+  Future<bool> addBoardMember(
+    DeckBoard board,
+    DeckSharee sharee, {
+    bool edit = true,
+    bool share = false,
+    bool manage = false,
+  }) =>
+      _remote((c) => c.addBoardAcl(
+            boardId: board.id,
+            type: sharee.type,
+            participant: sharee.value,
+            permissionEdit: edit,
+            permissionShare: share,
+            permissionManage: manage,
+          ));
+
+  Future<bool> updateBoardMember(
+    DeckBoard board,
+    DeckAcl acl, {
+    required bool edit,
+    required bool share,
+    required bool manage,
+  }) =>
+      _remote((c) => c.updateBoardAcl(
+            boardId: board.id,
+            aclId: acl.id,
+            permissionEdit: edit,
+            permissionShare: share,
+            permissionManage: manage,
+          ));
+
+  Future<bool> removeBoardMember(DeckBoard board, DeckAcl acl) => _remote(
+      (c) => c.deleteBoardAcl(boardId: board.id, aclId: acl.id));
+
   // --- 标签（需要联网；标签是板的属性，改完重拉一次板就行） ---
 
   Future<bool> createBoardLabel(

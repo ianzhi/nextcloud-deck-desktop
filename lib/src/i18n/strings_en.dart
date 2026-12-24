@@ -342,6 +342,34 @@ class EnStrings extends DeckStrings {
   String get deleteLabelDetail =>
       'The label is removed from every card and cannot be restored.';
   @override
+  String get membersSection => 'Members and permissions';
+  @override
+  String get addMember => 'Add member';
+  @override
+  String get memberSearchHint => 'Search users, groups or circles';
+  @override
+  String get permissionEdit => 'Can edit';
+  @override
+  String get permissionShare => 'Can reshare';
+  @override
+  String get permissionManage => 'Can manage';
+  @override
+  String get noMembersInBoard => 'No members besides the owner yet.';
+  @override
+  String get shareeUser => 'User';
+  @override
+  String get shareeGroup => 'Group';
+  @override
+  String get shareeCircle => 'Circle';
+  @override
+  String get memberOwner => 'Owner';
+  @override
+  String removeMemberTitle(String name) => 'Remove “$name”?';
+  @override
+  String get removeMemberDetail => 'They will lose access to this board.';
+  @override
+  String get memberNoResult => 'No matching users or groups.';
+  @override
   String get statusField => 'Status';
   @override
   String get statusOpen => 'Open';

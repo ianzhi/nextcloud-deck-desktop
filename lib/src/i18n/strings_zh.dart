@@ -305,6 +305,20 @@ class ZhStrings extends DeckStrings {
   String get labelColorHint => '颜色，例如 FF7A66';
   String deleteLabelTitle(String title) => '删除标签「$title」？';
   String get deleteLabelDetail => '所有卡片都会去掉这个标签，删除后无法恢复。';
+  String get membersSection => '成员与权限';
+  String get addMember => '添加成员';
+  String get memberSearchHint => '搜用户名、组或 Circle';
+  String get permissionEdit => '可编辑';
+  String get permissionShare => '可再分享';
+  String get permissionManage => '可管理';
+  String get noMembersInBoard => '除了拥有者还没有别的成员。';
+  String get shareeUser => '用户';
+  String get shareeGroup => '组';
+  String get shareeCircle => 'Circle';
+  String get memberOwner => '拥有者';
+  String removeMemberTitle(String name) => '移除「$name」？';
+  String get removeMemberDetail => '移除后对方将无法再访问这个看板。';
+  String get memberNoResult => '没有匹配的用户或组。';
   @override
   String get statusField => '状态';
   @override

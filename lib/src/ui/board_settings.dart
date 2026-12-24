@@ -71,6 +71,12 @@ class _BoardSettingsDialog extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: [
+              // 没有管理权就整段不显示：服务端也会 403，也没有可看的操作。
+              if (current.canManage)
+                _MembersSection(
+                  board: current,
+                  onChanged: () => _afterChange(ref),
+                ),
               _LabelsSection(
                 board: current,
                 onChanged: () => _afterChange(ref),
@@ -241,4 +247,344 @@ Future<(String, String)?> _showLabelEditor(
   titleController.dispose();
   colorController.dispose();
   return result;
+}
+
+/// 成员与权限分区：列出现有 ACL，三个开关直接改，右上角加人。
+class _MembersSection extends ConsumerStatefulWidget {
+  const _MembersSection({required this.board, required this.onChanged});
+
+  final DeckBoard board;
+  final VoidCallback onChanged;
+
+  @override
+  ConsumerState<_MembersSection> createState() => _MembersSectionState();
+}
+
+class _MembersSectionState extends ConsumerState<_MembersSection> {
+  /// 正在提交的 ACL id：开关点下去到刷新回来之间先禁用，避免连点打乱状态。
+  final Set<int> _busy = {};
+
+  Future<void> _toggle(
+    DeckAcl acl, {
+    bool? edit,
+    bool? share,
+    bool? manage,
+  }) async {
+    setState(() => _busy.add(acl.id));
+    final ok = await ref.read(deckActionsProvider).updateBoardMember(
+          widget.board,
+          acl,
+          edit: edit ?? acl.permissionEdit,
+          share: share ?? acl.permissionShare,
+          manage: manage ?? acl.permissionManage,
+        );
+    if (!mounted) return;
+    setState(() => _busy.remove(acl.id));
+    if (ok) widget.onChanged();
+  }
+
+  Future<void> _remove(DeckAcl acl) async {
+    final ok = await confirm(
+      context,
+      title: context.s.removeMemberTitle(acl.displayName),
+      detail: context.s.removeMemberDetail,
+      danger: true,
+    );
+    if (!ok) return;
+    final done =
+        await ref.read(deckActionsProvider).removeBoardMember(widget.board, acl);
+    if (done) widget.onChanged();
+  }
+
+  Future<void> _add() async {
+    final sharee = await _showMemberSearch(context, ref);
+    if (sharee == null) return;
+    final ok =
+        await ref.read(deckActionsProvider).addBoardMember(widget.board, sharee);
+    if (ok) widget.onChanged();
+  }
+
+  String _typeLabel(BuildContext context, DeckAclType type) => switch (type) {
+        DeckAclType.user => context.s.shareeUser,
+        DeckAclType.group => context.s.shareeGroup,
+        DeckAclType.circle => context.s.shareeCircle,
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final board = widget.board;
+    final shareEditable = board.canShare;
+    return DeckSection(
+      title: context.s.membersSection,
+      description: board.acl.isEmpty ? context.s.noMembersInBoard : null,
+      trailing: DeckButton(
+        label: context.s.addMember,
+        kind: DeckButtonKind.ghost,
+        dense: true,
+        onTap: _add,
+      ),
+      children: [
+        for (final acl in board.acl)
+          Padding(
+            padding: const EdgeInsets.only(bottom: DeckSpace.xs),
+            child: DeckSurface(
+              radius: DeckRadius.md,
+              padding: const EdgeInsets.fromLTRB(
+                  DeckSpace.xl, DeckSpace.sm, DeckSpace.md, DeckSpace.sm),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      _MemberAvatar(name: acl.displayName),
+                      const SizedBox(width: DeckSpace.lg),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              acl.displayName,
+                              style: DeckText.label(
+                                  color: DeckPalette.text,
+                                  weight: FontWeight.w500),
+                            ),
+                            Text(
+                              '${_typeLabel(context, acl.type)}'
+                              '${acl.isOwner ? ' · ${context.s.memberOwner}' : ''}',
+                              style: DeckText.micro(color: DeckPalette.faint),
+                            ),
+                          ],
+                        ),
+                      ),
+                      // 拥有者的权限由服务端锁死，不提供移除。
+                      if (!acl.isOwner)
+                        IconBtn(
+                          icon: Icons.person_remove_outlined,
+                          tooltip: context.s.removeMemberTitle(acl.displayName),
+                          color: DeckPalette.danger,
+                          onTap: () => _remove(acl),
+                        ),
+                    ],
+                  ),
+                  if (!acl.isOwner) ...[
+                    const SizedBox(height: DeckSpace.xxs),
+                    Wrap(
+                      spacing: DeckSpace.lg,
+                      children: [
+                        _PermissionSwitch(
+                          label: context.s.permissionEdit,
+                          value: acl.permissionEdit,
+                          enabled: !_busy.contains(acl.id),
+                          onChanged: (v) => _toggle(acl, edit: v),
+                        ),
+                        _PermissionSwitch(
+                          label: context.s.permissionShare,
+                          value: acl.permissionShare,
+                          // 自己能「再分享」才谈得上把这份权利转给下级。
+                          enabled: shareEditable && !_busy.contains(acl.id),
+                          onChanged: (v) => _toggle(acl, share: v),
+                        ),
+                        _PermissionSwitch(
+                          label: context.s.permissionManage,
+                          value: acl.permissionManage,
+                          enabled: !_busy.contains(acl.id),
+                          onChanged: (v) => _toggle(acl, manage: v),
+                        ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _MemberAvatar extends StatelessWidget {
+  const _MemberAvatar({required this.name});
+
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    final letter = name.trim().isEmpty ? '?' : name.trim()[0].toUpperCase();
+    return Container(
+      width: 28,
+      height: 28,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: DeckPalette.accent.withOpacity(0.14),
+        borderRadius: DeckRadius.smAll,
+      ),
+      child: Text(
+        letter,
+        style: DeckText.label(color: DeckPalette.accent, weight: FontWeight.w600),
+      ),
+    );
+  }
+}
+
+class _PermissionSwitch extends StatelessWidget {
+  const _PermissionSwitch({
+    required this.label,
+    required this.value,
+    required this.enabled,
+    required this.onChanged,
+  });
+
+  final String label;
+  final bool value;
+  final bool enabled;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox(
+          height: 28,
+          child: Transform.scale(
+            scale: 0.72,
+            child: Switch(
+              value: value,
+              onChanged: enabled ? onChanged : null,
+              activeColor: DeckPalette.accent,
+            ),
+          ),
+        ),
+        const SizedBox(width: DeckSpace.xxs),
+        Text(
+          label,
+          style: DeckText.micro(
+            color: enabled ? DeckPalette.sub : DeckPalette.faint,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// 选人对话框：输入即搜，点一条就加成成员。
+Future<DeckSharee?> _showMemberSearch(BuildContext context, WidgetRef ref) {
+  return showDialog<DeckSharee>(
+    context: context,
+    builder: (_) => const _MemberSearchDialog(),
+  );
+}
+
+class _MemberSearchDialog extends ConsumerStatefulWidget {
+  const _MemberSearchDialog();
+
+  @override
+  ConsumerState<_MemberSearchDialog> createState() =>
+      _MemberSearchDialogState();
+}
+
+class _MemberSearchDialogState extends ConsumerState<_MemberSearchDialog> {
+  final _controller = TextEditingController();
+  List<DeckSharee> _results = const [];
+  bool _searching = false;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _search(String term) async {
+    setState(() => _searching = true);
+    final results =
+        await ref.read(deckActionsProvider).searchSharees(term);
+    if (!mounted) return;
+    setState(() {
+      _results = results;
+      _searching = false;
+    });
+  }
+
+  String _typeLabel(DeckSharee sharee) => switch (sharee.type) {
+        DeckAclType.user => context.s.shareeUser,
+        DeckAclType.group => context.s.shareeGroup,
+        DeckAclType.circle => context.s.shareeCircle,
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: DeckPalette.surface,
+      title: Text(
+        context.s.addMember,
+        style:
+            DeckText.label(color: DeckPalette.text, weight: FontWeight.w600),
+      ),
+      content: SizedBox(
+        width: 380,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            DeckField(
+              controller: _controller,
+              autofocus: true,
+              hint: context.s.memberSearchHint,
+              onChanged: _search,
+            ),
+            const SizedBox(height: DeckSpace.lg),
+            if (_searching)
+              const Center(
+                child: SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              )
+            else if (_results.isEmpty)
+              Text(context.s.memberNoResult,
+                  style: DeckText.caption(color: DeckPalette.faint))
+            else
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 260),
+                child: ListView(
+                  shrinkWrap: true,
+                  children: [
+                    for (final sharee in _results)
+                      DeckSurface(
+                        radius: DeckRadius.md,
+                        margin: const EdgeInsets.only(bottom: DeckSpace.xs),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: DeckSpace.xl, vertical: DeckSpace.md),
+                        onTap: () => Navigator.of(context).pop(sharee),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(sharee.label,
+                                  style: DeckText.label(
+                                      color: DeckPalette.text)),
+                            ),
+                            Text(_typeLabel(sharee),
+                                style: DeckText.micro(
+                                    color: DeckPalette.faint)),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+      actions: [
+        DeckButton(
+          label: context.s.cancel,
+          kind: DeckButtonKind.ghost,
+          dense: true,
+          onTap: () => Navigator.of(context).pop(),
+        ),
+      ],
+    );
+  }
 }
