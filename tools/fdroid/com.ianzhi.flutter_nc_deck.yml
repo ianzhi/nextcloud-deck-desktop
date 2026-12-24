@@ -1,14 +1,9 @@
 Categories:
   - Task
-
 License: AGPL-3.0-or-later
-
 AuthorName: Ian Zhi
-
 SourceCode: https://github.com/ianzhi/nextcloud-deck-desktop
-
 IssueTracker: https://github.com/ianzhi/nextcloud-deck-desktop/issues
-
 Changelog: https://github.com/ianzhi/nextcloud-deck-desktop/blob/HEAD/CHANGELOG.md
 
 AutoName: Deck Desktop
@@ -19,7 +14,7 @@ Repo: https://github.com/ianzhi/nextcloud-deck-desktop.git
 Builds:
   - versionName: 0.4.7
     versionCode: 24
-    commit: v0.4.7
+    commit: 35fec2abd4e2226629cc38ce9bb943077f8f2bb5
     output: build/app/outputs/flutter-apk/app-release.apk
     srclibs:
       - flutter@stable
@@ -27,6 +22,11 @@ Builds:
       - linux
       - macos
       - windows
+    sudo:
+      - apt-get update || apt-get update
+      - apt-get install -y openjdk-17-jdk-headless
+      - update-alternatives --set java /usr/lib/jvm/java-17-openjdk-amd64/bin/java
+      - update-alternatives --set javac /usr/lib/jvm/java-17-openjdk-amd64/bin/javac
     prebuild:
       - git -C $$flutter$$ checkout -f 3.22.1
       - export PUB_CACHE=$(pwd)/.pub-cache
@@ -36,11 +36,12 @@ Builds:
       - .pub-cache
     build:
       - export PUB_CACHE=$(pwd)/.pub-cache
+      - export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
       - $$flutter$$/bin/flutter build apk --release
 
 AllowedAPKSigningKeys: 5d50a71ab34bf4b3416c5b9d6a8e4c32202a3eaa04f1b19b2c4cd7e20e41bdaf
 
-AutoUpdateMode: Version
-UpdateCheckMode: Tags ^v[0-9]+\.[0-9]+\.[0-9]+$
+AutoUpdateMode: None
+UpdateCheckMode: None
 CurrentVersion: 0.4.7
 CurrentVersionCode: 24
