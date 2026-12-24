@@ -7,12 +7,17 @@ import '../i18n/strings_scope.dart';
 import 'design/components.dart';
 import 'theme.dart';
 
-/// 让用户输入一行文本（重命名看板/列、新建列等）。
+/// 让用户输入一段文本（重命名看板/列、新建列、编辑评论等）。
+///
+/// 默认单行回车即提交；多行场景（评论）传 `maxLines` 并把 [confirmLabel]
+/// 换成「保存」，回车不直接提交，避免把换行吃掉。
 Future<String?> promptText(
   BuildContext context, {
   required String title,
   String initial = '',
   String? hint,
+  int maxLines = 1,
+  String? confirmLabel,
 }) async {
   final controller = TextEditingController(text: initial);
   final result = await showDialog<String>(
@@ -26,7 +31,11 @@ Future<String?> promptText(
         controller: controller,
         autofocus: true,
         hint: hint,
-        onSubmitted: (value) => Navigator.of(context).pop(value.trim()),
+        maxLines: maxLines,
+        minLines: maxLines > 1 ? 3 : null,
+        onSubmitted: maxLines > 1
+            ? null
+            : (value) => Navigator.of(context).pop(value.trim()),
       ),
       actions: [
         DeckButton(
@@ -36,7 +45,7 @@ Future<String?> promptText(
           onTap: () => Navigator.of(context).pop(),
         ),
         DeckButton(
-          label: context.s.ok,
+          label: confirmLabel ?? context.s.ok,
           dense: true,
           onTap: () => Navigator.of(context).pop(controller.text.trim()),
         ),

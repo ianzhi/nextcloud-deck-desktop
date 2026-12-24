@@ -1832,6 +1832,10 @@ class DeckActions {
       _banner(DeckStrings.current.errorNotLoggedIn);
       return false;
     }
+    if (message.runes.length > deckCommentMaxLength) {
+      _banner(DeckStrings.current.errorCommentTooLong(deckCommentMaxLength));
+      return false;
+    }
     final account = _ref.read(activeAccountProvider);
     final localId = -DateTime.now().microsecondsSinceEpoch;
     final local = DeckComment(
@@ -1870,6 +1874,42 @@ class DeckActions {
       _banner(DeckStrings.current.errorCommentQueued);
     }
     return true;
+  }
+
+  /// 改评论。只在线上做：改的是服务器上已有的那条，离线排队重放容易盖掉
+  /// 别人后来写的内容，失败就直接提示。
+  /// 改完返回服务端那条（UI 用它替换列表里的旧内容）；失败返回 null。
+  Future<DeckComment?> editComment(
+      int cardId, DeckComment comment, String message) async {
+    final client = _ref.read(deckClientProvider);
+    final store = _store;
+    if (client == null || store == null) {
+      _banner(DeckStrings.current.errorNotLoggedIn);
+      return null;
+    }
+    final text = message.trim();
+    if (text.isEmpty) return null;
+    if (text == comment.message) return comment;
+    if (text.runes.length > deckCommentMaxLength) {
+      _banner(DeckStrings.current.errorCommentTooLong(deckCommentMaxLength));
+      return null;
+    }
+    try {
+      final updated = await client.updateComment(cardId, comment.id, text);
+      final cached = await store.readComments(cardId);
+      if (cached != null) {
+        await store.writeComments(
+          cardId,
+          cached.comments.map((c) => c.id == updated.id ? updated : c).toList(),
+        );
+      }
+      _ref.read(syncControllerProvider.notifier).markOnline();
+      _ref.invalidate(commentsProvider(cardId));
+      return updated;
+    } on DeckException catch (e) {
+      _banner(e.message);
+      return null;
+    }
   }
 
   /// 删附件。附件不走离线队列——文件在服务器上，离线删没意义。

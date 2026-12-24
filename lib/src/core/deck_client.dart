@@ -13,6 +13,12 @@ import 'local_store.dart';
 import 'models.dart';
 import 'server_notifications.dart';
 
+/// 评论正文长度上限。Deck 服务端按 1000 字校验，超了直接 400。
+const int deckCommentMaxLength = 1000;
+
+/// 评论分页大小。服务端默认 50，翻页时偏移也按这个步长走。
+const int deckCommentPageSize = 50;
+
 /// Deck API 统一异常。UI 直接展示 [message] 即可。
 class DeckException implements Exception {
   DeckException(this.message, {this.statusCode});
@@ -700,12 +706,34 @@ class DeckClient {
   // 写成 `/index.php/apps/deck/api/v1.0/boards/{b}/stacks/{s}/cards/{c}/comments`
   // 会得到 405。
 
-  Future<List<DeckComment>> fetchComments(int cardId, {int limit = 50}) async {
+  /// 评论列表，按 50 条一页翻（[offset] 是从 0 开始的条数偏移）。
+  ///
+  /// 服务端按 `id` 倒序给（最新在前），翻页时不要把结果再排序，否则第 2 页
+  /// 会插到第 1 页前面，看着像重复。
+  Future<List<DeckComment>> fetchComments(
+    int cardId, {
+    int limit = deckCommentPageSize,
+    int offset = 0,
+  }) async {
     final data = _unwrapOcs(await _get('/cards/$cardId/comments',
-        ocs: true, query: {'limit': limit}));
+        ocs: true, query: {'limit': limit, 'offset': offset}));
     return _asList(data)
         .map((e) => DeckComment.fromJson(_asMap(e), cardId: cardId))
         .toList();
+  }
+
+  /// 改评论正文。服务端只允许作者改，别人调会 403（已映射成可读文案）。
+  Future<DeckComment> updateComment(
+    int cardId,
+    int commentId,
+    String message,
+  ) async {
+    final data = _unwrapOcs(await _put(
+      '/cards/$cardId/comments/$commentId',
+      body: {'message': message},
+      ocs: true,
+    ));
+    return DeckComment.fromJson(_asMap(data), cardId: cardId);
   }
 
   Future<DeckComment> createComment(

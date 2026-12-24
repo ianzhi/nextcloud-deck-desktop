@@ -228,6 +228,13 @@ abstract class DeckStrings {
   String get deleteCommentTitle;
   String get deleteCommentDetail;
   String get deleteCommentPendingDetail;
+  String get commentEdit;
+  String get commentEditTitle;
+  String get commentSave;
+  /// 评论翻页：拉下一页更早的评论。
+  String get commentsLoadMore;
+  /// 评论正文超过上限（服务端限制 1000 字）。
+  String errorCommentTooLong(int max);
   String attachmentLabel(int id);
   String attachmentSaved(String path);
   String attachmentSaveHint(String size);

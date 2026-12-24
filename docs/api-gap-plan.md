@@ -104,7 +104,9 @@
 - 新建/改名/换色/删除后，卡片上的标签条（`LabelDots`）与筛选栏同步更新。
 - 删除标签后，原卡片不再显示该标签且不报错。
 
-## 4. 阶段三（P1）：评论能力补全
+## 4. 阶段三（P1）：评论能力补全 ✅ 已完成
+
+> 已落地（v0.4.9 前）：`fetchComments(offset)` + `updateComment`；评论页滚到底自动翻页（每页 50 条，另有「加载更早的评论」兜底按钮）；自己的评论才有编辑入口，多行弹窗改完就地替换；文案上限 1000 字前后端都拦。合并/分组/编辑权限抽到 `lib/src/core/comment_threads.dart` 便于单测（`comments_paging_test.dart`、`comment_update_test.dart`）。
 
 1. 分页：`fetchComments` 增加 `offset` 参数，按 50 条一页；卡片详情滚到底加载下一页。
 2. 编辑：新增 `updateComment(cardId, commentId, message)` → `PUT /cards/{cardId}/comments/{commentId}`，body `{"message": "..."}`。服务端只允许作者改，非作者 403，UI 只在 `actorId == 当前 uid` 时显示编辑。

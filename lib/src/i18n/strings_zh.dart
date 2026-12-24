@@ -360,6 +360,16 @@ class ZhStrings extends DeckStrings {
   @override
   String get deleteCommentPendingDetail => '这条评论还没发出去，删除后不会再同步。';
   @override
+  String get commentEdit => '编辑';
+  @override
+  String get commentEditTitle => '编辑评论';
+  @override
+  String get commentSave => '保存';
+  @override
+  String get commentsLoadMore => '加载更早的评论';
+  @override
+  String errorCommentTooLong(int max) => '评论太长了，请控制在 $max 字以内。';
+  @override
   String attachmentLabel(int id) => '附件 #$id';
   @override
   String attachmentSaved(String path) => '已保存到 $path';

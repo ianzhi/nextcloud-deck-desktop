@@ -29,8 +29,46 @@ void main() {
       final body = await utf8.decoder.bind(req).join();
       req.response.headers.contentType = ContentType.json;
 
-      if (req.uri.path == '/ocs/v2.php/apps/deck/api/v1.0/cards/9/comments') {
+      if (req.method == 'PUT' &&
+          req.uri.path ==
+              '/ocs/v2.php/apps/deck/api/v1.0/cards/9/comments/1') {
+        final parsed = jsonDecode(body) as Map<String, dynamic>;
+        req.response.write(jsonEncode({
+          'ocs': {
+            'meta': {'status': 'ok', 'statuscode': 200},
+            'data': {
+              'id': 1,
+              'message': parsed['message'],
+              'actorId': 'bob',
+              'actorDisplayName': 'Bob',
+              'creationDateTime': '2026-12-01T10:00:00+00:00',
+              'parentId': 0,
+            },
+          },
+        }));
+      } else if (req.uri.path ==
+          '/ocs/v2.php/apps/deck/api/v1.0/cards/9/comments') {
         if (req.method == 'GET') {
+          // 第 2 页给一条更早的，用来验证 offset 真的传下去了。
+          if (req.uri.queryParameters['offset'] == '50') {
+            req.response.write(jsonEncode({
+              'ocs': {
+                'meta': {'status': 'ok', 'statuscode': 200},
+                'data': [
+                  {
+                    'id': 100,
+                    'message': '很久以前那条',
+                    'actorId': 'alice',
+                    'actorDisplayName': 'Alice',
+                    'creationDateTime': '2026-11-01T10:00:00+00:00',
+                    'parentId': 0,
+                  },
+                ],
+              },
+            }));
+            await req.response.close();
+            return;
+          }
           req.response.write(jsonEncode({
             'ocs': {
               'meta': {'status': 'ok', 'statuscode': 200},
@@ -109,6 +147,23 @@ void main() {
     expect(comments.single.actorDisplayName, 'Bob');
     expect(comments.single.parentId, 0);
     expect(comments.single.createdAt, isNotNull);
+  });
+
+  test('翻页把 limit / offset 带给服务端', () async {
+    final page = await client.fetchComments(9, offset: 50);
+    expect(seen.last,
+        'GET /ocs/v2.php/apps/deck/api/v1.0/cards/9/comments?limit=50&offset=50');
+    expect(page.single.id, 100);
+    expect(page.single.message, '很久以前那条');
+  });
+
+  test('改评论走 PUT 并返回服务端那份', () async {
+    final updated = await client.updateComment(9, 1, '改过的内容');
+    expect(seen.last,
+        'PUT /ocs/v2.php/apps/deck/api/v1.0/cards/9/comments/1');
+    expect(updated.id, 1);
+    expect(updated.message, '改过的内容');
+    expect(updated.actorId, 'bob');
   });
 
   test('发评论带上 message / parentId', () async {

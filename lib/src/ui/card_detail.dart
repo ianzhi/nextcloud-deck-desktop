@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../core/comment_threads.dart';
+import '../core/deck_client.dart';
 import '../core/models.dart';
 import '../i18n/strings_scope.dart';
 import '../state/providers.dart';
@@ -663,19 +665,83 @@ class _CommentsSection extends ConsumerStatefulWidget {
 
 class _CommentsSectionState extends ConsumerState<_CommentsSection> {
   final _controller = TextEditingController();
+  final _scroll = ScrollController();
   int _replyTo = 0;
   String? _replyName;
   bool _sending = false;
 
+  /// 第 1 页由 [commentsProvider] 拉，之后每页存在这里。
+  ///
+  /// 只累加、不跟 provider 抢：provider 刷新（发/删/改评论）后第 1 页会变，
+  /// 合并时按 id 去重，重复的以 provider 那份为准。
+  List<DeckComment> _older = const [];
+  int _nextOffset = deckCommentPageSize;
+  bool _loadingMore = false;
+  bool _noMore = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(_onScroll);
+  }
+
   @override
   void dispose() {
+    _scroll.removeListener(_onScroll);
+    _scroll.dispose();
     _controller.dispose();
     super.dispose();
+  }
+
+  void _onScroll() {
+    if (!_scroll.hasClients) return;
+    final position = _scroll.position;
+    if (position.pixels >= position.maxScrollExtent - 120) _loadMore();
+  }
+
+  /// 往下翻一页更早的评论。服务端按 50 条一页给，返回不满一页就是到底了。
+  Future<void> _loadMore() async {
+    if (_loadingMore || _noMore) return;
+    final client = ref.read(deckClientProvider);
+    if (client == null) return;
+    setState(() => _loadingMore = true);
+    try {
+      final page = await client.fetchComments(widget.cardId,
+          offset: _nextOffset);
+      if (!mounted) return;
+      setState(() {
+        _loadingMore = false;
+        _nextOffset += page.length;
+        _older = [..._older, ...page];
+        if (page.length < deckCommentPageSize) _noMore = true;
+      });
+      // 一页装不下屏幕时接着往下拉，别让用户卡在中间不动。
+      if (page.isNotEmpty && _scroll.hasClients) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          if (_scroll.position.maxScrollExtent <= 0) _loadMore();
+        });
+      }
+    } on DeckException catch (e) {
+      if (!mounted) return;
+      // 拉失败就停手，把重试机会留给用户手动点按钮。
+      setState(() => _loadingMore = false);
+      _banner(e.message);
+    }
+  }
+
+  void _banner(String message) {
+    ScaffoldMessenger.maybeOf(context)
+        ?.showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _send() async {
     final text = _controller.text.trim();
     if (text.isEmpty || _sending) return;
+    if (text.runes.length > deckCommentMaxLength) {
+      _banner(context.s.errorCommentTooLong(deckCommentMaxLength));
+      return;
+    }
     setState(() => _sending = true);
     final ok = await ref
         .read(deckActionsProvider)
@@ -688,6 +754,25 @@ class _CommentsSectionState extends ConsumerState<_CommentsSection> {
         _replyTo = 0;
         _replyName = null;
       }
+    });
+  }
+
+  Future<void> _edit(DeckComment comment) async {
+    final text = await promptText(
+      context,
+      title: context.s.commentEditTitle,
+      initial: comment.message,
+      maxLines: 4,
+      confirmLabel: context.s.commentSave,
+    );
+    if (text == null || !mounted) return;
+    final updated = await ref
+        .read(deckActionsProvider)
+        .editComment(widget.cardId, comment, text);
+    if (updated == null || !mounted) return;
+    // 改的是更早那几页里的评论时，provider 拿不到它，得就地替换。
+    setState(() {
+      _older = _older.map((c) => c.id == updated.id ? updated : c).toList();
     });
   }
 
@@ -707,14 +792,15 @@ class _CommentsSectionState extends ConsumerState<_CommentsSection> {
   @override
   Widget build(BuildContext context) {
     final async = ref.watch(commentsProvider(widget.cardId));
-    final comments = async.valueOrNull ?? const <DeckComment>[];
-    final top = comments.where((c) => c.parentId == 0).toList();
-    final replies = <int, List<DeckComment>>{};
-    for (final c in comments.where((c) => c.parentId != 0)) {
-      replies.putIfAbsent(c.parentId, () => []).add(c);
-    }
+    final comments = mergeCommentPages(
+      async.valueOrNull ?? const <DeckComment>[],
+      _older,
+    );
+    final threads = groupComments(comments);
+    final uid = ref.watch(activeAccountProvider)?.username ?? '';
 
     return SingleChildScrollView(
+      controller: _scroll,
       padding: const EdgeInsets.fromLTRB(18, 10, 18, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -743,7 +829,7 @@ class _CommentsSectionState extends ConsumerState<_CommentsSection> {
               ),
             ),
           const SizedBox(height: 8),
-          for (final comment in top) ...[
+          for (final comment in threads.top) ...[
             _CommentTile(
               comment: comment,
               onReply: () => setState(() {
@@ -751,17 +837,42 @@ class _CommentsSectionState extends ConsumerState<_CommentsSection> {
                 _replyName = comment.actorDisplayName;
               }),
               onDelete: () => _delete(comment),
+              // 服务端只让作者改自己的评论，别人的不给入口省得点了 403。
+              onEdit: canEditComment(comment, uid)
+                  ? () => _edit(comment)
+                  : null,
             ),
-            for (final reply in replies[comment.id] ?? const <DeckComment>[])
+            for (final reply
+                in threads.replies[comment.id] ?? const <DeckComment>[])
               Padding(
                 padding: const EdgeInsets.only(left: 20, top: 6),
                 child: _CommentTile(
                   comment: reply,
                   onReply: null,
                   onDelete: () => _delete(reply),
+                  onEdit: canEditComment(reply, uid)
+                      ? () => _edit(reply)
+                      : null,
                 ),
               ),
           ],
+          if (!_noMore && comments.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Center(
+                child: TextButton(
+                  onPressed: _loadingMore ? null : _loadMore,
+                  style: TextButton.styleFrom(
+                    foregroundColor: DeckPalette.faint,
+                    minimumSize: const Size(0, 28),
+                    textStyle: const TextStyle(fontSize: DeckType.caption),
+                  ),
+                  child: Text(_loadingMore
+                      ? context.s.loading
+                      : context.s.commentsLoadMore),
+                ),
+              ),
+            ),
           if (_replyName != null)
             Padding(
               padding: const EdgeInsets.only(top: 6),
@@ -817,11 +928,15 @@ class _CommentTile extends StatelessWidget {
     required this.comment,
     required this.onDelete,
     this.onReply,
+    this.onEdit,
   });
 
   final DeckComment comment;
   final VoidCallback onDelete;
   final VoidCallback? onReply;
+
+  /// 只有自己的评论才有编辑入口（服务端也只允许作者改）。
+  final VoidCallback? onEdit;
 
   @override
   Widget build(BuildContext context) {
@@ -900,6 +1015,13 @@ class _CommentTile extends StatelessWidget {
               ],
             ),
           ),
+          if (onEdit != null)
+            IconBtn(
+              icon: Icons.edit_outlined,
+              tooltip: context.s.commentEdit,
+              size: 14,
+              onTap: onEdit,
+            ),
           if (onReply != null)
             IconBtn(
               icon: Icons.reply,

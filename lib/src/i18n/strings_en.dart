@@ -412,6 +412,17 @@ class EnStrings extends DeckStrings {
   String get deleteCommentPendingDetail =>
       'This comment has not been sent yet; deleting it will not sync it.';
   @override
+  String get commentEdit => 'Edit';
+  @override
+  String get commentEditTitle => 'Edit comment';
+  @override
+  String get commentSave => 'Save';
+  @override
+  String get commentsLoadMore => 'Load earlier comments';
+  @override
+  String errorCommentTooLong(int max) =>
+      'Comment is too long, keep it under $max characters.';
+  @override
   String attachmentLabel(int id) => 'File #$id';
   @override
   String attachmentSaved(String path) => 'Saved to $path';
