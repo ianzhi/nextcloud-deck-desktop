@@ -18,8 +18,10 @@ Builds:
     sudo:
       - apt-get update || apt-get update
       - apt-get install -y curl
-      - curl -fsSL -o /tmp/jdk17.tar.gz "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.21.1%2B2/OpenJDK17U-jdk_x64_linux_hotspot_17.0.21.1_2.tar.gz"
-      - echo "0b0ac5eab6db6abaec68c9913bcddb31321e5da411c45073d520d9c125e6f7b4  /tmp/jdk17.tar.gz" | sha256sum -c -
+      - curl -fsSL -o /tmp/jdk17.tar.gz 
+        "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.21.1%2B2/OpenJDK17U-jdk_x64_linux_hotspot_17.0.21.1_2.tar.gz"
+      - echo "0b0ac5eab6db6abaec68c9913bcddb31321e5da411c45073d520d9c125e6f7b4  /tmp/jdk17.tar.gz"
+        | sha256sum -c -
       - mkdir -p /opt/jdk17
       - tar -xzf /tmp/jdk17.tar.gz -C /opt/jdk17 --strip-components=1
       - /opt/jdk17/bin/java -version
