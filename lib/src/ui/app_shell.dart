@@ -14,6 +14,7 @@ import '../i18n/strings_scope.dart';
 import '../state/conflicts.dart';
 import '../state/notification_inbox_state.dart';
 import '../state/providers.dart';
+import 'board_trash_view.dart';
 import 'board_view.dart';
 import 'card_detail.dart';
 import 'conflict_dialog.dart';
@@ -266,7 +267,8 @@ class DeckShell extends ConsumerWidget {
                 PanelView.board => 0,
                 PanelView.myDay => 1,
                 PanelView.notifications => 2,
-                PanelView.settings => 3,
+                PanelView.trash => 3,
+                PanelView.settings => 4,
               };
               final myDayMounted = ref.watch(myDayMountedProvider);
               body = _SidebarDrawerOverlay(
@@ -279,6 +281,10 @@ class DeckShell extends ConsumerWidget {
                     myDayMounted ? const MyDayView() : const SizedBox.shrink(),
                     ref.watch(notificationsMountedProvider)
                         ? const NotificationsView()
+                        : const SizedBox.shrink(),
+                    // 回收站同理：没点开过不挂，免得启动时白拉一次服务器回收站。
+                    ref.watch(boardTrashMountedProvider)
+                        ? const BoardTrashView()
                         : const SizedBox.shrink(),
                     const MeView(),
                   ].indexed)
@@ -303,6 +309,8 @@ class DeckShell extends ConsumerWidget {
                 PanelView.myDay => const _WideSplit(right: MyDayView()),
                 PanelView.notifications =>
                   const _WideSplit(right: NotificationsView()),
+                // 回收站和「我的一天」一样只换右侧，左侧侧栏一直挂着。
+                PanelView.trash => const _WideSplit(right: BoardTrashView()),
                 PanelView.board => const _WideSplit(right: BoardView()),
               };
             }

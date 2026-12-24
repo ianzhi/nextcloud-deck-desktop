@@ -10,7 +10,6 @@ import '../i18n/strings_scope.dart';
 import '../state/notification_inbox_state.dart';
 import '../state/providers.dart';
 import 'avatar.dart';
-import 'board_trash_page.dart';
 import 'theme.dart';
 import 'responsive.dart';
 import 'unread_badge.dart';
@@ -89,6 +88,8 @@ class _SidebarState extends ConsumerState<Sidebar> {
           const _MyDayEntry(),
           // 通知放在「我的一天」下面：都是跨看板的入口，和看板列表分开。
           const _NotificationsEntry(),
+          // 回收站紧跟通知：同样是跨看板的入口，进去只换右侧内容。
+          const _TrashEntry(),
           const Divider(height: 1),
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 12, 8, 6),
@@ -247,10 +248,6 @@ class _SidebarState extends ConsumerState<Sidebar> {
               },
             ),
           ),
-          // 回收站放在看板列表下面：它是「删掉的东西」的去处，
-          // 和上面的查看入口不是一类，桌面与手机抽屉里都给这一条。
-          const Divider(height: 1),
-          const _TrashEntry(),
           // 窄屏的抽屉只是看板列表：账号在「我的」里，这里不必再放一份。
           if (!isCompactWidth(context)) ...[
             const Divider(height: 1),
@@ -319,29 +316,41 @@ class _NotificationsEntry extends ConsumerWidget {
   }
 }
 
-/// 侧栏底部的「回收站」：进的是整页，不是侧栏里的一种视图。
+/// 侧栏里的「回收站」：和「通知」一样是右侧面板的一种视图，
+/// 点进去只换右侧内容，左侧侧栏一直挂着，不必再按返回退出来。
 class _TrashEntry extends ConsumerWidget {
   const _TrashEntry();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final selected = ref.watch(panelViewProvider) == PanelView.trash;
+
     return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
+      padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
       child: Material(
-        color: Colors.transparent,
+        color: selected
+            ? DeckPalette.accent.withOpacity(0.12)
+            : Colors.transparent,
         borderRadius: DeckRadius.mdAll,
         child: InkWell(
           borderRadius: DeckRadius.mdAll,
           onTap: () {
-            // 抽屉先收起来再 push，否则新页面会被遮罩压住。
+            ref.read(panelErrorProvider.notifier).state = null;
+            ref.read(panelViewProvider.notifier).state = PanelView.trash;
+            // 没打开过就不挂那一页：进过一次之后常驻，切回来不重新拉取。
+            ref.read(boardTrashMountedProvider.notifier).state = true;
+            // 抽屉里点完先收起来，否则新页面被盖在遮罩下面。
             ref.read(sidebarDrawerProvider.notifier).state = false;
-            openBoardTrash(context);
           },
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
             child: Row(
               children: [
-                Icon(Icons.delete_outline, size: 16, color: DeckPalette.sub),
+                Icon(
+                  Icons.delete_outline,
+                  size: 16,
+                  color: selected ? DeckPalette.accent : DeckPalette.sub,
+                ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -350,7 +359,8 @@ class _TrashEntry extends ConsumerWidget {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: DeckType.body,
-                      color: DeckPalette.text,
+                      fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                      color: selected ? DeckPalette.accent : DeckPalette.text,
                     ),
                   ),
                 ),

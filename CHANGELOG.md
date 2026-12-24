@@ -2,6 +2,22 @@
 
 格式按 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号按语义化版本。
 
+## [0.4.6] - 2026-12-24
+
+### 体验
+
+- 回收站挪到侧栏「通知」下面，和「我的一天」「通知」并成同一组跨看板入口
+- 电脑端点回收站只换右侧内容，左侧侧栏一直挂着，不用再按返回退出来
+- 回收站在侧栏里和选中的看板一样高亮，一眼能看出自己停在哪一页
+- 手机仍是从抽屉进回收站，系统返回键回到看板
+
+### 工程
+
+- `PanelView` 增加 `trash`，回收站从 Navigator push 的整页（`BoardTrashPage`）
+  改成右侧面板视图（`BoardTrashView`），宽屏走 `_WideSplit`、窄屏进 `IndexedStack`
+- 回收站没打开过就不挂载（`boardTrashMountedProvider`），启动时不白拉一次服务器回收站
+- 侧栏与回收站视图的用例改成断言面板切换、三个入口的先后顺序、未登录时的提示
+
 ## [0.4.5] - 2026-12-22
 
 ### 新增
@@ -393,6 +409,7 @@
 - 列排序 405：改走不带 `api/v1.0` 前缀的老路由
 - 连点同一个看板时列表与卡片闪一下：设置写盘导致客户端实例重建，改为值相等 + 实例缓存
 
+[0.4.6]: https://github.com/ianzhi/nextcloud-deck-desktop/releases/tag/v0.4.6
 [0.4.5]: https://github.com/ianzhi/nextcloud-deck-desktop/releases/tag/v0.4.5
 [0.4.4]: https://github.com/ianzhi/nextcloud-deck-desktop/releases/tag/v0.4.4
 [0.4.3]: https://github.com/ianzhi/nextcloud-deck-desktop/releases/tag/v0.4.3

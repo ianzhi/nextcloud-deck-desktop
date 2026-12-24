@@ -11,6 +11,7 @@ import '../i18n/strings_scope.dart';
 import '../state/providers.dart';
 import 'design/components.dart';
 import 'mobile_title_bar.dart';
+import 'responsive.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -19,22 +20,16 @@ import 'widgets.dart';
 /// Deck 的删除是软删除：看板只是被打上 `deletedAt`，列和卡片都还留着，
 /// 所以放一个入口把它们列出来、能一键恢复，比只能看着它消失好得多。
 ///
-/// 用整页而不是弹窗：手机上弹窗既挤又容易被键盘/手势打断，条目多了还得
-/// 在小框里滚；跳页以后和「我的」里其他格子是同一种操作手感。
-Future<void> openBoardTrash(BuildContext context) {
-  return Navigator.of(context).push<void>(MaterialPageRoute(
-    builder: (_) => const BoardTrashPage(),
-  ));
-}
-
-class BoardTrashPage extends ConsumerStatefulWidget {
-  const BoardTrashPage({super.key});
+/// 它是侧栏里的一种视图（和「我的一天」「通知」并列），不是单独一页：
+/// 桌面上点进去只换右侧内容，左侧侧栏一直挂着，不必按返回退出来。
+class BoardTrashView extends ConsumerStatefulWidget {
+  const BoardTrashView({super.key});
 
   @override
-  ConsumerState<BoardTrashPage> createState() => _BoardTrashPageState();
+  ConsumerState<BoardTrashView> createState() => _BoardTrashViewState();
 }
 
-class _BoardTrashPageState extends ConsumerState<BoardTrashPage> {
+class _BoardTrashViewState extends ConsumerState<BoardTrashView> {
   List<DeckBoard>? _boards;
   String? _error;
   int? _restoring;
@@ -83,37 +78,66 @@ class _BoardTrashPageState extends ConsumerState<BoardTrashPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: DeckPalette.bg,
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+    final compact = isCompactWidth(context);
+    final body = SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+        child: _body(),
+      ),
+    );
+    final actions = <Widget>[
+      TitleBarAction(
+        icon: Icons.refresh,
+        tooltip: context.s.refreshBoards,
+        onTap: _load,
+      ),
+    ];
+
+    if (compact) {
+      return Column(
         children: [
           MobileTitleBar(
             title: context.s.boardTrash,
             leading: TitleBarAction(
-              icon: Icons.arrow_back,
-              tooltip: context.s.close,
-              onTap: () => Navigator.of(context).pop(),
+              icon: Icons.menu,
+              tooltip: context.s.boards,
+              color: DeckPalette.text,
+              onTap: () => ref.read(sidebarDrawerProvider.notifier).state =
+                  !ref.read(sidebarDrawerProvider),
             ),
-            actions: [
-              TitleBarAction(
-                icon: Icons.refresh,
-                tooltip: context.s.refreshBoards,
-                onTap: _load,
+            actions: actions,
+          ),
+          Expanded(child: body),
+        ],
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(18, 16, 18, 4),
+          child: Row(
+            children: [
+              Icon(Icons.delete_outline, size: 16, color: DeckPalette.accent),
+              const SizedBox(width: 8),
+              Text(
+                context.s.boardTrash,
+                style: TextStyle(
+                  fontSize: DeckType.title,
+                  fontWeight: FontWeight.w700,
+                  color: DeckPalette.text,
+                ),
               ),
+              const Spacer(),
+              ...actions,
             ],
           ),
-          Expanded(
-            child: SafeArea(
-              top: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                child: _body(),
-              ),
-            ),
-          ),
-        ],
-      ),
+        ),
+        const Divider(height: 1),
+        Expanded(child: body),
+      ],
     );
   }
 

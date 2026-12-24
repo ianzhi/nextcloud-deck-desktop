@@ -370,6 +370,9 @@ final myDayMountedProvider = StateProvider<bool>((ref) => false);
 /// 通知页有没有被打开过：没打开就不挂那一页，窄屏上免得两页的标题栏叠在一起。
 final notificationsMountedProvider = StateProvider<bool>((ref) => false);
 
+/// 回收站页有没有被打开过：和通知一样，没打开就不挂，省掉一次多余的拉取。
+final boardTrashMountedProvider = StateProvider<bool>((ref) => false);
+
 /// 「我的一天」的分组结果。日期从 [now] 算，避免跨零点后分组不刷新。
 final myDayProvider = FutureProvider<MyDay>((ref) async {
   final boards = await ref.watch(myDayBoardsProvider.future);
@@ -622,8 +625,8 @@ final quickAddRequestProvider = StateProvider<int>((ref) => 0);
 /// 账号切换菜单里点「添加账号…」时置 true，账号页看到后直接把登录表单展开。
 final addAccountRequestProvider = StateProvider<bool>((ref) => false);
 
-/// 右侧面板显示什么：看板、「我的一天」，或设置。
-enum PanelView { board, myDay, notifications, settings }
+/// 右侧面板显示什么：看板、「我的一天」、通知、回收站，或设置。
+enum PanelView { board, myDay, notifications, trash, settings }
 
 final panelViewProvider = StateProvider<PanelView>((ref) => PanelView.board);
 
