@@ -30,6 +30,13 @@ bool _asBool(dynamic raw, {bool fallback = false}) {
   return fallback;
 }
 
+/// 整数字段在 Deck 不同版本里可能是 9、"9"、null，都认。
+int _asInt(dynamic raw, {int fallback = 0}) {
+  if (raw == null) return fallback;
+  if (raw is num) return raw.toInt();
+  return int.tryParse(raw.toString().trim()) ?? fallback;
+}
+
 /// Deck 的标签。颜色是十六进制串（不带 #），例如 "31CC7C"。
 class DeckLabel {
   const DeckLabel({required this.id, required this.title, required this.color});
@@ -83,6 +90,9 @@ class DeckBoardParticipant {
       owner: json['owner'] == true,
     );
   }
+
+  Map<String, dynamic> toJson() =>
+      {'uid': uid, 'displayname': displayName, 'owner': owner};
 }
 
 /// 派生列表的缓存：模型对象不可变，用 [Expando] 挂在实例上，
@@ -362,6 +372,165 @@ class DeckStack {
   }
 }
 
+/// 看板的当前用户权限。`GET /boards/{id}` 的 `permissions` 段。
+///
+/// 老版本服务端没有这一段，缺字段一律当 false——宁可让管理入口不显示，
+/// 也不要让没有权限的人点进一个必然 403 的页面。
+class DeckBoardPermissions {
+  const DeckBoardPermissions({
+    this.read = false,
+    this.edit = false,
+    this.manage = false,
+    this.share = false,
+  });
+
+  final bool read;
+  final bool edit;
+  final bool manage;
+  final bool share;
+
+  factory DeckBoardPermissions.fromJson(Map<String, dynamic> json) =>
+      DeckBoardPermissions(
+        read: _asBool(json['PERMISSION_READ']),
+        edit: _asBool(json['PERMISSION_EDIT']),
+        manage: _asBool(json['PERMISSION_MANAGE']),
+        share: _asBool(json['PERMISSION_SHARE']),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'PERMISSION_READ': read,
+        'PERMISSION_EDIT': edit,
+        'PERMISSION_MANAGE': manage,
+        'PERMISSION_SHARE': share,
+      };
+}
+
+/// ACL 里参与者的种类。Deck 用整数标记：0 用户、1 组、7 Circle。
+enum DeckAclType {
+  user(0),
+  group(1),
+  circle(7);
+
+  const DeckAclType(this.code);
+
+  final int code;
+
+  static DeckAclType fromCode(dynamic raw) {
+    final code = _asInt(raw);
+    for (final t in DeckAclType.values) {
+      if (t.code == code) return t;
+    }
+    return DeckAclType.user;
+  }
+}
+
+/// 看板的一条访问控制：某个用户/组/Circle 能做什么。
+class DeckAcl {
+  const DeckAcl({
+    required this.id,
+    required this.participantUid,
+    required this.displayName,
+    this.type = DeckAclType.user,
+    this.permissionEdit = false,
+    this.permissionShare = false,
+    this.permissionManage = false,
+    this.isOwner = false,
+  });
+
+  final int id;
+  final DeckAclType type;
+  final String participantUid;
+  final String displayName;
+  final bool permissionEdit;
+  final bool permissionShare;
+  final bool permissionManage;
+  final bool isOwner;
+
+  factory DeckAcl.fromJson(Map<String, dynamic> json) {
+    final participant = json['participant'] is Map
+        ? Map<String, dynamic>.from(json['participant'] as Map)
+        : const <String, dynamic>{};
+    final uid =
+        (participant['uid'] ?? json['participant'] ?? json['uid'] ?? '')
+            .toString();
+    final name = (participant['displayname'] ?? json['displayname'] ?? '')
+        .toString()
+        .trim();
+    return DeckAcl(
+      id: _asInt(json['id']),
+      type: DeckAclType.fromCode(json['type']),
+      participantUid: uid,
+      displayName: name.isEmpty ? uid : name,
+      permissionEdit: _asBool(json['permissionEdit']),
+      permissionShare: _asBool(json['permissionShare']),
+      permissionManage: _asBool(json['permissionManage']),
+      isOwner: _asBool(json['owner']),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'type': type.code,
+        'participant': participantUid,
+        'displayname': displayName,
+        'permissionEdit': permissionEdit,
+        'permissionShare': permissionShare,
+        'permissionManage': permissionManage,
+        'owner': isOwner,
+      };
+
+  DeckAcl copyWith({
+    bool? permissionEdit,
+    bool? permissionShare,
+    bool? permissionManage,
+  }) =>
+      DeckAcl(
+        id: id,
+        type: type,
+        participantUid: participantUid,
+        displayName: displayName,
+        permissionEdit: permissionEdit ?? this.permissionEdit,
+        permissionShare: permissionShare ?? this.permissionShare,
+        permissionManage: permissionManage ?? this.permissionManage,
+        isOwner: isOwner,
+      );
+}
+
+/// 板级设置。写入走 `POST /ocs/v2.php/apps/deck/api/v1.0/config/{boardId}/{key}`，
+/// 读回时是 `GET /boards/{id}` 里的 `settings` 段。
+class DeckBoardSettings {
+  const DeckBoardSettings({
+    this.notifyDue = 'off',
+    this.calendar = false,
+    this.cardIdBadge = false,
+    this.cardDetailsInModal = false,
+  });
+
+  /// `off` / `assigned` / `all`。
+  final String notifyDue;
+  final bool calendar;
+  final bool cardIdBadge;
+  final bool cardDetailsInModal;
+
+  factory DeckBoardSettings.fromJson(Map<String, dynamic> json) {
+    final raw = (json['notify-due'] ?? '').toString().trim().toLowerCase();
+    return DeckBoardSettings(
+      notifyDue:
+          raw == 'assigned' || raw == 'all' || raw == 'off' ? raw : 'off',
+      calendar: _asBool(json['calendar']),
+      cardIdBadge: _asBool(json['cardIdBadge']),
+      cardDetailsInModal: _asBool(json['cardDetailsInModal']),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'notify-due': notifyDue,
+        'calendar': calendar,
+        'cardIdBadge': cardIdBadge,
+        'cardDetailsInModal': cardDetailsInModal,
+      };
+}
+
 /// Deck 看板。列表接口不返回 stacks，详情接口才带 stacks + cards + labels。
 class DeckBoard {
   const DeckBoard({
@@ -372,12 +541,34 @@ class DeckBoard {
     this.labels = const [],
     this.stacks = const [],
     this.deletedAt,
+    this.ownerUid = '',
+    this.permissions = const DeckBoardPermissions(),
+    this.acl = const [],
+    this.members = const [],
+    this.settings = const DeckBoardSettings(),
   });
 
   final int id;
   final String title;
   final String color;
   final bool archived;
+
+  /// 看板拥有者的 uid。列表接口有时省掉，省掉时是空串。
+  final String ownerUid;
+
+  /// 当前登录用户在这个板上的权限。老服务端没有这段，缺省全为 false。
+  final DeckBoardPermissions permissions;
+
+  /// 访问控制列表：谁被授予了什么权限。
+  final List<DeckAcl> acl;
+
+  /// 板上的成员（`users` 段），用于选负责人和显示头像。
+  final List<DeckBoardParticipant> members;
+  final DeckBoardSettings settings;
+
+  bool get canManage => permissions.manage;
+  bool get canShare => permissions.share;
+  bool get canEdit => permissions.edit;
 
   /// Deck 删看板是软删除，`deletedAt` 有值就表示它躺在服务器回收站里。
   /// 正常清单里的看板恒为 null。
@@ -401,6 +592,33 @@ class DeckBoard {
     _activeStacksMemo[this] = list;
     return list;
   }
+
+  DeckBoard copyWith({
+    String? title,
+    String? color,
+    bool? archived,
+    List<DeckLabel>? labels,
+    List<DeckStack>? stacks,
+    String? ownerUid,
+    DeckBoardPermissions? permissions,
+    List<DeckAcl>? acl,
+    List<DeckBoardParticipant>? members,
+    DeckBoardSettings? settings,
+  }) =>
+      DeckBoard(
+        id: id,
+        title: title ?? this.title,
+        color: color ?? this.color,
+        archived: archived ?? this.archived,
+        deletedAt: deletedAt,
+        labels: labels ?? this.labels,
+        stacks: stacks ?? this.stacks,
+        ownerUid: ownerUid ?? this.ownerUid,
+        permissions: permissions ?? this.permissions,
+        acl: acl ?? this.acl,
+        members: members ?? this.members,
+        settings: settings ?? this.settings,
+      );
 
   DeckStack? stackById(int? id) {
     if (id == null) return null;
@@ -426,6 +644,11 @@ class DeckBoard {
           'deletedAt': deletedAt!.millisecondsSinceEpoch ~/ 1000,
         'labels': labels.map((l) => l.toJson()).toList(),
         'stacks': stacks.map((s) => s.toJson()).toList(),
+        'ownerUid': ownerUid,
+        'permissions': permissions.toJson(),
+        'acl': acl.map((a) => a.toJson()).toList(),
+        'members': members.map((m) => m.toJson()).toList(),
+        'settings': settings.toJson(),
       };
 
   factory DeckBoard.fromJson(Map<String, dynamic> json,
@@ -449,6 +672,29 @@ class DeckBoard {
               .map((e) => DeckLabel.fromJson(Map<String, dynamic>.from(e)))
               .toList() ??
           const [],
+      // 服务端给 `owner`，本地缓存往返给 `ownerUid`，两个都认。
+      ownerUid: _ownerOf(json['owner'] ?? json['ownerUid']),
+      permissions: json['permissions'] is Map
+          ? DeckBoardPermissions.fromJson(
+              Map<String, dynamic>.from(json['permissions'] as Map))
+          : const DeckBoardPermissions(),
+      acl: (json['acl'] as List?)
+              ?.whereType<Map>()
+              .map((e) => DeckAcl.fromJson(Map<String, dynamic>.from(e)))
+              .where((a) => a.participantUid.isNotEmpty)
+              .toList() ??
+          const [],
+      members: ((json['users'] ?? json['members']) as List?)
+              ?.whereType<Map>()
+              .map((e) => DeckBoardParticipant.fromJson(
+                  Map<String, dynamic>.from(e)))
+              .where((m) => m.uid.isNotEmpty)
+              .toList() ??
+          const [],
+      settings: json['settings'] is Map
+          ? DeckBoardSettings.fromJson(
+              Map<String, dynamic>.from(json['settings'] as Map))
+          : const DeckBoardSettings(),
       stacks: !withStacks
           ? const []
           : ((json['stacks'] as List?)
