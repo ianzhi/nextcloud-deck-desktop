@@ -4,12 +4,35 @@
 
 ## [未发布]
 
+## [0.4.8] - 2026-12-25
+
+### 新功能
+
+- 看板设置：能建、改名、删标签，颜色按 Nextcloud Deck 的调色板选
+- 看板成员与权限：设置页里能看到成员和各自角色，卡片上按服务端给的权限决定
+  哪些操作可见，避免出现点了才报错的按钮
+
 ### 变更
 
 - 「反馈与建议」只保留 GitHub 一条通道：正文（附版本、平台、主题）预填进新建
   issue，不方便登录 GitHub 的可以「复制内容」粘到别处
 - 去掉「提交到我的 Deck」：那条路会把反馈写成**用户自己**服务器上的看板卡片，
   开发者根本收不到，用户白填一遍
+- 「我的一天」和「到期」回到同一套列表骨架：去掉了外层的重复内边距，行缩进
+  与其它页面一致
+
+### 修复
+
+- 列表行右侧摘要贴箭头右对齐，不再浮在中间
+
+### 工程
+
+- Windows 桌面端出可静默安装的安装包（Inno Setup，按用户安装、不弹 UAC），
+  Release 里同时给 zip 和 setup.exe；为后续上架 winget 铺路
+- 打包脚本兼容 PowerShell 7：sqlite3.dll 的下载链接改成从下载页正则提取
+- CI 的 Windows 作业迁到 windows-2022（Flutter 3.22 依赖 VS2019 工具链）
+- 安装包冒烟测试进 CI：静默安装 → 校验 exe 与 sqlite3.dll → 读卸载注册表 →
+  静默卸载
 
 ## [0.4.7] - 2026-12-24
 
@@ -432,6 +455,7 @@
 - 列排序 405：改走不带 `api/v1.0` 前缀的老路由
 - 连点同一个看板时列表与卡片闪一下：设置写盘导致客户端实例重建，改为值相等 + 实例缓存
 
+[0.4.8]: https://github.com/ianzhi/nextcloud-deck-desktop/compare/v0.4.7...v0.4.8
 [0.4.7]: https://github.com/ianzhi/nextcloud-deck-desktop/compare/v0.4.6...v0.4.7
 [0.4.6]: https://github.com/ianzhi/nextcloud-deck-desktop/releases/tag/v0.4.6
 [0.4.5]: https://github.com/ianzhi/nextcloud-deck-desktop/releases/tag/v0.4.5
