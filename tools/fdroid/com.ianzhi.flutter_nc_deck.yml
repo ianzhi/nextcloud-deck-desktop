@@ -15,6 +15,14 @@ Builds:
   - versionName: 0.4.7
     versionCode: 24
     commit: 35fec2abd4e2226629cc38ce9bb943077f8f2bb5
+    sudo:
+      - apt-get update || apt-get update
+      - apt-get install -y curl
+      - curl -fsSL -o /tmp/jdk17.tar.gz "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.21.1%2B2/OpenJDK17U-jdk_x64_linux_hotspot_17.0.21.1_2.tar.gz"
+      - echo "0b0ac5eab6db6abaec68c9913bcddb31321e5da411c45073d520d9c125e6f7b4  /tmp/jdk17.tar.gz" | sha256sum -c -
+      - mkdir -p /opt/jdk17
+      - tar -xzf /tmp/jdk17.tar.gz -C /opt/jdk17 --strip-components=1
+      - /opt/jdk17/bin/java -version
     output: build/app/outputs/flutter-apk/app-release.apk
     srclibs:
       - flutter@stable
@@ -22,11 +30,6 @@ Builds:
       - linux
       - macos
       - windows
-    sudo:
-      - apt-get update || apt-get update
-      - apt-get install -y openjdk-17-jdk-headless
-      - update-alternatives --set java /usr/lib/jvm/java-17-openjdk-amd64/bin/java
-      - update-alternatives --set javac /usr/lib/jvm/java-17-openjdk-amd64/bin/javac
     prebuild:
       - git -C $$flutter$$ checkout -f 3.22.1
       - export PUB_CACHE=$(pwd)/.pub-cache
@@ -36,8 +39,9 @@ Builds:
       - .pub-cache
     build:
       - export PUB_CACHE=$(pwd)/.pub-cache
-      - export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
-      - $$flutter$$/bin/flutter build apk --release
+      - export JAVA_HOME=/opt/jdk17
+      - export PATH=/opt/jdk17/bin:$PATH
+      - $$flutter$$/bin/flutter build apk --release --no-version-check
 
 AllowedAPKSigningKeys: 5d50a71ab34bf4b3416c5b9d6a8e4c32202a3eaa04f1b19b2c4cd7e20e41bdaf
 
