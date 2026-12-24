@@ -178,6 +178,13 @@ jobs:
           shasum -a 256 "$OUT" | sed 's# .*/# #' > "$OUT.sha256"
           echo "apk=$OUT" >> "$GITHUB_OUTPUT"
 
+      - name: 上传 APK 供自建 F-Droid 仓库使用
+        uses: actions/upload-artifact@v4
+        with:
+          name: deck-android-apk
+          path: ${{ steps.pack.outputs.apk }}
+          retention-days: 7
+
       - name: 发布 Release
         uses: softprops/action-gh-release@v2
         with:

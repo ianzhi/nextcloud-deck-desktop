@@ -1,0 +1,93 @@
+name: F-Droid Repo
+
+# 在 Release 工作流成功后自动同步自建 F-Droid 仓库；也可手动补推。
+# 仓库地址: https://www.dnote.cn/droid/repo
+# 所需 secrets:
+#   FDROID_REPO_KEYSTORE_BASE64  base64(仓库签名 keystore.jks)
+#   FDROID_REPO_STOREPASS        keystore 密码（与 key 密码相同）
+#   FDROID_REPO_KEYPASS          key 密码
+#   FDROID_DEPLOY_KEY            base64(受限部署 SSH 私钥)
+
+on:
+  workflow_run:
+    workflows: ["Release"]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  publish:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 下载 APK
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/deck-apk
+          if [ -n "${RUN_ID:-}" ]; then
+            gh run download "$RUN_ID" -n deck-android-apk -D /tmp/deck-apk
+          else
+            gh release download --pattern '*-android.apk' -D /tmp/deck-apk
+          fi
+          APK=$(find /tmp/deck-apk -name '*-android.apk' -type f | head -1)
+          [ -n "$APK" ] || { echo "找不到 APK"; exit 1; }
+          VERSION=$(basename "$APK" | sed -E 's/^Deck-Desktop-([0-9.]+)-android\.apk$/\1/')
+          VERSIONCODE=$(grep -m1 '^version:' pubspec.yaml | sed -E 's/.*\+([0-9]+).*/\1/')
+          [ -n "$VERSION" ] && [ -n "$VERSIONCODE" ] || { echo "读不到版本号"; exit 1; }
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "VERSIONCODE=$VERSIONCODE" >> "$GITHUB_ENV"
+          echo "APK=$APK" >> "$GITHUB_ENV"
+          echo "APK=$APK VERSION=$VERSION VERSIONCODE=$VERSIONCODE"
+
+      - name: 生成 F-Droid 索引（v1 + v2，仓库密钥重签 APK）
+        env:
+          FDROID_REPO_KEYSTORE_BASE64: ${{ secrets.FDROID_REPO_KEYSTORE_BASE64 }}
+          FDROID_REPO_STOREPASS: ${{ secrets.FDROID_REPO_STOREPASS }}
+          FDROID_REPO_KEYPASS: ${{ secrets.FDROID_REPO_KEYPASS }}
+        run: |
+          set -euo pipefail
+          [ -n "${FDROID_REPO_KEYSTORE_BASE64:-}" ] || { echo "缺少 FDROID_REPO_KEYSTORE_BASE64"; exit 1; }
+          [ -n "${FDROID_REPO_STOREPASS:-}" ] || { echo "缺少 FDROID_REPO_STOREPASS"; exit 1; }
+          [ -n "${FDROID_REPO_KEYPASS:-}" ] || { echo "缺少 FDROID_REPO_KEYPASS"; exit 1; }
+          mkdir -p fdroid-work/keys fdroid-work/metadata fdroid-work/repo
+          echo "$FDROID_REPO_KEYSTORE_BASE64" | base64 -d > fdroid-work/keys/fdroid-repo-key.jks
+          cp tools/fdroid/repo-metadata.yml fdroid-work/metadata/com.ianzhi.flutter_nc_deck.yml
+          cp "$APK" "fdroid-work/repo/com.ianzhi.flutter_nc_deck_${VERSIONCODE}.apk"
+          cat > fdroid-work/config.yml <<EOF
+          keystore: /repo/keys/fdroid-repo-key.jks
+          keystorepass: $FDROID_REPO_STOREPASS
+          keypass: $FDROID_REPO_KEYPASS
+          keyalias: fdroid
+          repo_url: https://www.dnote.cn/droid/repo
+          repo_name: Deck Desktop F-Droid Repo
+          EOF
+          docker run --rm \
+            -v "$PWD/fdroid-work:/repo" \
+            -e FDROID_REPO_STOREPASS \
+            -e FDROID_REPO_KEYPASS \
+            -w /repo \
+            registry.gitlab.com/fdroid/fdroidserver:buildserver \
+            fdroid update --create-metadata --clean
+          ls -l fdroid-work/repo
+
+      - name: 推送到 dnote.cn
+        env:
+          FDROID_DEPLOY_KEY: ${{ secrets.FDROID_DEPLOY_KEY }}
+        run: |
+          set -euo pipefail
+          [ -n "${FDROID_DEPLOY_KEY:-}" ] || { echo "缺少 FDROID_DEPLOY_KEY"; exit 1; }
+          install -m 600 /dev/null /tmp/fdroid-deploy-key
+          echo "$FDROID_DEPLOY_KEY" | base64 -d > /tmp/fdroid-deploy-key
+          chmod 600 /tmp/fdroid-deploy-key
+          tar -C fdroid-work/repo -cf - . | ssh -i /tmp/fdroid-deploy-key \
+            -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new \
+            -o BatchMode=yes root@39.105.9.225
+          rm -f /tmp/fdroid-deploy-key

@@ -1,0 +1,20 @@
+Categories:
+  - Task
+License: AGPL-3.0-or-later
+AuthorName: Ian Zhi
+SourceCode: https://github.com/ianzhi/nextcloud-deck-desktop
+IssueTracker: https://github.com/ianzhi/nextcloud-deck-desktop/issues
+Changelog: https://github.com/ianzhi/nextcloud-deck-desktop/blob/HEAD/CHANGELOG.md
+
+AutoName: Deck Desktop
+Summary: Nextcloud Deck 第三方桌面与安卓客户端
+
+Description: |
+  Deck Desktop 是 Nextcloud Deck 的第三方客户端，遵循 Deck 原生的看板、列、
+  卡片与标签模型，支持离线缓存、拖动排序、多账号与浏览器一键授权。
+
+  安卓端与桌面端共用同一套 Flutter 代码，只连接用户自己填写的 Nextcloud 实例，
+  不含 Google Play Services、Firebase、广告或崩溃上报。
+
+  源码：https://github.com/ianzhi/nextcloud-deck-desktop
+  许可：AGPL-3.0-or-later
