@@ -85,7 +85,7 @@ jobs:
           repo_name: Deck Desktop F-Droid Repo
           EOF
           cd "$WORK"
-          fdroid update -c config.yml --create-metadata --clean
+          fdroid update --create-metadata --clean
           ls -l repo
 
       - name: 推送到 dnote.cn
