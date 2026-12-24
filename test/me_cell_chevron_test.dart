@@ -57,7 +57,7 @@ void main() {
 
   testWidgets('会进下一级的格子仍有箭头', (tester) async {
     await pumpMe(tester);
-    for (final title in ['同步', '外观', '语言', '关于']) {
+    for (final title in ['未读评论', '同步', '外观', '语言', '关于']) {
       expect(find.text(title), findsOneWidget, reason: title);
       expect(chevronIn(tester, title), findsOneWidget, reason: title);
     }
@@ -69,7 +69,8 @@ void main() {
     double y(String title) => tester.getTopLeft(find.text(title)).dy;
 
     // 组内顺序。
-    expect(y('通知'), lessThan(y('同步')));
+    expect(y('通知'), lessThan(y('未读评论')));
+    expect(y('未读评论'), lessThan(y('同步')));
     expect(y('外观'), lessThan(y('语言')));
     expect(y('反馈与建议'), lessThan(y('请我喝咖啡')));
     expect(y('请我喝咖啡'), lessThan(y('关于')));
@@ -79,7 +80,7 @@ void main() {
     expect(y('语言'), lessThan(y('反馈与建议')));
 
     // 组间距明显大于组内格子的间距。
-    final insideGap = y('同步') - y('通知');
+    final insideGap = y('未读评论') - y('通知');
     final groupGap = y('外观') - y('同步');
     expect(groupGap, greaterThan(insideGap + 8));
     expect(y('反馈与建议') - y('语言'), greaterThan(insideGap + 8));

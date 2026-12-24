@@ -23,6 +23,7 @@ import '../core/models.dart';
 import '../core/my_day.dart';
 import '../core/nextcloud_files.dart';
 import '../core/reminders.dart';
+import '../core/unread_comments.dart';
 
 /// 应用内核：服务容器 + 服务提供者。
 ///
@@ -61,11 +62,20 @@ final serverVersionsProvider = FutureProvider<ServerVersions?>((ref) async {
 final deckClientProvider = Provider<DeckClient?>((ref) {
   final account = ref.watch(activeAccountProvider);
   if (account == null || !account.hasCredentials) return null;
-  return ref
+  final client = ref
       .watch(appKernelProvider)
       .services
       .get<DeckClientFactory>()
       .clientFor(account);
+  // ETag 台账落到本地库（按账号分库），下次启动还能拿它换 304。
+  final store = ref.watch(localStoreProvider);
+  if (store != null) {
+    client.etags.attach(
+      load: store.readEtag,
+      save: (key, etag) => store.writeEtag(key, etag),
+    );
+  }
+  return client;
 });
 
 /// 网盘（Nextcloud Files）浏览：只用于「从网盘选附件」，读不到就报错给用户看。
@@ -325,7 +335,15 @@ final myDayBoardsProvider = FutureProvider<List<DeckBoard>>((ref) async {
   if (client == null) return fromCache();
 
   try {
-    final boards = await client.fetchBoards();
+    // 304 说明清单没变：拿缓存里的那份当清单，别整页回退。
+    List<DeckBoard> boards;
+    try {
+      boards = await client.fetchBoards();
+    } on DeckNotModified {
+      final cached = await store?.readBoards();
+      if (cached == null || cached.boards.isEmpty) return fromCache();
+      boards = cached.boards;
+    }
     final active = boards.where((b) => !b.archived).toList();
     final details = await Future.wait(active.map((board) async {
       try {
@@ -372,6 +390,22 @@ final notificationsMountedProvider = StateProvider<bool>((ref) => false);
 
 /// 回收站页有没有被打开过：和通知一样，没打开就不挂，省掉一次多余的拉取。
 final boardTrashMountedProvider = StateProvider<bool>((ref) => false);
+
+/// 有未读评论的卡（按未读条数排序）。和「我的一天」一样读本地缓存，
+/// 每块板的详情都要过一遍，所以只在打开「未读评论」时才取。
+final unreadCommentsProvider =
+    FutureProvider<List<UnreadCommentHit>>((ref) async {
+  final store = ref.watch(localStoreProvider);
+  if (store == null) return const [];
+  final cached = await store.readBoards();
+  final boards = <DeckBoard>[];
+  for (final entry in cached?.boards ?? const <DeckBoard>[]) {
+    if (entry.archived) continue;
+    final detail = await store.readBoard(entry.id);
+    if (detail != null) boards.add(detail.board);
+  }
+  return collectUnreadComments(boards);
+});
 
 /// 「我的一天」的分组结果。日期从 [now] 算，避免跨零点后分组不刷新。
 final myDayProvider = FutureProvider<MyDay>((ref) async {
@@ -570,13 +604,23 @@ class SyncController extends StateNotifier<SyncState> {
       await flush();
 
       final store = _store;
-      final boards = await client.fetchBoards();
-      await store?.writeBoards(boards);
+      // 首屏刷新要一次把看板的列和卡片都拿到，否则侧栏有了、点进去还得再等
+      // 一轮；`details=true` 就是为这个场景准备的。
+      try {
+        final boards = await client.fetchBoards(details: true);
+        await store?.writeBoards(boards);
+      } on DeckNotModified {
+        // 清单没变（304），缓存那份继续用。
+      }
 
       final boardId = _ref.read(currentBoardIdProvider);
       if (boardId != null) {
-        final board = await client.fetchBoard(boardId);
-        await store?.writeBoard(board);
+        try {
+          final board = await client.fetchBoard(boardId);
+          await store?.writeBoard(board);
+        } on DeckNotModified {
+          // 当前这块板也没变。
+        }
       }
 
       if (!mounted) return;
@@ -713,6 +757,9 @@ final boardsProvider = StreamProvider<List<DeckBoard>>((ref) async* {
     await store?.writeBoards(fresh);
     sync.markOnline();
     yield fresh;
+  } on DeckNotModified {
+    // 304：手里那份缓存就是最新的，什么都不用改。
+    sync.markOnline();
   } on DeckOfflineException {
     sync.markOffline();
     if (cached == null || cached.boards.isEmpty) rethrow;
@@ -780,6 +827,9 @@ final boardProvider = StreamProvider<DeckBoard?>((ref) async* {
     await store?.writeBoard(fresh);
     sync.markOnline();
     yield fresh;
+  } on DeckNotModified {
+    // 304：刚 yield 的缓存就是最新的。
+    sync.markOnline();
   } on DeckOfflineException {
     sync.markOffline();
     if (cached == null) rethrow;
@@ -1232,6 +1282,7 @@ class DeckActions {
     final ok = await _remote((c) => c.createBoard(title));
     if (ok) {
       final client = _client!;
+      // 刚建完板清单一定变了，这里必然 200；万一服务端回 304 就当失败处理。
       final boards = await client.fetchBoards();
       await _store?.writeBoards(boards);
       final created = boards.where((b) => b.title == title).toList();

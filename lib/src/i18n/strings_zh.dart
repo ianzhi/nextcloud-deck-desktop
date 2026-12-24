@@ -186,6 +186,15 @@ class ZhStrings extends DeckStrings {
       '这个平台暂时排不了本地提醒（Windows 的通知插件还在路上），服务器通知照常；到期日仍可以在「到期视图」里看。';
   @override
   String get notificationSettings => '通知';
+
+  @override
+  String unreadCommentsBadge(int count) => '未读 $count';
+  @override
+  String get unreadCommentsTitle => '未读评论';
+  @override
+  String unreadCommentsDetail(int count) => '$count 条未读';
+  @override
+  String get unreadCommentsEmpty => '没有未读评论。';
   @override
   String get notificationSettingsHint => '提醒、未读提示和图标角标都在这里，系统通知走各平台自己的通知中心。';
   @override

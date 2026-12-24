@@ -19,6 +19,22 @@ import 'theme.dart';
 import 'unread_badge.dart';
 import 'widgets.dart';
 
+/// 划掉一条通知：本地先删（界面立刻干净），再尽力删服务器那条。
+///
+/// 服务器的删除失败不影响本地结果——通知不是业务数据，删不掉最多下次同步
+/// 又冒出来一次；离线时不排队重放（通知有自己的同步节奏，排队反而会积压）。
+Future<void> _dismiss(WidgetRef ref, int id) async {
+  await ref.read(notificationInboxProvider.notifier).remove(id);
+  final client = ref.read(deckClientProvider);
+  if (client == null) return;
+  try {
+    await client.deleteNotification(id);
+  } catch (_) {
+    // 忽略：可能是离线，也可能服务器早就删了。
+  }
+}
+
+
 /// 应用内的通知列表。
 ///
 /// 系统通知划掉就没了，服务器那边也只留 7 天；这里留一份本地副本，随时能翻。
@@ -240,8 +256,7 @@ class _NotificationRow extends ConsumerWidget {
           ),
           child: Icon(Icons.delete_outline, size: 18, color: DeckPalette.danger),
         ),
-        onDismissed: (_) =>
-            ref.read(notificationInboxProvider.notifier).remove(note.id),
+        onDismissed: (_) => _dismiss(ref, note.id),
         child: DeckSurface(
           radius: DeckRadius.md,
           padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),

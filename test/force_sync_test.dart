@@ -22,7 +22,7 @@ class _FakeClient extends DeckClient {
   }
 
   @override
-  Future<List<DeckBoard>> fetchBoards() async {
+  Future<List<DeckBoard>> fetchBoards({bool details = false}) async {
     boardsCalls++;
     return const [DeckBoard(id: 7, title: '亚马逊运营')];
   }

@@ -13,6 +13,7 @@ import '../core/config.dart';
 import '../core/platform.dart';
 import '../i18n/strings_scope.dart';
 import '../state/login_controller.dart';
+import '../core/unread_comments.dart';
 import '../state/providers.dart';
 import 'avatar.dart';
 import 'dialogs.dart';
@@ -28,6 +29,7 @@ import 'settings_view.dart'
         UpdateSection;
 import 'mobile_title_bar.dart';
 import 'notifications_settings_page.dart';
+import 'card_detail.dart';
 import 'theme.dart';
 import 'third_party_page.dart';
 import 'widgets.dart';
@@ -73,6 +75,13 @@ class MeView extends ConsumerWidget {
         context.s.serverNotificationsEnabled,
       badgeLabel,
     ].join(' · ');
+    // 未读评论在缓存里就能算，不用等网络；还没同步过就显示「—」。
+    final unreadHits = ref.watch(unreadCommentsProvider).valueOrNull;
+    final unreadDetail = unreadHits == null
+        ? '—'
+        : unreadHits.isEmpty
+            ? context.s.unreadCommentsEmpty
+            : context.s.unreadCommentsDetail(totalUnreadComments(unreadHits));
     final language = switch (settings?.language ?? DeckLanguage.system) {
       DeckLanguage.system => context.s.languageSystem,
       DeckLanguage.en => context.s.languageEnglish,
@@ -101,6 +110,15 @@ class MeView extends ConsumerWidget {
                         Navigator.of(context).push<void>(MaterialPageRoute(
                       builder: (_) => const NotificationSettingsPage(),
                     )),
+                  ),
+                  _MeCell(
+                    icon: Icons.mark_chat_unread_outlined,
+                    title: context.s.unreadCommentsTitle,
+                    chevron: true,
+                    detail: unreadDetail,
+                    onTap: () => Navigator.of(context).push<void>(
+                      MaterialPageRoute(builder: (_) => const MeUnreadPage()),
+                    ),
                   ),
                   _MeCell(
                     icon: Icons.sync,
@@ -510,6 +528,77 @@ class _MeAccountsPageState extends ConsumerState<MeAccountsPage> {
 }
 
 /// 同步：状态 + 立即同步。
+/// 未读评论页：列出有未读评论的卡，按未读条数从多到少，点开进卡片详情。
+class MeUnreadPage extends ConsumerWidget {
+  const MeUnreadPage({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final async = ref.watch(unreadCommentsProvider);
+    final hits = async.valueOrNull ?? const <UnreadCommentHit>[];
+
+    if (async.isLoading && hits.isEmpty) {
+      return _MePage(
+        title: context.s.unreadCommentsTitle,
+        children: [
+          Text(context.s.loading,
+              style: DeckText.body(color: DeckPalette.faint)),
+        ],
+      );
+    }
+    if (hits.isEmpty) {
+      return _MePage(
+        title: context.s.unreadCommentsTitle,
+        children: [
+          Text(context.s.unreadCommentsEmpty,
+              style: DeckText.body(color: DeckPalette.sub)),
+        ],
+      );
+    }
+
+    return _MePage(
+      title: context.s.unreadCommentsTitle,
+      children: [
+        for (final hit in hits)
+          Padding(
+            padding: const EdgeInsets.only(bottom: DeckSpace.xs),
+            child: DeckSurface(
+              radius: DeckRadius.md,
+              padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
+              onTap: () =>
+                  showCardDetail(context, board: hit.board, card: hit.card),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(hit.card.title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: DeckText.label(
+                                color: DeckPalette.text,
+                                weight: FontWeight.w500)),
+                        const SizedBox(height: DeckSpace.xxs),
+                        Text(hit.board.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: DeckText.micro(color: DeckPalette.faint)),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: DeckSpace.sm),
+                  DeckTag(label: context.s.unreadCommentsBadge(hit.count)),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
 class MeSyncPage extends ConsumerWidget {
   const MeSyncPage({super.key});
 

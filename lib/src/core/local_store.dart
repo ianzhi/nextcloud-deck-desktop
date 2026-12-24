@@ -405,6 +405,22 @@ class LocalStore {
     );
   }
 
+  // --- ETag 台账（条件请求用，跟缓存数据一起按账号分库） ---
+
+  static String _etagKey(String key) => 'etag.$key';
+
+  Future<String?> readEtag(String key) async {
+    final db = await _databaseOrNull();
+    if (db == null) return null;
+    return _readMeta(db, _etagKey(key));
+  }
+
+  Future<void> writeEtag(String key, String etag) async {
+    final db = await _databaseOrNull();
+    if (db == null) return;
+    await _writeMeta(db, _etagKey(key), etag);
+  }
+
   DateTime _dateOf(String? raw) =>
       DateTime.tryParse(raw ?? '') ?? DateTime.fromMillisecondsSinceEpoch(0);
 

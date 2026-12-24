@@ -19,6 +19,51 @@ const int deckCommentMaxLength = 1000;
 /// 评论分页大小。服务端默认 50，翻页时偏移也按这个步长走。
 const int deckCommentPageSize = 50;
 
+/// 304：服务器说本地那份还有效。
+///
+/// 不是错误，但走的是「异常」这条路——调用方手里已经有缓存，拿它继续用即可。
+class DeckNotModified implements Exception {
+  const DeckNotModified();
+
+  @override
+  String toString() => 'DeckNotModified';
+}
+
+/// ETag 台账：按 key（板清单 / 单板 / 列清单）记最后一次拿到的 etag。
+///
+/// 内存一份让它当次会话立刻生效；[attach] 挂上落盘读写后跨启动也能用
+/// （存在本地库的 `meta` 表里，按账号分库，天然不串账号）。
+class EtagCache {
+  final Map<String, String> _mem = {};
+  Future<String?> Function(String key)? _load;
+  Future<void> Function(String key, String etag)? _save;
+
+  void attach({
+    required Future<String?> Function(String key) load,
+    required Future<void> Function(String key, String etag) save,
+  }) {
+    _load = load;
+    _save = save;
+  }
+
+  Future<String?> read(String key) async {
+    final hit = _mem[key];
+    if (hit != null && hit.isNotEmpty) return hit;
+    final stored = await _load?.call(key);
+    if (stored != null && stored.isNotEmpty) _mem[key] = stored;
+    return stored;
+  }
+
+  Future<void> write(String key, String? etag) async {
+    if (etag == null || etag.isEmpty) return;
+    _mem[key] = etag;
+    await _save?.call(key, etag);
+  }
+
+  /// 换了账号 / 服务器时清空，避免拿别人的 etag 去换 304。
+  void clear() => _mem.clear();
+}
+
 /// Deck API 统一异常。UI 直接展示 [message] 即可。
 class DeckException implements Exception {
   DeckException(this.message, {this.statusCode});
@@ -81,7 +126,9 @@ class DeckClient {
     required String appPassword,
     Dio? dio,
     Duration timeout = const Duration(seconds: 15),
+    EtagCache? etags,
   })  : baseUrl = normalizeBaseUrl(baseUrl),
+        etags = etags ?? EtagCache(),
         _dio = dio ?? Dio() {
     _dio.options
       ..connectTimeout = timeout
@@ -104,6 +151,9 @@ class DeckClient {
   final String baseUrl;
   final String username;
   final Dio _dio;
+
+  /// 条件请求用的 ETag 台账（板清单、单板各一条）。
+  final EtagCache etags;
 
   /// 允许用户直接粘贴 `.../index.php/apps/deck/` 或带结尾斜杠的地址。
   static String normalizeBaseUrl(String input) {
@@ -322,10 +372,38 @@ class DeckClient {
     return NotificationFeed(items: items, etag: newEtag);
   }
 
+  /// 删掉服务器上的一条通知。
+  ///
+  /// 通知接口在 `notifications` 应用下（不是 Deck），也没有批量删除的接口，
+  /// 只能一条一条删；本地已读状态是另一份账，不受影响。
+  Future<void> deleteNotification(int id) async {
+    await _guard(
+      () => _dio.delete<dynamic>(
+        '$baseUrl/ocs/v2.php/apps/notifications/api/v2/notifications/$id',
+        queryParameters: {'format': 'json'},
+      ),
+      path: '/notifications/$id',
+      method: 'DELETE',
+      ocs: true,
+    );
+  }
+
   // ---------------------------------------------------------------- 看板
 
-  Future<List<DeckBoard>> fetchBoards() async {
-    final data = await _get('/boards');
+  /// 看板清单。
+  ///
+  /// [details] 为真时带上 `?details=true`，服务端一次把 labels / stacks /
+  /// users / acl 一起塞回来（首屏刷新用，省掉每块板各拉一次的往返）。
+  /// 默认仍是轻量版：只拉标题和权限，进入某块板时再取详情。
+  Future<List<DeckBoard>> fetchBoards({bool details = false}) async {
+    // 清单带 ETag：没变就是 304，直接把缓存那份交还给上层（[DeckNotModified]）。
+    final res = await _conditionalGet(
+      '/boards',
+      key: details ? 'boards.details' : 'boards',
+      query: details ? const {'details': 'true'} : null,
+    );
+    if (res == null) throw const DeckNotModified();
+    final data = res.data;
     final boards = _asList(data)
         .map(_asMap)
         // Deck 删看板是软删除，`/boards` 仍然把回收站里的看板吐出来，
@@ -334,7 +412,7 @@ class DeckClient {
           final deleted = m['deletedAt'];
           return deleted == null || deleted == 0 || deleted == '0';
         })
-        .map((m) => DeckBoard.fromJson(m, withStacks: false))
+        .map((m) => DeckBoard.fromJson(m, withStacks: details))
         .toList()
       ..sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
     return boards;
@@ -371,15 +449,27 @@ class DeckClient {
   /// labels / permissions），列和卡片是另一个接口 `GET /boards/{id}/stacks`。
   /// 只调前者会得到一块没有任何列的空看板，所以这里必须两个都拉再合并。
   Future<DeckBoard> fetchBoard(int boardId) async {
-    final results = await Future.wait([
-      _get('/boards/$boardId'),
-      _get('/boards/$boardId/stacks'),
-    ]);
-    final board = DeckBoard.fromJson(_asMap(results[0]), withStacks: false);
+    // 两个接口各带各的 ETag。都 304 才是「这块板真没变」，抛
+    // [DeckNotModified] 让上层继续用缓存；只中一个就补拉另一个
+    // （子元素变了父级 ETag 也会变，但反过来不成立）。
+    final metaKey = 'board.$boardId';
+    final stacksKey = 'stacks.$boardId';
+    final meta = await _conditionalGet('/boards/$boardId', key: metaKey);
+    final stacksRes =
+        await _conditionalGet('/boards/$boardId/stacks', key: stacksKey);
+    if (meta == null && stacksRes == null) throw const DeckNotModified();
+    // 只中一边就补拉另一边：父子 ETag 会一起变，反过来不一定，不能直接复用。
+    final metaData = meta == null
+        ? await _get('/boards/$boardId')
+        : meta.data;
+    final stacksData = stacksRes == null
+        ? await _get('/boards/$boardId/stacks')
+        : stacksRes.data;
+    final board = DeckBoard.fromJson(_asMap(metaData), withStacks: false);
 
     final stacks = <DeckStack>[
       ...board.stacks,
-      for (final item in _asList(results[1]))
+      for (final item in _asList(stacksData))
         if (item is Map)
           DeckStack.fromJson(Map<String, dynamic>.from(item), boardId: boardId),
     ];
@@ -1027,6 +1117,36 @@ class DeckClient {
       ocs
           ? _ocs(path)
           : (legacy ? _legacy(path) : (v11 ? _apiV11(path) : _api(path)));
+
+  /// 带 `If-None-Match` 的 GET：命中返回 null（304，本地那份还有效）。
+  ///
+  /// 304 不在 `_dio` 的全局放行范围里，所以这里单独放开 `validateStatus`，
+  /// 跟 `fetchNotifications` 一个路子。200 回来才更新台账里的 etag。
+  Future<Response<dynamic>?> _conditionalGet(
+    String path, {
+    required String key,
+    bool ocs = false,
+    bool v11 = false,
+    Map<String, dynamic>? query,
+  }) async {
+    final etag = await etags.read(key);
+    final res = await _guard(
+      () => _dio.get<dynamic>(
+        _url(path, ocs: ocs, v11: v11),
+        queryParameters: query == null || query.isEmpty ? null : query,
+        options: Options(
+          headers: etag == null ? null : {'If-None-Match': etag},
+          validateStatus: (status) =>
+              status != null && (status < 400 || status == 304),
+        ),
+      ),
+      path: path,
+      ocs: ocs,
+    );
+    if (res.statusCode == 304) return null;
+    await etags.write(key, res.headers.value('etag'));
+    return res;
+  }
 
   Future<dynamic> _get(
     String path, {

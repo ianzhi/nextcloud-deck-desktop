@@ -203,6 +203,15 @@ class EnStrings extends DeckStrings {
       'Local reminders are not available on this platform yet (Windows notification plugin is still pending). Server notifications still arrive, and due dates remain visible in the Due view.';
   @override
   String get notificationSettings => 'Notifications';
+
+  @override
+  String unreadCommentsBadge(int count) => '$count new';
+  @override
+  String get unreadCommentsTitle => 'Unread comments';
+  @override
+  String unreadCommentsDetail(int count) => '$count unread';
+  @override
+  String get unreadCommentsEmpty => 'No unread comments.';
   @override
   String get notificationSettingsHint =>
       'Reminders, unread badges and icon badges live here; system banners go through the platform notification centre.';

@@ -117,6 +117,8 @@ class DeckCard {
     this.labels = const [],
     this.assignedUsers = const [],
     this.commentCount = 0,
+    this.commentsUnread = 0,
+    this.overdue = false,
     this.attachmentCount = 0,
     this.color,
     this.attachments = const [],
@@ -140,6 +142,13 @@ class DeckCard {
   final List<DeckLabel> labels;
   final List<String> assignedUsers;
   final int commentCount;
+
+  /// 我没读过的评论条数（服务端按「上次看这张卡之后」算）。
+  final int commentsUnread;
+
+  /// 服务端算的「已逾期」：`duedate` 过了且没做完。本地不自己算，免得
+  /// 客户端时钟和服务端差几小时时状态来回跳。
+  final bool overdue;
   final int attachmentCount;
 
   /// 卡片上挂的文件（Deck 只把它们当引用，不下载内容）。
@@ -174,6 +183,8 @@ class DeckCard {
               .toList() ??
           const [],
       commentCount: (json['commentsCount'] as num?)?.toInt() ?? 0,
+      commentsUnread: (json['commentsUnread'] as num?)?.toInt() ?? 0,
+      overdue: json['overdue'] == true,
       attachmentCount: (json['attachmentCount'] as num?)?.toInt() ?? 0,
       color: (json['color'] as String?)?.trim().isEmpty ?? true
           ? null
@@ -219,6 +230,8 @@ class DeckCard {
       labels: labels ?? this.labels,
       assignedUsers: assignedUsers ?? this.assignedUsers,
       commentCount: commentCount,
+      commentsUnread: commentsUnread,
+      overdue: overdue,
       attachmentCount: attachmentCount ?? this.attachmentCount,
       attachments: attachments ?? this.attachments,
       color: clearColor ? null : (color ?? this.color),
@@ -273,6 +286,8 @@ class DeckCard {
         'labels': labels.map((l) => l.toJson()).toList(),
         'assignedUsers': assignedUsers,
         'commentsCount': commentCount,
+        'commentsUnread': commentsUnread,
+        'overdue': overdue,
         'attachmentCount': attachmentCount,
         'color': color,
         'attachments': attachments.map((a) => a.toJson()).toList(),

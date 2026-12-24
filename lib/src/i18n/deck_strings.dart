@@ -128,6 +128,11 @@ abstract class DeckStrings {
   String get remindersDenied;
   String get remindersUnsupported;
   String get notificationSettings;
+  /// 卡片上的未读评论角标。
+  String unreadCommentsBadge(int count);
+  String get unreadCommentsTitle;
+  String unreadCommentsDetail(int count);
+  String get unreadCommentsEmpty;
   String get notificationSettingsHint;
   String get systemNotificationsSection;
   String get inAppBadgesSection;

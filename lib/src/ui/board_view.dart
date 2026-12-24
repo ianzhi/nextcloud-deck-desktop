@@ -1318,18 +1318,31 @@ class _CardTile extends ConsumerWidget {
                           ),
                         ],
                         if (card.commentCount > 0 ||
-                            card.attachmentCount > 0) ...[
+                            card.attachmentCount > 0 ||
+                            card.commentsUnread > 0) ...[
                           const SizedBox(height: 5),
                           Row(
                             children: [
                               if (card.commentCount > 0) ...[
                                 Icon(Icons.mode_comment_outlined,
-                                    size: 10, color: DeckPalette.faint),
+                                    size: 10,
+                                    color: card.commentsUnread > 0
+                                        ? DeckPalette.accent
+                                        : DeckPalette.faint),
                                 const SizedBox(width: 2),
                                 Text('${card.commentCount}',
                                     style: TextStyle(
                                         fontSize: DeckType.micro,
-                                        color: DeckPalette.faint)),
+                                        color: card.commentsUnread > 0
+                                            ? DeckPalette.accent
+                                            : DeckPalette.faint)),
+                                if (card.commentsUnread > 0) ...[
+                                  const SizedBox(width: 3),
+                                  DeckTag(
+                                      label:
+                                          context.s.unreadCommentsBadge(
+                                              card.commentsUnread)),
+                                ],
                                 const SizedBox(width: 8),
                               ],
                               if (card.attachmentCount > 0) ...[
