@@ -72,7 +72,7 @@ class MyDayView extends ConsumerWidget {
           for (final item in items) {
             children.add(_MyDayRow(item: item));
           }
-          children.add(const SizedBox(height: 12));
+          children.add(const SizedBox(height: DeckSpace.xl));
         }
 
         group(context.s.dueOverdue, myDay.overdue, danger: true);
@@ -86,7 +86,8 @@ class MyDayView extends ConsumerWidget {
           },
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(14, 10, 14, 24),
+            padding: const EdgeInsets.fromLTRB(
+                DeckSpace.xxl, DeckSpace.lg, DeckSpace.xxl, DeckSpace.xxl),
             children: children,
           ),
         );
@@ -100,17 +101,17 @@ class MyDayView extends ConsumerWidget {
           // 用 MaterialLocalizations 而不是 intl 的 DateFormat：它跟着应用的
           // 语言走，也不需要额外的日期符号初始化。
           MaterialLocalizations.of(context).formatFullDate(today),
-          style: TextStyle(fontSize: DeckType.caption, color: DeckPalette.faint),
+          style: DeckText.caption(color: DeckPalette.faint),
         ),
-        const SizedBox(height: 2),
+        const SizedBox(height: DeckSpace.xxs),
         Text(
           context.s.myDaySummary(
             myDayAsync.valueOrNull?.overdue.length ?? 0,
             myDayAsync.valueOrNull?.today.length ?? 0,
           ),
-          style: TextStyle(fontSize: DeckType.body, color: DeckPalette.sub),
+          style: DeckText.body(color: DeckPalette.sub),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: DeckSpace.xl),
       ],
     );
 
@@ -136,7 +137,8 @@ class MyDayView extends ConsumerWidget {
           ),
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
+              padding: const EdgeInsets.fromLTRB(
+                  DeckSpace.xxl, DeckSpace.md, DeckSpace.xxl, 0),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [header, Expanded(child: body)],
@@ -152,21 +154,18 @@ class MyDayView extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(18, 16, 18, 4),
+          padding: const EdgeInsets.fromLTRB(
+              DeckSpace.xxl, DeckSpace.xxl, DeckSpace.xxl, DeckSpace.xs),
           child: Row(
             children: [
               Icon(Icons.wb_sunny_outlined,
                   size: 16, color: DeckPalette.accent),
-              const SizedBox(width: 8),
+              const SizedBox(width: DeckSpace.md),
               Text(
                 context.s.myDay,
-                style: TextStyle(
-                  fontSize: DeckType.title,
-                  fontWeight: FontWeight.w700,
-                  color: DeckPalette.text,
-                ),
+                style: DeckText.title(color: DeckPalette.text),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: DeckSpace.lg),
               Expanded(child: header),
               IconBtn(
                 icon: Icons.refresh,
@@ -198,21 +197,18 @@ class _GroupHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = danger ? DeckPalette.danger : DeckPalette.sub;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(2, 4, 2, 6),
+      padding: const EdgeInsets.only(
+          left: DeckSpace.xxs, right: DeckSpace.xxs, bottom: DeckSpace.sm),
       child: Row(
         children: [
           Text(
             title,
-            style: TextStyle(
-              fontSize: DeckType.caption,
-              fontWeight: FontWeight.w700,
-              color: color,
-            ),
+            style: DeckText.caption(color: color, weight: FontWeight.w700),
           ),
-          const SizedBox(width: 6),
+          const SizedBox(width: DeckSpace.sm),
           Text(
             '$count',
-            style: TextStyle(fontSize: DeckType.micro, color: DeckPalette.faint),
+            style: DeckText.micro(color: DeckPalette.faint),
           ),
         ],
       ),
@@ -230,80 +226,72 @@ class _MyDayRow extends ConsumerWidget {
     final card = item.card;
     final done = card.isDone;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
-      child: InkWell(
-        borderRadius: DeckRadius.smAll,
-        onTap: () =>
-            showCardDetail(context, board: item.board, card: card),
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(8, 8, 10, 8),
-          decoration: BoxDecoration(
-            color: DeckPalette.surface,
-            borderRadius: DeckRadius.smAll,
-            border: Border.all(color: DeckPalette.border.withOpacity(0.6)),
-          ),
-          child: Row(
-            children: [
-              IconBtn(
-                icon: done
-                    ? Icons.check_circle
-                    : Icons.radio_button_unchecked,
-                tooltip: done ? context.s.markUndone : context.s.markDone,
-                color: done ? DeckPalette.ok : DeckPalette.faint,
-                onTap: () => ref
-                    .read(deckActionsProvider)
-                    .setCardDone(item.board, card, !done),
-              ),
-              const SizedBox(width: 4),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // 标题整段换行显示：手机上多长都看得全，
-                    // 截断成一行反而逼人点进去确认是哪张卡。
-                    Text(
-                      card.title,
-                      style: TextStyle(
-                        fontSize: DeckType.body,
-                        color: done ? DeckPalette.faint : DeckPalette.text,
-                        decoration: done ? TextDecoration.lineThrough : null,
+      padding: const EdgeInsets.only(bottom: DeckSpace.xs),
+      // 统一用 DeckSurface：圆角、描边、高亮、点击都跟全站其它卡片一致，
+      // 不在这里自己拼 BoxDecoration。
+      child: DeckSurface(
+        radius: DeckRadius.md,
+        padding: const EdgeInsets.fromLTRB(
+            DeckSpace.md, DeckSpace.md, DeckSpace.lg, DeckSpace.md),
+        onTap: () => showCardDetail(context, board: item.board, card: card),
+        child: Row(
+          children: [
+            IconBtn(
+              icon: done ? Icons.check_circle : Icons.radio_button_unchecked,
+              tooltip: done ? context.s.markUndone : context.s.markDone,
+              color: done ? DeckPalette.ok : DeckPalette.faint,
+              onTap: () => ref
+                  .read(deckActionsProvider)
+                  .setCardDone(item.board, card, !done),
+            ),
+            const SizedBox(width: DeckSpace.xs),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // 标题整段换行显示：手机上多长都看得全，
+                  // 截断成一行反而逼人点进去确认是哪张卡。
+                  Text(
+                    card.title,
+                    style: DeckText.label(
+                      color: done ? DeckPalette.faint : DeckPalette.text,
+                      weight: FontWeight.w500,
+                      height: DeckType.line,
+                    ).copyWith(
+                      decoration: done ? TextDecoration.lineThrough : null,
+                    ),
+                  ),
+                  const SizedBox(height: DeckSpace.xxs),
+                  Row(
+                    children: [
+                      Container(
+                        width: 3,
+                        height: 10,
+                        decoration: BoxDecoration(
+                          color: item.board.uiColor,
+                          borderRadius: DeckRadius.xsAll,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 3),
-                    Row(
-                      children: [
-                        Container(
-                          width: 3,
-                          height: 10,
-                          decoration: BoxDecoration(
-                            color: item.board.uiColor,
-                            borderRadius: DeckRadius.xsAll,
-                          ),
+                      const SizedBox(width: DeckSpace.xs),
+                      Flexible(
+                        child: Text(
+                          '${item.board.title} · ${item.stack.title}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: DeckText.micro(color: DeckPalette.faint),
                         ),
-                        const SizedBox(width: 5),
-                        Flexible(
-                          child: Text(
-                            '${item.board.title} · ${item.stack.title}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: DeckType.micro,
-                              color: DeckPalette.faint,
-                            ),
-                          ),
-                        ),
-                        if (card.labels.isNotEmpty) ...[
-                          const SizedBox(width: 8),
-                          LabelDots(labels: card.labels, max: 3),
-                        ],
+                      ),
+                      if (card.labels.isNotEmpty) ...[
+                        const SizedBox(width: DeckSpace.md),
+                        LabelDots(labels: card.labels, max: 3),
                       ],
-                    ),
-                  ],
-                ),
+                    ],
+                  ),
+                ],
               ),
-              if (card.dueDate != null) DueChip(due: card.dueDate!, done: done),
-            ],
-          ),
+            ),
+            if (card.dueDate != null) DueChip(due: card.dueDate!, done: done),
+          ],
         ),
       ),
     );

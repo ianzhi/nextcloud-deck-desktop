@@ -84,4 +84,24 @@ void main() {
     expect(groupGap, greaterThan(insideGap + 8));
     expect(y('反馈与建议') - y('语言'), greaterThan(insideGap + 8));
   });
+
+  testWidgets('右侧摘要贴着箭头右对齐，不留大段空隙', (tester) async {
+    await pumpMe(tester);
+
+    final row = find
+        .ancestor(of: find.text('同步'), matching: find.byType(Row))
+        .first;
+    final chevron = find
+        .descendant(of: row, matching: find.byIcon(Icons.chevron_right))
+        .first;
+    final detail = find
+        .descendant(of: row, matching: find.textContaining('还没同步过'))
+        .first;
+
+    // 摘要右边缘离箭头左边缘只该差一个 4dp 间距。松约束下这块空隙会大到
+    // 半个行宽，文字就直接飘在标题后面，看上去跟左对齐一样。
+    final gap = tester.getTopLeft(chevron).dx - tester.getTopRight(detail).dx;
+    expect(gap, greaterThanOrEqualTo(0));
+    expect(gap, lessThanOrEqualTo(8));
+  });
 }

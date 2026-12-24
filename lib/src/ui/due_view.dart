@@ -181,75 +181,67 @@ class _DueRow extends ConsumerWidget {
     final card = item.card;
     final done = card.isDone;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
-      child: InkWell(
+      padding: const EdgeInsets.only(bottom: DeckSpace.xs),
+      // 与「我的一天」同一套行：DeckSurface 圆角 + 令牌间距。
+      child: DeckSurface(
+        radius: DeckRadius.md,
+        padding: const EdgeInsets.fromLTRB(
+            DeckSpace.md, DeckSpace.md, DeckSpace.lg, DeckSpace.md),
         onTap: () => showCardDetail(context, board: board, card: card),
-        borderRadius: DeckRadius.smAll,
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
-          decoration: BoxDecoration(
-            color: DeckPalette.surface,
-            borderRadius: DeckRadius.smAll,
-            border: Border.all(color: DeckPalette.border.withOpacity(0.6)),
-          ),
-          child: Row(
-            children: [
-              Icon(
-                done
-                    ? Icons.check_circle_outline
-                    : Icons.radio_button_unchecked,
-                size: 14,
-                color: done ? DeckPalette.ok : DeckPalette.faint,
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // 标题完整换行，不按一行截断。
-                    Text(
-                      card.title,
-                      style: TextStyle(
-                        fontSize: DeckType.body,
-                        color: done ? DeckPalette.faint : DeckPalette.text,
-                        decoration: done ? TextDecoration.lineThrough : null,
+        child: Row(
+          children: [
+            Icon(
+              done ? Icons.check_circle_outline : Icons.radio_button_unchecked,
+              size: 14,
+              color: done ? DeckPalette.ok : DeckPalette.faint,
+            ),
+            const SizedBox(width: DeckSpace.xs),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // 标题完整换行，不按一行截断。
+                  Text(
+                    card.title,
+                    style: DeckText.label(
+                      color: done ? DeckPalette.faint : DeckPalette.text,
+                      weight: FontWeight.w500,
+                      height: DeckType.line,
+                    ).copyWith(
+                      decoration: done ? TextDecoration.lineThrough : null,
+                    ),
+                  ),
+                  const SizedBox(height: DeckSpace.xxs),
+                  Row(
+                    children: [
+                      Container(
+                        width: 3,
+                        height: 10,
+                        decoration: BoxDecoration(
+                          color: board.uiColor,
+                          borderRadius: DeckRadius.xsAll,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 3),
-                    Row(
-                      children: [
-                        Container(
-                          width: 3,
-                          height: 10,
-                          decoration: BoxDecoration(
-                            color: board.uiColor,
-                            borderRadius: DeckRadius.xsAll,
-                          ),
+                      const SizedBox(width: DeckSpace.xs),
+                      Flexible(
+                        child: Text(
+                          item.stack.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: DeckText.micro(color: DeckPalette.faint),
                         ),
-                        const SizedBox(width: 5),
-                        Flexible(
-                          child: Text(
-                            item.stack.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: DeckType.micro,
-                              color: DeckPalette.faint,
-                            ),
-                          ),
-                        ),
-                        if (card.labels.isNotEmpty) ...[
-                          const SizedBox(width: 8),
-                          LabelDots(labels: card.labels, max: 3),
-                        ],
+                      ),
+                      if (card.labels.isNotEmpty) ...[
+                        const SizedBox(width: DeckSpace.md),
+                        LabelDots(labels: card.labels, max: 3),
                       ],
-                    ),
-                  ],
-                ),
+                    ],
+                  ),
+                ],
               ),
-              if (card.dueDate != null) DueChip(due: card.dueDate!, done: done),
-            ],
-          ),
+            ),
+            if (card.dueDate != null) DueChip(due: card.dueDate!, done: done),
+          ],
         ),
       ),
     );

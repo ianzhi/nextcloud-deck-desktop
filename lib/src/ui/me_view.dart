@@ -62,8 +62,7 @@ class MeView extends ConsumerWidget {
       DeckThemeMode.dark => context.s.themeDark,
     };
     // 通知这一格的副标题：一眼看到「提醒 + 提示样式」的现状。
-    final badgeLabel = switch (
-        settings?.badgeStyle ?? DeckBadgeStyle.number) {
+    final badgeLabel = switch (settings?.badgeStyle ?? DeckBadgeStyle.number) {
       DeckBadgeStyle.number => context.s.badgeStyleNumber,
       DeckBadgeStyle.dot => context.s.badgeStyleDot,
       DeckBadgeStyle.none => context.s.badgeStyleNone,
@@ -201,7 +200,8 @@ class _AccountHeader extends StatelessWidget {
     final current = account;
     return DeckSurface(
       radius: DeckRadius.lg,
-      padding: const EdgeInsets.fromLTRB(14, 14, 10, 14),
+      padding: const EdgeInsets.fromLTRB(
+          DeckSpace.xxl, DeckSpace.xxl, DeckSpace.xl, DeckSpace.xxl),
       onTap: () => Navigator.of(context).push<void>(MaterialPageRoute(
         builder: (_) => const MeAccountsPage(),
       )),
@@ -211,7 +211,7 @@ class _AccountHeader extends StatelessWidget {
             AccountAvatar(account: current, size: 42)
           else
             Icon(Icons.cloud_off_outlined, size: 22, color: DeckPalette.faint),
-          const SizedBox(width: 12),
+          const SizedBox(width: DeckSpace.xl),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -221,19 +221,15 @@ class _AccountHeader extends StatelessWidget {
                   current?.label ?? context.s.notConnected,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: DeckType.title,
-                    fontWeight: FontWeight.w600,
-                    color: DeckPalette.text,
-                  ),
+                  style: DeckText.title(color: DeckPalette.text)
+                      .copyWith(fontWeight: FontWeight.w600),
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: DeckSpace.xxs),
                 Text(
                   current == null ? context.s.tapToConnect : current.host,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                      fontSize: DeckType.caption, color: DeckPalette.faint),
+                  style: DeckText.caption(color: DeckPalette.faint),
                 ),
               ],
             ),
@@ -301,11 +297,12 @@ class _MeCell extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 14, 10, 14),
+        padding: const EdgeInsets.fromLTRB(
+            DeckSpace.xxl, DeckSpace.xxl, DeckSpace.xl, DeckSpace.xxl),
         child: Row(
           children: [
             Icon(icon, size: 18, color: DeckPalette.sub),
-            const SizedBox(width: 12),
+            const SizedBox(width: DeckSpace.xl),
             // 标题优先：英文界面里右侧摘要比标题还长，不限制它会把标题挤成
             // 「Not…」。标题能换到两行，摘要最多占三成宽。
             Expanded(
@@ -313,26 +310,29 @@ class _MeCell extends StatelessWidget {
               child: Text(
                 title,
                 maxLines: 2,
-                style: TextStyle(
-                    fontSize: DeckType.label, color: DeckPalette.text),
+                style: DeckText.label(color: DeckPalette.text),
               ),
             ),
             if (detail != null) ...[
-              const SizedBox(width: 10),
-              Flexible(
+              const SizedBox(width: DeckSpace.lg),
+              // 右侧摘要必须贴着箭头右对齐：只写 textAlign 不够——
+              // 松约束下 Text 的盒子就是文字本身宽度，文字会飘在标题后面。
+              Expanded(
                 flex: 2,
-                child: Text(
-                  detail!,
-                  maxLines: 1,
-                  textAlign: TextAlign.end,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                      fontSize: DeckType.caption, color: DeckPalette.faint),
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    detail!,
+                    maxLines: 1,
+                    textAlign: TextAlign.end,
+                    overflow: TextOverflow.ellipsis,
+                    style: DeckText.caption(color: DeckPalette.faint),
+                  ),
                 ),
               ),
             ],
             if (chevron || external) ...[
-              const SizedBox(width: 4),
+              const SizedBox(width: DeckSpace.xs),
               Icon(
                 external ? Icons.open_in_new : Icons.chevron_right,
                 size: external ? 15 : 18,
@@ -832,7 +832,8 @@ class _MeDonatePageState extends State<MeDonatePage> {
               Text(
                 context.s.donateHint,
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: DeckType.caption, color: DeckPalette.sub),
+                style: TextStyle(
+                    fontSize: DeckType.caption, color: DeckPalette.sub),
               ),
               const SizedBox(height: 18),
               // 二维码要留白才扫得动，所以外框浅底、不裁圆角。
@@ -862,7 +863,8 @@ class _MeDonatePageState extends State<MeDonatePage> {
               Text(
                 context.s.donateFooter,
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: DeckType.micro, color: DeckPalette.faint),
+                style: TextStyle(
+                    fontSize: DeckType.micro, color: DeckPalette.faint),
               ),
             ],
           ),
