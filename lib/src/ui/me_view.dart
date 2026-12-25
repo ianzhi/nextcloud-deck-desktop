@@ -199,7 +199,8 @@ class MeView extends ConsumerWidget {
 
   static String _syncDetail(BuildContext context, SyncState sync) {
     if (sync.syncing) return context.s.syncing;
-    if (sync.offline) return context.s.offlineShowingCache;
+    final banner = sync.banner(context.s);
+    if (banner != null) return banner;
     if (sync.pending > 0) return context.s.pendingSync(sync.pending);
     final last = sync.lastSyncedAt;
     if (last == null) return context.s.syncNever;
@@ -606,9 +607,11 @@ class MeSyncPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final sync = ref.watch(syncControllerProvider);
     final last = sync.lastSyncedAt;
+    final banner = sync.banner(context.s);
+    final degraded = sync.offline || sync.serverDown;
     final parts = <String>[
       if (sync.syncing) context.s.syncing,
-      if (sync.offline) context.s.offlineShowingCache,
+      if (banner != null) banner,
       if (!sync.syncing)
         last == null
             ? context.s.syncNever
@@ -626,9 +629,9 @@ class MeSyncPage extends ConsumerWidget {
               Row(
                 children: [
                   Icon(
-                    sync.offline ? Icons.cloud_off_outlined : Icons.sync,
+                    degraded ? Icons.cloud_off_outlined : Icons.sync,
                     size: 16,
-                    color: sync.offline ? DeckPalette.warn : DeckPalette.sub,
+                    color: degraded ? DeckPalette.warn : DeckPalette.sub,
                   ),
                   const SizedBox(width: 8),
                   Expanded(

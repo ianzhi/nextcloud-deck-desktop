@@ -86,6 +86,11 @@ class EnStrings extends DeckStrings {
       '$stacks ${stacks == 1 ? 'column' : 'columns'} · $cards ${cards == 1 ? 'card' : 'cards'}';
   @override
   String get offlineShowingCache => 'Offline · showing local cache';
+
+  @override
+  String serverUnavailableShowingCache(int? status) => status == null
+      ? 'Server unavailable · showing local cache'
+      : 'Server unavailable ($status) · showing local cache';
   @override
   String lastSync(String ago) => 'Synced $ago';
   @override

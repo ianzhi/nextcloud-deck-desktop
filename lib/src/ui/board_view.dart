@@ -499,9 +499,11 @@ class _SyncBar extends ConsumerWidget {
     if (!sync.needsAttention && !sync.syncing) return const SizedBox.shrink();
 
     final last = sync.lastSyncedAt;
+    final degraded = sync.offline || sync.serverDown;
+    final banner = sync.banner(DeckStrings.current);
     final parts = <String>[
       if (sync.syncing) DeckStrings.current.syncing,
-      if (sync.offline) DeckStrings.current.offlineShowingCache,
+      if (banner != null) banner,
       if (last != null && !sync.syncing)
         DeckStrings.current.lastSync(_ago(last)),
       if (sync.pending > 0) DeckStrings.current.pendingSync(sync.pending),
@@ -510,16 +512,17 @@ class _SyncBar extends ConsumerWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(14, 5, 8, 5),
-      color:
-          (sync.offline ? DeckPalette.warn : DeckPalette.sub).withOpacity(0.10),
+      color: (degraded ? DeckPalette.warn : DeckPalette.sub).withOpacity(0.10),
       child: Row(
         children: [
           Icon(
             sync.offline
                 ? Icons.cloud_off_outlined
-                : Icons.sync_problem_outlined,
+                : degraded
+                    ? Icons.dns_outlined
+                    : Icons.sync_problem_outlined,
             size: 13,
-            color: sync.offline ? DeckPalette.warn : DeckPalette.sub,
+            color: degraded ? DeckPalette.warn : DeckPalette.sub,
           ),
           const SizedBox(width: 6),
           Expanded(

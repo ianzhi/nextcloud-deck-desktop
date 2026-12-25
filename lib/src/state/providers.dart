@@ -434,6 +434,7 @@ final localStoreProvider = Provider<LocalStore?>((ref) {
 class SyncState {
   const SyncState({
     this.offline = false,
+    this.serverStatus,
     this.lastSyncedAt,
     this.pending = 0,
     this.flushing = false,
@@ -441,6 +442,14 @@ class SyncState {
   });
 
   final bool offline;
+
+  /// 最近一次读请求收到的 5xx（网关 502、后端 503…）。null 表示服务器正常。
+  ///
+  /// 和 [offline] 分开：网是通的，只是服务器自己答不上来。这种情况下页面
+  /// 一样继续用本地缓存，但提示要写清「服务器不可用」，否则用户会去折腾网络。
+  final int? serverStatus;
+
+  bool get serverDown => serverStatus != null;
   final DateTime? lastSyncedAt;
   final int pending;
   final bool flushing;
@@ -448,10 +457,19 @@ class SyncState {
   /// 手动强制同步正在进行：界面据此转圈，并挡住重复点击。
   final bool syncing;
 
-  bool get needsAttention => offline || pending > 0;
+  bool get needsAttention => offline || serverDown || pending > 0;
+
+  /// 同步条上要显示的那句话；正常时返回 null。
+  String? banner(DeckStrings s) {
+    if (serverDown) return s.serverUnavailableShowingCache(serverStatus);
+    if (offline) return s.offlineShowingCache;
+    return null;
+  }
 
   SyncState copyWith({
     bool? offline,
+    int? serverStatus,
+    bool clearServerStatus = false,
     DateTime? lastSyncedAt,
     int? pending,
     bool? flushing,
@@ -459,6 +477,8 @@ class SyncState {
   }) =>
       SyncState(
         offline: offline ?? this.offline,
+        serverStatus:
+            clearServerStatus ? null : (serverStatus ?? this.serverStatus),
         lastSyncedAt: lastSyncedAt ?? this.lastSyncedAt,
         pending: pending ?? this.pending,
         flushing: flushing ?? this.flushing,
@@ -513,15 +533,31 @@ class SyncController extends StateNotifier<SyncState> {
   }
 
   void markOnline() {
-    if (!state.offline) return;
-    state = state.copyWith(offline: false);
+    if (!state.offline && !state.serverDown) return;
+    state = state.copyWith(offline: false, clearServerStatus: true);
   }
 
   void markOffline() {
     if (!mounted) return;
-    if (!state.offline) state = state.copyWith(offline: true);
+    if (!state.offline) {
+      state = state.copyWith(offline: true, clearServerStatus: true);
+    }
     if (state.pending > 0) _scheduleRetry();
   }
+
+  /// 服务器/网关回了 5xx：不是断网，但这次拿不到新数据。
+  ///
+  /// 不当成离线，否则界面会说「离线」误导用户；也不清排队（网络是通的，
+  /// 恢复后立刻能推）。只把状态码挂出来，页面自己决定退回缓存还是报错。
+  void markServerDown(int status) {
+    if (!mounted) return;
+    if (state.serverStatus == status && !state.offline) return;
+    state = state.copyWith(offline: false, serverStatus: status);
+  }
+
+  /// 这个异常是否只是「服务器暂时答不上来」，读不到新数据就该退回缓存。
+  static bool isServerDown(Object e) =>
+      e is DeckException && e.isServerUnavailable;
 
   Future<void> setPending(int count) async {
     if (mounted) state = state.copyWith(pending: count);
@@ -766,8 +802,12 @@ final boardsProvider = StreamProvider<List<DeckBoard>>((ref) async* {
     sync.markOffline();
     if (cached == null || cached.boards.isEmpty) rethrow;
     // 有缓存就继续用缓存的，不要给用户一个红色错误页。
-  } on DeckException {
-    rethrow;
+  } on DeckException catch (e) {
+    // 网关 502 / 后端 503 也一样：网是通的，只是对面答不上来。
+    // 手里有缓存就照常显示，只在同步条上说明「服务器不可用」。
+    if (!e.isServerUnavailable) rethrow;
+    sync.markServerDown(e.statusCode!);
+    if (cached == null || cached.boards.isEmpty) rethrow;
   }
 });
 
@@ -853,6 +893,10 @@ final boardProvider = StreamProvider<DeckBoard?>((ref) async* {
   } on DeckOfflineException {
     sync.markOffline();
     if (cached == null) rethrow;
+  } on DeckException catch (e) {
+    if (!e.isServerUnavailable) rethrow;
+    sync.markServerDown(e.statusCode!);
+    if (cached == null) rethrow;
   }
 });
 
@@ -908,6 +952,10 @@ final commentsProvider =
   } on DeckOfflineException {
     sync.markOffline();
     if (initial.isEmpty) yield const [];
+  } on DeckException catch (e) {
+    if (!e.isServerUnavailable) rethrow;
+    sync.markServerDown(e.statusCode!);
+    if (initial.isEmpty) yield const [];
   }
 });
 
@@ -918,9 +966,16 @@ final archivedStacksProvider =
     FutureProvider.family<List<DeckStack>, int>((ref, boardId) async {
   final client = ref.watch(deckClientProvider);
   if (client == null) return const [];
-  final stacks = await client.fetchArchivedStacks(boardId);
-  ref.read(syncControllerProvider.notifier).markOnline();
-  return stacks;
+  final sync = ref.read(syncControllerProvider.notifier);
+  try {
+    final stacks = await client.fetchArchivedStacks(boardId);
+    sync.markOnline();
+    return stacks;
+  } on DeckException catch (e) {
+    if (!e.isServerUnavailable) rethrow;
+    sync.markServerDown(e.statusCode!);
+    return const [];
+  }
 });
 
 /// 附件区是否显示已删除（软删）的附件。按卡片分开记，切换卡片不串。
@@ -953,6 +1008,10 @@ final attachmentsProvider =
   } on DeckOfflineException {
     ref.read(syncControllerProvider.notifier).markOffline();
     rethrow;
+  } on DeckException catch (e) {
+    if (!e.isServerUnavailable) rethrow;
+    ref.read(syncControllerProvider.notifier).markServerDown(e.statusCode!);
+    rethrow;
   }
 });
 
@@ -981,6 +1040,10 @@ final activityProvider = FutureProvider<List<DeckActivity>>((ref) async {
     return items;
   } on DeckOfflineException {
     ref.read(syncControllerProvider.notifier).markOffline();
+    rethrow;
+  } on DeckException catch (e) {
+    if (!e.isServerUnavailable) rethrow;
+    ref.read(syncControllerProvider.notifier).markServerDown(e.statusCode!);
     rethrow;
   }
 });

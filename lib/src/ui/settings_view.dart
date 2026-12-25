@@ -976,9 +976,10 @@ class _SyncSection extends ConsumerWidget {
     final sync = ref.watch(syncControllerProvider);
     final last = sync.lastSyncedAt;
 
+    final banner = sync.banner(context.s);
     final status = <String>[
       if (sync.syncing) context.s.syncing,
-      if (sync.offline) context.s.offlineShowingCache,
+      if (banner != null) banner,
       if (last != null && !sync.syncing) context.s.lastSync(_ago(last)),
       if (sync.pending > 0) context.s.pendingSync(sync.pending),
     ];

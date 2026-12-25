@@ -77,6 +77,10 @@ class ZhStrings extends DeckStrings {
   String columnsAndCards(int stacks, int cards) => '$stacks 列 · $cards 张卡片';
   @override
   String get offlineShowingCache => '离线 · 显示本地缓存';
+
+  @override
+  String serverUnavailableShowingCache(int? status) =>
+      status == null ? '服务器不可用 · 显示本地缓存' : '服务器不可用（$status）· 显示本地缓存';
   @override
   String lastSync(String ago) => '上次同步 $ago';
   @override

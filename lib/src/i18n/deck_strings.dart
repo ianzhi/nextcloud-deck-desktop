@@ -69,6 +69,9 @@ abstract class DeckStrings {
   // ---------------------------------------------------------------- 看板
   String columnsAndCards(int stacks, int cards);
   String get offlineShowingCache;
+
+  /// 网是通的，但服务器/网关答不上来（5xx）；页面继续用本地缓存。
+  String serverUnavailableShowingCache(int? status);
   String lastSync(String ago);
   String get syncNow;
 

@@ -71,6 +71,12 @@ class DeckException implements Exception {
   final String message;
   final int? statusCode;
 
+  /// 5xx：服务器自己出问题（网关 502、后端 503/504 都算）。
+  ///
+  /// 和断网区分开：网络是通的，只是对面答不上来。读操作照样退回本地缓存，
+  /// 但用户要知道「不是你的网，是对面挂了」。
+  bool get isServerUnavailable => (statusCode ?? 0) >= 500;
+
   @override
   String toString() => message;
 }
