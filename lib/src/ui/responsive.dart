@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Ian Zhi
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 断点：宽度小于它按手机/竖屏平板处理——底部标签栏、抽屉式看板列表、
 /// 整页卡片详情、更宽的点按热区。

@@ -3,7 +3,7 @@
 
 import 'package:flutter/foundation.dart'
     show LicenseEntry, LicenseEntryWithLineBreaks;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:flutter_nc_deck/src/core/third_party.dart';
@@ -42,6 +42,8 @@ void main() {
     for (final name in [
       'dio',
       'flutter_riverpod',
+      'material_ui',
+      'cupertino_ui',
       'shared_preferences',
       'sqflite',
       'tray_manager',
@@ -61,7 +63,8 @@ void main() {
       expect(names, isNot(contains(name)), reason: name);
     }
 
-    expect(thirdPartyPackages.length, 17);
+    // 3.50 起 material_ui / cupertino_ui 变成直接依赖，所以是 19 个。
+    expect(thirdPartyPackages.length, 19);
   });
 
   testWidgets('第三方组件列表显示名字、版本和协议', (tester) async {

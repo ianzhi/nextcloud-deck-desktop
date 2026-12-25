@@ -5,7 +5,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_nc_deck/src/core/config.dart';
 import 'package:flutter_nc_deck/src/core/deck_client.dart';
 import 'package:flutter_nc_deck/src/i18n/deck_strings.dart';
@@ -19,10 +19,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// 「关于」页要能看出服务端跑的是哪版 Nextcloud、哪版 Deck；
 /// 拿不到就如实写「未获取」，不猜。
 class _FakeAdapter implements HttpClientAdapter {
-  _FakeAdapter(this.body, {this.status = 200});
+  _FakeAdapter(this.body);
 
   final Object body;
-  final int status;
   final List<RequestOptions> seen = [];
 
   @override

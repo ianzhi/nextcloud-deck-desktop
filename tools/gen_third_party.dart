@@ -38,7 +38,9 @@ void main(List<String> args) {
     if (data['source'] != 'hosted') continue;
 
     final version = (data['version'] as String).replaceAll('"', '');
-    final dir = Directory('${cache.path}/hosted/pub.dev/$name-$version');
+    // 包的落地目录跟着 pub 源走（pub.dev / pub.flutter-io.cn / 其它镜像），
+    // 所以别写死 pub.dev，挨个 hosted/* 找一遍。
+    final dir = _hostedDir(cache, '$name-$version');
     final pubspec = File('${dir.path}/pubspec.yaml');
     String? url;
     var license = '';
@@ -109,6 +111,19 @@ Directory _pubCache() {
   if (fromEnv != null && fromEnv.isNotEmpty) return Directory(fromEnv);
   final home = Platform.environment['HOME'] ?? '';
   return Directory('$home/.pub-cache');
+}
+
+/// 在 pub 缓存的各个 hosted 源目录里找某个包的实际落地目录。
+/// 找不到时返回一个不存在的路径，调用方据此留空 url/协议。
+Directory _hostedDir(Directory cache, String nameVersion) {
+  final hosted = Directory('${cache.path}/hosted');
+  if (hosted.existsSync()) {
+    for (final source in hosted.listSync().whereType<Directory>()) {
+      final candidate = Directory('${source.path}/$nameVersion');
+      if (candidate.existsSync()) return candidate;
+    }
+  }
+  return Directory('${cache.path}/hosted/pub.dev/$nameVersion');
 }
 
 String? _firstUrl(Map yaml) {

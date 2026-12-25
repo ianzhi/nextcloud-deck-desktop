@@ -3,7 +3,7 @@
 
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_nc_deck/src/core/config.dart';
 import 'package:flutter_nc_deck/src/state/providers.dart';
 import 'package:flutter_nc_deck/src/ui/notifications_settings_page.dart';

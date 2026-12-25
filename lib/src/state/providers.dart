@@ -343,7 +343,7 @@ final myDayBoardsProvider = FutureProvider<List<DeckBoard>>((ref) async {
       boards = await client.fetchBoards();
     } on DeckNotModified {
       final cached = await store?.readBoards();
-      if (cached == null || cached.boards.isEmpty) return fromCache();
+      if (cached == null || cached.boards.isEmpty) return await fromCache();
       boards = cached.boards;
     }
     final active = boards.where((b) => !b.archived).toList();
@@ -356,7 +356,7 @@ final myDayBoardsProvider = FutureProvider<List<DeckBoard>>((ref) async {
     }));
     final loaded = details.whereType<DeckBoard>().toList();
     if (loaded.isNotEmpty) return loaded;
-    return fromCache();
+    return await fromCache();
   } catch (_) {
     return fromCache();
   }

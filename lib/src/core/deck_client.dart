@@ -1040,8 +1040,7 @@ class DeckClient {
       final data = await _get('/boards/import/getSystems');
       return _asList(data).map((e) => '${e ?? ''}'.trim()).where((e) => e.isNotEmpty).toList();
     } on DeckException {
-      return const [];
-    } on DeckOfflineException {
+      // DeckOfflineException 是 DeckException 的子类，断网也走这一条。
       return const [];
     }
   }

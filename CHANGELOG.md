@@ -2,6 +2,30 @@
 
 格式按 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号按语义化版本。
 
+## [0.4.12] - 2026-12-26
+
+### 新增
+
+- 无（界面与 0.4.11 完全一致）
+
+### 修复
+
+- 无
+
+### 工程
+
+- 按 Flutter 3.50 的方向把 Material / Cupertino 从 SDK 包切到独立包
+  `material_ui` / `cupertino_ui`：70 个文件换成新 import，
+  Material、Cupertino 的本地化 delegate 也跟着换成独立包里的实现
+  （`GlobalWidgetsLocalizations` 仍在 SDK 的 flutter_localizations）
+- 分析器 info 从 179 条降到 102 条，0 error / 0 warning，
+  之前的 68 条 material 弃用提示全部消失
+- 「关于 → 第三方组件」清单按新依赖重新生成（多了 material_ui、cupertino_ui，
+  共 19 个），生成脚本改成按实际 pub 缓存目录找包，
+  走镜像源时也能正确读到仓库地址和协议
+- 顺手清掉 6 条测试与代码里的小问题（重复的 catch 分支、try 里漏 await、
+  测试里没用的 import 和参数）
+
 ## [0.4.11] - 2026-12-26
 
 ### 新增

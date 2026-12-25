@@ -36,9 +36,15 @@ const List<ThirdPartyPackage> thirdPartyPackages = [
   ),
   ThirdPartyPackage(
     name: 'cupertino_icons',
-    version: '1.0.8',
+    version: '1.0.9',
     license: 'MIT',
     url: 'https://github.com/flutter/packages/tree/main/third_party/packages/cupertino_icons',
+  ),
+  ThirdPartyPackage(
+    name: 'cupertino_ui',
+    version: '1.1.8',
+    license: 'BSD-3-Clause',
+    url: 'https://github.com/flutter/packages/tree/main/packages/cupertino_ui',
   ),
   ThirdPartyPackage(
     name: 'dio',
@@ -48,7 +54,7 @@ const List<ThirdPartyPackage> thirdPartyPackages = [
   ),
   ThirdPartyPackage(
     name: 'file_picker',
-    version: '8.3.2',
+    version: '8.3.7',
     license: 'MIT',
     url: 'https://github.com/miguelpruivo/flutter_file_picker',
   ),
@@ -66,31 +72,37 @@ const List<ThirdPartyPackage> thirdPartyPackages = [
   ),
   ThirdPartyPackage(
     name: 'intl',
-    version: '0.19.0',
+    version: '0.20.3',
     license: 'BSD-3-Clause',
     url: 'https://github.com/dart-lang/i18n/tree/main/pkgs/intl',
   ),
   ThirdPartyPackage(
+    name: 'material_ui',
+    version: '1.14.0',
+    license: 'BSD-3-Clause',
+    url: 'https://github.com/flutter/packages/tree/main/packages/material_ui',
+  ),
+  ThirdPartyPackage(
     name: 'path_provider',
-    version: '2.1.5',
+    version: '2.1.7',
     license: 'BSD-3-Clause',
     url: 'https://github.com/flutter/packages/tree/main/packages/path_provider/path_provider',
   ),
   ThirdPartyPackage(
     name: 'shared_preferences',
-    version: '2.3.3',
+    version: '2.5.6',
     license: 'BSD-3-Clause',
     url: 'https://github.com/flutter/packages/tree/main/packages/shared_preferences/shared_preferences',
   ),
   ThirdPartyPackage(
     name: 'sqflite',
-    version: '2.3.3+1',
+    version: '2.4.8',
     license: 'BSD-2-Clause',
     url: 'https://github.com/tekartik/sqflite/tree/master/sqflite',
   ),
   ThirdPartyPackage(
     name: 'sqflite_common_ffi',
-    version: '2.3.3',
+    version: '2.4.8',
     license: 'BSD-2-Clause',
     url: 'https://github.com/tekartik/sqflite/tree/master/sqflite_common_ffi',
   ),
@@ -108,7 +120,7 @@ const List<ThirdPartyPackage> thirdPartyPackages = [
   ),
   ThirdPartyPackage(
     name: 'url_launcher',
-    version: '6.3.1',
+    version: '6.3.3',
     license: 'BSD-3-Clause',
     url: 'https://github.com/flutter/packages/tree/main/packages/url_launcher/url_launcher',
   ),
@@ -126,7 +138,7 @@ const List<ThirdPartyPackage> thirdPartyPackages = [
   ),
   ThirdPartyPackage(
     name: 'xml',
-    version: '6.5.0',
+    version: '6.6.1',
     license: 'MIT',
     url: 'https://github.com/renggli/dart-xml',
   ),

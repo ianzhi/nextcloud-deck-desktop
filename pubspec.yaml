@@ -1,7 +1,7 @@
 name: flutter_nc_deck
 description: "Nextcloud Deck 第三方客户端：离线可用、拖动排序、浏览器一键授权。支持 macOS、Windows、Linux 与 Android，计划覆盖 iOS。"
 publish_to: 'none'
-version: 0.4.11+28
+version: 0.4.12+29
 
 environment:
   sdk: '>=3.4.1 <4.0.0'
@@ -9,6 +9,13 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  # Material / Cupertino 已从 SDK 拆成独立包（3.50 起包内的
+  # package:flutter/material.dart 被标记弃用），这里跟官方模板一样直接用独立包。
+  material_ui: ^1.14.0
+  cupertino_ui: ^1.1.8
+  # GlobalWidgetsLocalizations 仍留在 SDK 的 flutter_localizations 里
+  # （material_ui 自己也是从这儿拿的），material/cupertino 的 delegate 已经
+  # 搬到上面两个独立包。
   flutter_localizations:
     sdk: flutter
   cupertino_icons: ^1.0.6

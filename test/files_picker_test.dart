@@ -4,7 +4,7 @@
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_nc_deck/src/core/nextcloud_files.dart';
 import 'package:flutter_nc_deck/src/i18n/strings_zh.dart';
 import 'package:flutter_nc_deck/src/i18n/strings_scope.dart';
