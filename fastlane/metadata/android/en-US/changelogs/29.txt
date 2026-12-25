@@ -1,0 +1,2 @@
+- Followed Flutter 3.50's decoupled Material / Cupertino packages; UI is identical to 0.4.11
+- About > Third-party components now lists material_ui and cupertino_ui (19 total)

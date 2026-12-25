@@ -1,0 +1,2 @@
+- 跟随 Flutter 3.50 的 Material / Cupertino 拆包改造，界面与 0.4.11 完全相同
+- 「关于 → 第三方组件」补上 material_ui、cupertino_ui，共 19 个组件
