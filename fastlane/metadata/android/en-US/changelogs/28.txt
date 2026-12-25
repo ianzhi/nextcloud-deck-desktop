@@ -1,0 +1,2 @@
+- Under-the-hood upgrade to Flutter 3.50 and a newer Android toolchain; UI is unchanged from 0.4.10
+- Note: minimum Android is now 7.0 (API 24). On Android 5.x/6.x please stay on 0.4.10
