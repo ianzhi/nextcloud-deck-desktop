@@ -261,7 +261,7 @@ class _BadgeStylePicker extends StatelessWidget {
                   label: _label(context, style),
                   child: Material(
                     color: style == value
-                        ? DeckPalette.accent.withOpacity(0.14)
+                        ? DeckPalette.accent.withValues(alpha: 0.14)
                         : Colors.transparent,
                     borderRadius: DeckRadius.smAll,
                     child: InkWell(

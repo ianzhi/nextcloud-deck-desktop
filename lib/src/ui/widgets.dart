@@ -22,7 +22,7 @@ class ErrorBanner extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
-      color: DeckPalette.danger.withOpacity(0.14),
+      color: DeckPalette.danger.withValues(alpha: 0.14),
       child: Row(
         children: [
           Icon(Icons.error_outline, size: 15, color: DeckPalette.danger),
@@ -108,7 +108,7 @@ class DueChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.14),
+        color: color.withValues(alpha: 0.14),
         borderRadius: DeckRadius.xsAll,
       ),
       child: Row(
@@ -137,7 +137,7 @@ class DoneChip extends StatelessWidget {
     final chip = Container(
       padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.14),
+        color: color.withValues(alpha: 0.14),
         borderRadius: DeckRadius.xsAll,
       ),
       child: Row(
@@ -180,9 +180,9 @@ class LabelDots extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
               decoration: BoxDecoration(
-                color: label.uiColor.withOpacity(0.18),
+                color: label.uiColor.withValues(alpha: 0.18),
                 borderRadius: DeckRadius.xsAll,
-                border: Border.all(color: label.uiColor.withOpacity(0.55)),
+                border: Border.all(color: label.uiColor.withValues(alpha: 0.55)),
               ),
               child: Text(
                 label.title,

@@ -9,7 +9,6 @@ import '../i18n/strings_scope.dart';
 import '../state/providers.dart';
 import 'card_detail.dart';
 import 'design/components.dart';
-import 'design/tokens.dart';
 import 'theme.dart';
 import 'widgets.dart';
 

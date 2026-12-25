@@ -347,7 +347,7 @@ class AddAccountBlock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DeckSurface(
-      color: DeckPalette.surface.withOpacity(0.6),
+      color: DeckPalette.surface.withValues(alpha: 0.6),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -426,7 +426,7 @@ class _WaitingRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return DeckSurface(
       padding: const EdgeInsets.fromLTRB(10, 8, 8, 4),
-      borderColor: DeckPalette.accent.withOpacity(0.35),
+      borderColor: DeckPalette.accent.withValues(alpha: 0.35),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -510,7 +510,7 @@ class _SegmentedChoice<T> extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     decoration: BoxDecoration(
                       color: item == value
-                          ? DeckPalette.accent.withOpacity(0.16)
+                          ? DeckPalette.accent.withValues(alpha: 0.16)
                           : Colors.transparent,
                       borderRadius: DeckRadius.smAll,
                     ),
@@ -632,7 +632,7 @@ class TextSizePicker extends StatelessWidget {
                         height: 38,
                         decoration: BoxDecoration(
                           color: size == value
-                              ? DeckPalette.accent.withOpacity(0.16)
+                              ? DeckPalette.accent.withValues(alpha: 0.16)
                               : Colors.transparent,
                           borderRadius: DeckRadius.smAll,
                         ),
@@ -761,7 +761,7 @@ class AccentPicker extends StatelessWidget {
                                   Icons.check,
                                   size: 15,
                                   color: DeckPalette.isDark
-                                      ? Colors.black.withOpacity(0.55)
+                                      ? Colors.black.withValues(alpha: 0.55)
                                       : Colors.white,
                                 )
                               : null,

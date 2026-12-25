@@ -122,7 +122,7 @@ class _SidebarDrawerOverlay extends ConsumerWidget {
                       ref.read(sidebarDrawerProvider.notifier).state = false,
                   // 遮罩本身要能吃到点击，不然点空白处收不起抽屉。
                   behavior: HitTestBehavior.opaque,
-                  child: ColoredBox(color: Colors.black.withOpacity(0.5)),
+                  child: ColoredBox(color: Colors.black.withValues(alpha: 0.5)),
                 ),
               ),
             ),
@@ -370,7 +370,7 @@ class DeckShell extends ConsumerWidget {
               // Android / iOS 的返回键：先收抽屉，再退「我的」，最后交给系统退出。
               child: PopScope(
                 canPop: !drawerOpen && view == PanelView.board,
-                onPopInvoked: (didPop) {
+                onPopInvokedWithResult: (didPop, result) {
                   if (didPop) return;
                   if (drawerOpen) {
                     ref.read(sidebarDrawerProvider.notifier).state = false;

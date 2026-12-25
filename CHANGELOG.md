@@ -2,6 +2,28 @@
 
 格式按 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号按语义化版本。
 
+## [0.4.11] - 2026-12-26
+
+### 新增
+
+- 无（本次为底层升级，功能与 0.4.10 一致）
+
+### 修复
+
+- 无
+
+### 工程
+
+- Flutter SDK 升级到 3.50.4（Dart 3.14.4），并适配新 SDK 的 API 变化：
+  透明度统一改用 `withValues(alpha:)`、页面返回拦截改用 `onPopInvokedWithResult`、
+  开关色值改用 `activeThumbColor`，分析器 0 error / 0 warning
+- Android 构建链升级：Gradle 9.5、AGP 9.3、Kotlin 2.4，compileSdk / targetSdk 提到 36
+- **Android 最低版本从 7.0 以前的 API 21 提到 Android 7.0（API 24）**：
+  Android 5.x / 6.x 设备将无法安装本版本及之后的更新，仍可继续用 0.4.10
+- 打开 core library desugaring（flutter_local_notifications 的硬性要求），Java / Kotlin 目标统一到 17
+- 数据库仍用系统自带 SQLite，不在安装包里塞 libsqlite3，F-Droid 可继续纯源码构建
+- 登录页 golden 基线按新引擎的字体渲染重新生成
+
 ## [0.4.10] - 2026-12-25
 
 ### 修复

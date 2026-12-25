@@ -1,7 +1,7 @@
 name: flutter_nc_deck
 description: "Nextcloud Deck 第三方客户端：离线可用、拖动排序、浏览器一键授权。支持 macOS、Windows、Linux 与 Android，计划覆盖 iOS。"
 publish_to: 'none'
-version: 0.4.10+27
+version: 0.4.11+28
 
 environment:
   sdk: '>=3.4.1 <4.0.0'
@@ -30,7 +30,7 @@ dependencies:
   # 服务器实时推送：Notify Push 的 WebSocket（纯 Dart，无平台代码）。
   web_socket_channel: ^3.0.3
   # 日期格式化
-  intl: ^0.19.0
+  intl: ^0.20.3
   # 更新包校验
   crypto: ^3.0.3
   path_provider: ^2.1.5
@@ -59,3 +59,11 @@ flutter:
     - assets/branding/logo.png
     - assets/branding/donate.png
     - assets/licenses/AGPL-3.0.txt
+
+# sqlite3 3.x 默认会在构建时从 GitHub Releases 下载预编译的 libsqlite3，
+# 而本项目一贯用系统自带的 SQLite（见上面 sqflite_common_ffi 的注释），
+# 所以这里固定成 system，不下载也不打包 sqlite3 二进制。
+hooks:
+  user_defines:
+    sqlite3:
+      source: system

@@ -282,7 +282,7 @@ class _Bar extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 5),
           decoration: BoxDecoration(
-            color: color.withOpacity(0.9),
+            color: color.withValues(alpha: 0.9),
             borderRadius: DeckRadius.xsAll,
             border: Border.all(color: color, width: 0.5),
           ),
@@ -391,7 +391,7 @@ class _GridPainter extends CustomPainter {
     final line = Paint()
       ..color = DeckPalette.border
       ..strokeWidth = 1;
-    final weekend = Paint()..color = DeckPalette.border.withOpacity(0.4);
+    final weekend = Paint()..color = DeckPalette.border.withValues(alpha: 0.4);
 
     for (var i = 0; i < layout.days; i++) {
       final x = i * dayWidth;

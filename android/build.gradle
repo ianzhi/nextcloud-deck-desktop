@@ -1,3 +1,4 @@
+// Gradle 9 起 Project.buildDir 被移除，统一用 layout.buildDirectory。
 allprojects {
     repositories {
         google()
@@ -5,14 +6,30 @@ allprojects {
     }
 }
 
-rootProject.buildDir = "../build"
+rootProject.layout.buildDirectory.set(file("../build"))
+
 subprojects {
-    project.buildDir = "${rootProject.buildDir}/${project.name}"
+    project.layout.buildDirectory.set(
+        rootProject.layout.buildDirectory.get().dir(project.name)
+    )
 }
+
+// 插件自带的 build.gradle 还写死较老的 compileSdk（如 file_picker 是 34），
+// 而 androidx 的 AAR 要求 36+，会把 checkReleaseAarMetadata 卡死。
+// 这里统一把插件的 compileSdk 抬到 36，不改插件源码。
+subprojects { subproject ->
+    subproject.afterEvaluate {
+        def androidExt = subproject.extensions.findByName("android")
+        if (androidExt != null && androidExt.hasProperty("compileSdk")) {
+            androidExt.compileSdk = 36
+        }
+    }
+}
+
 subprojects {
     project.evaluationDependsOn(":app")
 }
 
 tasks.register("clean", Delete) {
-    delete rootProject.buildDir
+    delete rootProject.layout.buildDirectory
 }

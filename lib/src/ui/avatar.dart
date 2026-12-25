@@ -39,7 +39,7 @@ class AccountAvatar extends StatelessWidget {
       height: size,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: DeckPalette.accent.withOpacity(0.22),
+        color: DeckPalette.accent.withValues(alpha: 0.22),
         shape: BoxShape.circle,
       ),
       child: Text(

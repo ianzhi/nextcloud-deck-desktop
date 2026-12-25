@@ -484,7 +484,7 @@ class _ReminderSectionState extends ConsumerState<_ReminderSection> {
               child: Switch(
                 value: settings.calendar,
                 onChanged: busy ? null : (v) => _save('calendar', v),
-                activeColor: DeckPalette.accent,
+                activeThumbColor: DeckPalette.accent,
               ),
             ),
           ),
@@ -507,7 +507,7 @@ class _MemberAvatar extends StatelessWidget {
       height: 28,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: DeckPalette.accent.withOpacity(0.14),
+        color: DeckPalette.accent.withValues(alpha: 0.14),
         borderRadius: DeckRadius.smAll,
       ),
       child: Text(
@@ -543,7 +543,7 @@ class _PermissionSwitch extends StatelessWidget {
             child: Switch(
               value: value,
               onChanged: enabled ? onChanged : null,
-              activeColor: DeckPalette.accent,
+              activeThumbColor: DeckPalette.accent,
             ),
           ),
         ),

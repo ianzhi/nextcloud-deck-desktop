@@ -93,7 +93,7 @@ class DeckShadow {
 
   static List<BoxShadow> get card => [
         BoxShadow(
-          color: Colors.black.withOpacity(0.18),
+          color: Colors.black.withValues(alpha: 0.18),
           blurRadius: 16,
           offset: const Offset(0, 6),
         ),
@@ -101,7 +101,7 @@ class DeckShadow {
 
   static List<BoxShadow> get floating => [
         BoxShadow(
-          color: Colors.black.withOpacity(0.28),
+          color: Colors.black.withValues(alpha: 0.28),
           blurRadius: 24,
           offset: const Offset(0, 10),
         ),

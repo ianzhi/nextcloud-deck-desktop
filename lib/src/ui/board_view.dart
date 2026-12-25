@@ -512,7 +512,7 @@ class _SyncBar extends ConsumerWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(14, 5, 8, 5),
-      color: (degraded ? DeckPalette.warn : DeckPalette.sub).withOpacity(0.10),
+      color: (degraded ? DeckPalette.warn : DeckPalette.sub).withValues(alpha: 0.10),
       child: Row(
         children: [
           Icon(
@@ -664,7 +664,7 @@ class _AddStackTile extends StatelessWidget {
                 style: const TextStyle(fontSize: DeckType.body)),
             style: TextButton.styleFrom(
               foregroundColor: DeckPalette.sub,
-              backgroundColor: DeckPalette.surface.withOpacity(0.5),
+              backgroundColor: DeckPalette.surface.withValues(alpha: 0.5),
               padding: const EdgeInsets.symmetric(vertical: 14),
               shape: RoundedRectangleBorder(
                 borderRadius: DeckRadius.lgAll,
@@ -931,7 +931,7 @@ class _StackColumnState extends ConsumerState<_StackColumn> {
           decoration: BoxDecoration(
             color: candidates.isEmpty
                 ? null
-                : DeckPalette.accent.withOpacity(0.06),
+                : DeckPalette.accent.withValues(alpha: 0.06),
             borderRadius: DeckRadius.mdAll,
           ),
           child: cards.isEmpty && !_composing
@@ -1084,7 +1084,7 @@ class _ColumnGhost extends StatelessWidget {
           width: width,
           height: height,
           decoration: BoxDecoration(
-            color: DeckPalette.surface.withOpacity(0.96),
+            color: DeckPalette.surface.withValues(alpha: 0.96),
             borderRadius: DeckRadius.lgAll,
             border: Border.all(color: DeckPalette.accent, width: 1.2),
             boxShadow: DeckShadow.floating,
@@ -1301,7 +1301,7 @@ class _CardTile extends ConsumerWidget {
                             style: TextStyle(
                               fontSize: DeckType.caption,
                               color: card.isDone
-                                  ? DeckPalette.faint.withOpacity(0.65)
+                                  ? DeckPalette.faint.withValues(alpha: 0.65)
                                   : DeckPalette.faint,
                             ),
                           ),

@@ -118,7 +118,7 @@ class _SourceTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return DeckSurface(
       radius: DeckRadius.md,
-      color: DeckPalette.surfaceHi.withOpacity(0.7),
+      color: DeckPalette.surfaceHi.withValues(alpha: 0.7),
       padding: const EdgeInsets.fromLTRB(12, 11, 10, 11),
       onTap: onTap,
       child: Row(

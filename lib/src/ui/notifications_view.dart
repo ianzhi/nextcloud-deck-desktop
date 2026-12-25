@@ -12,7 +12,6 @@ import '../i18n/strings_scope.dart';
 import '../state/notification_inbox_state.dart';
 import '../state/providers.dart';
 import 'design/components.dart';
-import 'design/tokens.dart';
 import 'mobile_title_bar.dart';
 import 'responsive.dart';
 import 'theme.dart';
@@ -182,7 +181,7 @@ class _OffBar extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      color: DeckPalette.warn.withOpacity(0.12),
+      color: DeckPalette.warn.withValues(alpha: 0.12),
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
       child: Text(
         text,
@@ -251,7 +250,7 @@ class _NotificationRow extends ConsumerWidget {
           alignment: Alignment.centerRight,
           padding: const EdgeInsets.only(right: 16),
           decoration: BoxDecoration(
-            color: DeckPalette.danger.withOpacity(0.14),
+            color: DeckPalette.danger.withValues(alpha: 0.14),
             borderRadius: DeckRadius.mdAll,
           ),
           child: Icon(Icons.delete_outline, size: 18, color: DeckPalette.danger),

@@ -548,10 +548,10 @@ class _LabelChip extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         decoration: BoxDecoration(
-          color: label.uiColor.withOpacity(selected ? 0.32 : 0.1),
+          color: label.uiColor.withValues(alpha: selected ? 0.32 : 0.1),
           borderRadius: DeckRadius.smAll,
           border: Border.all(
-            color: label.uiColor.withOpacity(selected ? 0.9 : 0.35),
+            color: label.uiColor.withValues(alpha: selected ? 0.9 : 0.35),
           ),
         ),
         child: Row(
@@ -946,7 +946,7 @@ class _CommentTile extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(8, 7, 4, 7),
       decoration: BoxDecoration(
-        color: DeckPalette.surfaceHi.withOpacity(0.7),
+        color: DeckPalette.surfaceHi.withValues(alpha: 0.7),
         borderRadius: DeckRadius.smAll,
       ),
       child: Row(
@@ -954,7 +954,7 @@ class _CommentTile extends StatelessWidget {
         children: [
           CircleAvatar(
             radius: 9,
-            backgroundColor: DeckPalette.accent.withOpacity(0.25),
+            backgroundColor: DeckPalette.accent.withValues(alpha: 0.25),
             child: Text(
               name.characters.first.toUpperCase(),
               style:
@@ -991,7 +991,7 @@ class _CommentTile extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(
                             horizontal: 4, vertical: 1),
                         decoration: BoxDecoration(
-                          color: DeckPalette.warn.withOpacity(0.16),
+                          color: DeckPalette.warn.withValues(alpha: 0.16),
                           borderRadius: DeckRadius.xsAll,
                         ),
                         child: Text(
@@ -1501,7 +1501,7 @@ class _AttachmentsSection extends ConsumerWidget {
                 margin: const EdgeInsets.only(bottom: 6),
                 padding: const EdgeInsets.fromLTRB(9, 7, 4, 7),
                 decoration: BoxDecoration(
-                  color: DeckPalette.surfaceHi.withOpacity(0.7),
+                  color: DeckPalette.surfaceHi.withValues(alpha: 0.7),
                   borderRadius: DeckRadius.smAll,
                 ),
                 child: Row(
@@ -1541,7 +1541,7 @@ class _AttachmentsSection extends ConsumerWidget {
                                       horizontal: 4, vertical: 1),
                                   decoration: BoxDecoration(
                                     color:
-                                        DeckPalette.warn.withOpacity(0.16),
+                                        DeckPalette.warn.withValues(alpha: 0.16),
                                     borderRadius: DeckRadius.xsAll,
                                   ),
                                   child: Text(

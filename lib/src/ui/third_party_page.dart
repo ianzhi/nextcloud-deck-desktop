@@ -11,7 +11,6 @@ import 'package:url_launcher/url_launcher.dart';
 import '../core/third_party.dart';
 import '../i18n/strings_scope.dart';
 import 'design/components.dart';
-import 'design/tokens.dart';
 import 'mobile_title_bar.dart';
 import 'theme.dart';
 import 'widgets.dart';

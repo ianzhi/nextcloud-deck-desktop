@@ -127,7 +127,7 @@ class _LoginViewState extends ConsumerState<LoginView> {
                           DeckSurface(
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 12, vertical: 10),
-                            color: DeckPalette.danger.withOpacity(0.10),
+                            color: DeckPalette.danger.withValues(alpha: 0.10),
                             borderColor: Colors.transparent,
                             child: Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -221,7 +221,7 @@ class _WaitingForBrowser extends StatelessWidget {
       decoration: BoxDecoration(
         color: DeckPalette.surface,
         borderRadius: DeckRadius.lgAll,
-        border: Border.all(color: DeckPalette.accent.withOpacity(0.35)),
+        border: Border.all(color: DeckPalette.accent.withValues(alpha: 0.35)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

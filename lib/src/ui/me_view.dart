@@ -874,10 +874,13 @@ class _MeDonatePageState extends State<MeDonatePage> {
   /// 用应用私有目录落盘的话，安卓上用户根本翻不到，等于没存。
   Future<void> _save() async {
     setState(() => _saving = true);
+    // 先取好文案：后面要跨 await 用，别拿着 context 过异步间隙。
+    final dialogTitle = context.s.donateSave;
+    final savedText = context.s.donateSaved;
     try {
       final bytes = await rootBundle.load('assets/branding/donate.png');
       final path = await FilePicker.platform.saveFile(
-        dialogTitle: context.s.donateSave,
+        dialogTitle: dialogTitle,
         fileName: 'deck-donate-qr.png',
         type: FileType.image,
         bytes: bytes.buffer.asUint8List(),
@@ -886,7 +889,7 @@ class _MeDonatePageState extends State<MeDonatePage> {
       // 用户取消时返回 null，不是错误，什么都不用说。
       if (path != null) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(context.s.donateSaved)),
+          SnackBar(content: Text(savedText)),
         );
       }
     } catch (e) {

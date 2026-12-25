@@ -52,12 +52,16 @@ android {
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
-        // 故意不开 core library desugaring：它会把 java.util.function.Consumer
-        // 改写成 j$.util.function.Consumer，androidx.window 找系统扩展时对不上，
-        // 启动直接 NoSuchMethodError: addWindowLayoutInfoListener。
-        // 需要 Java 8 新 API 的只有通知插件，Android 8.0 以下在代码里跳过了。
-        sourceCompatibility = JavaVersion.VERSION_11
-        targetCompatibility = JavaVersion.VERSION_11
+        // core library desugaring：flutter_local_notifications 17 起 AAR 元数据强制要求。
+        // 老版本这里故意关着，理由是「会把 java.util.function.Consumer 改写成
+        // j$.util.function.Consumer，androidx.window 找系统扩展时对不上，启动
+        // NoSuchMethodError: addWindowLayoutInfoListener」——那时 minSdk 是 21。
+        // 现在 minSdk 提到 24，java.util.function 本来就存在，D8 不会再改写它，
+        // 只补 java.time（API 26 才有），那个坑的前提没了。
+        // 构建后会校验 dex 里确实没有 j$/util/function/Consumer 来兜底。
+        coreLibraryDesugaringEnabled = true
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
     }
 
     defaultConfig {
@@ -85,6 +89,19 @@ android {
             // 没配正式签名时退回 debug 签名：本地照样能跑，但别拿这种包发版。
             signingConfig = hasReleaseSigning ? signingConfigs.release : signingConfigs.debug
         }
+    }
+}
+
+dependencies {
+    // 只给 java.time 这类低版本没有的 API 兜底；版本跟通知插件要求的 2.1.x 对齐。
+    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'
+}
+
+// Kotlin 2.x 的 jvmTarget 要和上面的 Java 版本一致，否则 compileKotlin 直接报
+// 「Inconsistent JVM Target Compatibility」。
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
     }
 }
 

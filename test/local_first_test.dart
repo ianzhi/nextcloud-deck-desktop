@@ -30,8 +30,8 @@ void main() {
     id: 7,
     title: '离线看板',
     stacks: [
-      const DeckStack(id: 11, title: '待办', boardId: 7, order: 1),
-      const DeckStack(id: 12, title: '完成', boardId: 7, order: 2),
+      DeckStack(id: 11, title: '待办', boardId: 7, order: 1),
+      DeckStack(id: 12, title: '完成', boardId: 7, order: 2),
     ],
   );
 

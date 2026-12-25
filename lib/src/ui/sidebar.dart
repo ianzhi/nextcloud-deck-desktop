@@ -79,7 +79,7 @@ class _SidebarState extends ConsumerState<Sidebar> {
 
     return Container(
       width: widget.width,
-      color: DeckPalette.surface.withOpacity(0.55),
+      color: DeckPalette.surface.withValues(alpha: 0.55),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -272,7 +272,7 @@ class _NotificationsEntry extends ConsumerWidget {
       padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
       child: Material(
         color: selected
-            ? DeckPalette.accent.withOpacity(0.12)
+            ? DeckPalette.accent.withValues(alpha: 0.12)
             : Colors.transparent,
         borderRadius: DeckRadius.mdAll,
         child: InkWell(
@@ -329,7 +329,7 @@ class _TrashEntry extends ConsumerWidget {
       padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
       child: Material(
         color: selected
-            ? DeckPalette.accent.withOpacity(0.12)
+            ? DeckPalette.accent.withValues(alpha: 0.12)
             : Colors.transparent,
         borderRadius: DeckRadius.mdAll,
         child: InkWell(
@@ -388,7 +388,7 @@ class _MyDayEntry extends ConsumerWidget {
       padding: const EdgeInsets.fromLTRB(8, 10, 8, 6),
       child: Material(
         color: selected
-            ? DeckPalette.accent.withOpacity(0.12)
+            ? DeckPalette.accent.withValues(alpha: 0.12)
             : Colors.transparent,
         borderRadius: DeckRadius.mdAll,
         child: InkWell(
@@ -525,7 +525,7 @@ class _BoardTile extends ConsumerWidget {
       padding: const EdgeInsets.only(bottom: 2),
       child: Material(
         color: selected
-            ? DeckPalette.accent.withOpacity(0.16)
+            ? DeckPalette.accent.withValues(alpha: 0.16)
             : Colors.transparent,
         borderRadius: DeckRadius.smAll,
         child: InkWell(

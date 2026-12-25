@@ -50,10 +50,10 @@ class DeckSurface extends StatelessWidget {
   Widget build(BuildContext context) {
     final fill = color ??
         (highlight
-            ? DeckPalette.accent.withOpacity(0.10)
+            ? DeckPalette.accent.withValues(alpha: 0.10)
             : DeckPalette.surface);
     final stroke = borderColor ??
-        (highlight ? DeckPalette.accent.withOpacity(0.45) : DeckPalette.border);
+        (highlight ? DeckPalette.accent.withValues(alpha: 0.45) : DeckPalette.border);
     final content = Container(
       width: width,
       margin: margin,
@@ -163,7 +163,7 @@ class DeckField extends StatelessWidget {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: DeckRadius.mdAll,
-          borderSide: BorderSide(color: DeckPalette.accent.withOpacity(0.6)),
+          borderSide: BorderSide(color: DeckPalette.accent.withValues(alpha: 0.6)),
         ),
         disabledBorder: OutlineInputBorder(
           borderRadius: DeckRadius.mdAll,
@@ -413,7 +413,7 @@ class DeckTag extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
       decoration: BoxDecoration(
-        color: filled ? tint : tint.withOpacity(0.18),
+        color: filled ? tint : tint.withValues(alpha: 0.18),
         borderRadius: DeckRadius.xsAll,
       ),
       child: Text(

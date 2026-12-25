@@ -14,7 +14,6 @@ import 'mobile_title_bar.dart';
 import 'responsive.dart';
 import 'theme.dart';
 import 'design/components.dart';
-import 'design/tokens.dart';
 import 'widgets.dart';
 
 /// 反馈与建议。
