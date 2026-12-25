@@ -704,6 +704,11 @@ class EnStrings extends DeckStrings {
       'Cannot reach $baseUrl. Check the address, network or reverse proxy.';
   @override
   String errorRequestFailed(String detail) => 'Request failed: $detail';
+
+  @override
+  String errorServerUnavailable(int status) =>
+      'The server is unavailable right now ($status). Try again in a moment; '
+      'if it keeps failing, the server or its gateway needs attention.';
   @override
   String errorServerDetail(String detail) => 'Server rejected: $detail';
   @override

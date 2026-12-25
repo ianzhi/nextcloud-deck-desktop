@@ -1402,6 +1402,13 @@ class DeckClient {
         return DeckConflictException(DeckStrings.current.errorConflict);
     }
 
+    // 5xx 是服务器/网关自己出问题（502 Bad Gateway 最常见），
+    // 把裸状态文案「Bad Gateway」丢给用户没意义，换成能读懂的一句。
+    if (status != null && status >= 500) {
+      return DeckException(DeckStrings.current.errorServerUnavailable(status),
+          statusCode: status);
+    }
+
     switch (e.type) {
       case DioExceptionType.connectionTimeout:
       case DioExceptionType.sendTimeout:

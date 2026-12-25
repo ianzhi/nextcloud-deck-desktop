@@ -630,6 +630,10 @@ class ZhStrings extends DeckStrings {
   String errorNetwork(String baseUrl) => '连不上 $baseUrl，检查地址、网络或反向代理。';
   @override
   String errorRequestFailed(String detail) => '请求失败：$detail';
+
+  @override
+  String errorServerUnavailable(int status) =>
+      '服务器暂时不可用（$status），过一会儿再试；一直这样就是服务端或前置网关卡住了';
   @override
   String errorServerDetail(String detail) => '服务器拒绝：$detail';
   @override

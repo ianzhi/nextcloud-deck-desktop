@@ -386,6 +386,9 @@ abstract class DeckStrings {
   String get errorTimeout;
   String errorNetwork(String baseUrl);
   String errorRequestFailed(String detail);
+
+  /// 服务器 / 网关层面的 5xx（502 Bad Gateway、503、504 等）。
+  String errorServerUnavailable(int status);
   String errorServerDetail(String detail);
   String get loginNeedServer;
   String get loginFieldsRequired;

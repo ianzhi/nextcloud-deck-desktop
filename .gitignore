@@ -67,3 +67,6 @@ test/failures/
 
 # 截图脚本的中间产物，只提交装进 fastlane 的那一份
 tools/screenshots/out/
+
+# 本地安装包产物
+dist/
