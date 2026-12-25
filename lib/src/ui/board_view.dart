@@ -71,6 +71,8 @@ class BoardView extends ConsumerWidget {
       );
     }
 
+    // 看板页打开着就等于「我在看这块板」，离开时 provider 销毁、会话注销。
+    ref.watch(boardSessionProvider);
     final boardAsync = ref.watch(boardProvider);
     return boardAsync.when(
       // 重新拉同一块看板时保留旧数据，否则列和卡片会先被 loading 清空再出现。

@@ -960,6 +960,105 @@ class DeckClient {
     }
   }
 
+  /// 附件原地更新（只支持 `deck_file` 类型，网盘分享挂上来的改不了）。
+  ///
+  /// 走 **v1.1** 的 `PUT .../attachments/{id}`，body 传 `title` / `data`。
+  /// 用来给「随手传的文件」补个说明，比删了重传省事。
+  Future<DeckAttachment> updateAttachment({
+    required int boardId,
+    required int stackId,
+    required int cardId,
+    required int attachmentId,
+    String? title,
+    String? data,
+  }) async {
+    final res = await _put(
+      '/boards/$boardId/stacks/$stackId/cards/$cardId/attachments/'
+      '$attachmentId',
+      body: {
+        if (title != null) 'title': title,
+        if (data != null) 'data': data,
+      },
+      v11: true,
+    );
+    final payload = _unwrapOcs(res);
+    final map = _asMap(
+      payload is Map && payload['attachment'] is Map
+          ? payload['attachment']
+          : payload,
+    );
+    return DeckAttachment.fromJson(map);
+  }
+
+  // -------------------------------------------------- 会话（谁在这块板上）
+
+  /// 登记「我正在看这块板」，返回服务端给的会话 token。
+  ///
+  /// 这三个接口在 OCS 组（`/ocs/v2.php/apps/deck/api/v1.0/session/...`），
+  /// 不在普通 API 下；token 过期时 sync 会 404，调用方要重新 create。
+  Future<String?> createBoardSession(int boardId) async {
+    final data = _unwrapOcs(
+      await _put('/session/create', body: {'boardId': boardId}, ocs: true),
+    );
+    final map = _asMap(data);
+    final token = map['token'];
+    return token is String && token.isNotEmpty ? token : null;
+  }
+
+  /// 续期：告诉服务端这个会话还开着。
+  Future<void> syncBoardSession({
+    required int boardId,
+    required String token,
+  }) async {
+    await _post('/session/sync',
+        body: {'boardId': boardId, 'token': token}, ocs: true);
+  }
+
+  /// 关掉会话（离开看板时调）。
+  Future<void> closeBoardSession({
+    required int boardId,
+    required String token,
+  }) async {
+    await _post('/session/close',
+        body: {'boardId': boardId, 'token': token}, ocs: true);
+  }
+
+  // ------------------------------------------------------------ 导入（Trello）
+
+  /// 支持从哪些系统导入。服务端没有这个功能时返回空列表（404/405 也当没有）。
+  ///
+  /// 这是 v1.2 才有的新接口，老服务器上会 404；这里吞掉错误返回空，
+  /// 界面据此决定要不要显示导入入口。
+  Future<List<String>> fetchImportSystems() async {
+    try {
+      final data = await _get('/boards/import/getSystems');
+      return _asList(data).map((e) => '${e ?? ''}'.trim()).where((e) => e.isNotEmpty).toList();
+    } on DeckException {
+      return const [];
+    } on DeckOfflineException {
+      return const [];
+    }
+  }
+
+  /// 某个导入系统的配置 schema（`GET /boards/import/config/system/{schema}`）。
+  Future<Map<String, dynamic>> fetchImportConfig(String system) async {
+    final data = await _get('/boards/import/config/system/$system');
+    return _asMap(data);
+  }
+
+  /// 发起导入：`system` + `config` + `data` 三件套。
+  Future<void> importBoard({
+    required String system,
+    required Map<String, dynamic> config,
+    required Object? data,
+  }) async {
+    await _post('/boards/import', body: {
+      'system': system,
+      'config': config,
+      'data': data,
+    });
+  }
+
   /// 看板成员列表：卡片的负责人只能是这块板上的人。
   Future<List<DeckBoardParticipant>> fetchParticipants(int boardId) async {
     final data = await _get('/boards/$boardId/participants');

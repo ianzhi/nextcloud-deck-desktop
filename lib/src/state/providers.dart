@@ -2,11 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'dart:async';
+import 'dart:io';
 
 import 'package:app_kernel/app_kernel.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../core/board_session.dart';
 import '../core/config.dart';
 import '../di/deck_kernel.dart';
 import '../core/deck_client.dart';
@@ -786,6 +788,24 @@ final boardConfigProvider =
   } on DeckException {
     return null;
   }
+});
+
+/// 看板会话：谁在看这块板。
+///
+/// 界面（看板页）watch 它一下即可——provider 随当前看板重建、随页面销毁，
+/// 正好对应「打开登记、离开注销」；没被 watch 时什么都不做。
+/// 不放在 [boardProvider] 里面：那条流是懒启动的，`onDispose` 可能在 provider
+/// 已经销毁之后才被调用。
+final boardSessionProvider = Provider<void>((ref) {
+  // widget 测试里不登记：这条请求是纯副作用的，进了测试就会留下一个
+  // 跑不完的 dio 定时器，把「没有挂起定时器」的断言拱掉。
+  if (Platform.environment['FLUTTER_TEST'] == 'true') return;
+  final client = ref.watch(deckClientProvider);
+  final boardId = ref.watch(currentBoardIdProvider);
+  if (client == null || boardId == null) return;
+  final session = BoardSession(client: client, boardId: boardId);
+  unawaited(session.start());
+  ref.onDispose(() => unawaited(session.close()));
 });
 
 final boardProvider = StreamProvider<DeckBoard?>((ref) async* {

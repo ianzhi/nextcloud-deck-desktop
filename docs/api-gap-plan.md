@@ -149,7 +149,13 @@ UI：看板设置里加两项——到期提醒策略（三选一）、是否同
 3. 未读评论：解析卡片字段 `commentsUnread`、`overdue` 进 `DeckCard`；卡片角标显示未读数，「我的」页做「有未读评论的卡」聚合。
 4. 通知关闭：新增 `deleteNotification(id)` → `DELETE /ocs/v2.php/apps/notifications/api/v2/notifications/{id}`；通知页「清除」调用它，本地已读状态继续保留（无批量接口，只能逐条）。
 
-## 8. 阶段七（P3，可延后）：会话与导入
+## 8. 阶段七（P3，可延后）：会话与导入 ✅ 已完成（导入只做客户端层）
+
+> **已落地**：会话三件套在 `lib/src/core/board_session.dart`——打开看板 `PUT /ocs/.../session/create` 登记，每 4 分钟 `POST /session/sync` 续期（404 视为 token 过期，自动重登记），切板/退出时 `POST /session/close`；失败一律静默，断网也不进离线队列（会话短命，补发没意义）。客户端另有 `fetchImportSystems` / `fetchImportConfig` / `importBoard` 与 `updateAttachment`（v1.1 的 `PUT .../attachments/{id}`）。测试见 `test/board_session_test.dart`。
+>
+> **导入没做界面**：`getSystems` / `config/system/{schema}` / `POST /boards/import` 上游仍标 v1.2 unreleased，1.19 线上服务器大概率 404；而且 Trello 侧 `config`/`data` 的真实结构没有服务器可验证，硬做一个界面等于把没验过的 JSON 形状塞给用户。现在客户端已就绪，等有能连的 Deck ≥ 1.2（或 1.19 之后放开）再补入口，届时先 `fetchImportSystems` 探测、空列表就隐藏。
+>
+> **附件更新**：客户端方法已加，卡片附件区暂时没有「改标题」入口——需求还不明确，先不铺 UI。
 
 - 会话：`PUT /session/create`、`POST /session/sync`（定期续期）、`POST /session/close`。只能登记「自己在这个板」，产品功能有限（在线人数需服务端配合），建议先只登记 issue。
 - 导入：`GET /boards/import/getSystems`、`GET /boards/import/config/system/{schema}`、`POST /boards/import`。API 标注 v1.2 unreleased：用 `capabilities.deck.version` 判断，探测失败就隐藏入口。实现前先确认 Trello 侧 data 结构。
