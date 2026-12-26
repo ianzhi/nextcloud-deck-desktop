@@ -6,9 +6,9 @@ import 'dart:ffi' show Abi;
 import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter_nc_deck/src/core/app_paths.dart';
 import 'package:flutter_nc_deck/src/core/app_identity.dart';
 import 'package:flutter_nc_deck/src/i18n/deck_strings.dart';
-import 'package:path_provider/path_provider.dart';
 
 /// 自动更新：读 GitHub Release → 下载 dmg → 校验 → 换包 → 重启。
 ///
@@ -179,7 +179,7 @@ class UpdateService {
 
   Future<Directory> cacheDirectory() async {
     if (_cacheDir != null) return _cacheDir!;
-    final base = await getApplicationSupportDirectory();
+    final base = await AppPaths.support();
     final dir = Directory('${base.path}/updates');
     if (!dir.existsSync()) dir.createSync(recursive: true);
     return _cacheDir = dir;

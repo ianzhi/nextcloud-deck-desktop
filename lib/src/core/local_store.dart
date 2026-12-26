@@ -3,10 +3,11 @@
 
 import 'dart:convert';
 import 'dart:io';
+import 'package:flutter_nc_deck/src/core/app_paths.dart';
 import 'package:flutter_nc_deck/src/core/calendar_link.dart';
 import 'package:flutter_nc_deck/src/core/models.dart';
+import 'package:flutter_nc_deck/src/core/perf.dart';
 import 'package:flutter_nc_deck/src/i18n/deck_strings.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart' as ffi;
 import 'package:sqflite/sqflite.dart';
 
@@ -205,28 +206,58 @@ class LocalStore {
 
   Future<Directory> _dir() async {
     if (_root != null) return _root!;
-    final base = await getApplicationSupportDirectory();
+    final base = await AppPaths.support();
     final dir = Directory('${base.path}/deck-cache/${_safeName(accountId)}');
     await dir.create(recursive: true);
     _root = dir;
     return dir;
   }
 
-  Future<Database> _database() async {
+  Future<Database> _database() {
     final existing = _db;
-    if (existing != null) return existing;
-    final dir = await _dir();
-    final db = await _factory.openDatabase(
-      '${dir.path}/$databaseFile',
-      options: OpenDatabaseOptions(
-        version: schemaVersion,
-        onConfigure: _configure,
-        onCreate: (db, _) => _createSchema(db),
-        onUpgrade: _upgradeSchema,
-      ),
-    );
-    _db = db;
-    return db;
+    if (existing != null) return Future.value(existing);
+    // 启动时「看板清单」和「当前看板」两个读操作是同时发起的。以前这里只判
+    // `_db == null`，两边都会走到 openDatabase，等于同一份库开两遍——WAL 恢复、
+    // 建表 / PRAGMA 全做两次，实测把首屏缓存读取拖到 0.5~1.1s。
+    // 现在把「正在开」的 Future 存下来，后来者直接等同一个。
+    return _opening ??= _open();
+  }
+
+  Future<Database>? _opening;
+
+  Future<Database> _open() async {
+    final span = Perf.span('cache.open');
+    try {
+      final dir = await _dir();
+      span.lap('目录就绪');
+      final db = await _factory.openDatabase(
+        '${dir.path}/$databaseFile',
+        options: OpenDatabaseOptions(
+          version: schemaVersion,
+          onConfigure: _configure,
+          onCreate: (db, _) => _createSchema(db),
+          onUpgrade: _upgradeSchema,
+        ),
+      );
+      span.lap('openDatabase 返回');
+      _db = db;
+      span.end(note: 'ok');
+      return db;
+    } catch (e) {
+      // 失败要把这个 Future 清掉，否则后面所有读写都拿到同一个失败。
+      _opening = null;
+      span.end(note: '失败');
+      rethrow;
+    }
+  }
+
+  /// 预热：只把库打开，不查任何东西。
+  ///
+  /// 开库要付三笔钱——平台通道取目录、隔离区起来、WAL 恢复（这台机器上
+  /// 合计 300~500ms）。这件事和首帧无关，放到首帧之后后台做，用户第一次
+  /// 进看板时库已经是热的。
+  Future<void> ensureOpen() async {
+    await _databaseOrNull();
   }
 
   /// 缓存库打不开时（磁盘满、库文件损坏等）不要把整个应用拖死：
@@ -963,6 +994,7 @@ class LocalStore {
   Future<void> close() async {
     final db = _db;
     _db = null;
+    _opening = null;
     await db?.close();
   }
 }

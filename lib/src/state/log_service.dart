@@ -4,8 +4,8 @@
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:path_provider/path_provider.dart';
 
+import 'package:flutter_nc_deck/src/core/app_paths.dart';
 import 'package:flutter_nc_deck/src/core/config.dart';
 import 'package:flutter_nc_deck/src/core/deck_log.dart';
 import 'package:flutter_nc_deck/src/providers/providers.dart';
@@ -28,7 +28,7 @@ class LogService {
     final settings = await _ref.read(settingsProvider.future);
     if (!_attached) {
       try {
-        final base = await getApplicationSupportDirectory();
+        final base = await AppPaths.support();
         await log.attach(Directory('${base.path}/logs'), _configOf(settings));
         _attached = true;
       } catch (e) {

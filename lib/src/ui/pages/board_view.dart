@@ -4,8 +4,10 @@
 import 'dart:async';
 import 'package:flutter_nc_deck/src/core/config.dart';
 import 'package:flutter_nc_deck/src/core/models.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter_nc_deck/src/i18n/deck_strings.dart';
 import 'package:flutter_nc_deck/src/i18n/strings_scope.dart';
+import 'package:flutter_nc_deck/src/core/perf.dart';
 import 'package:flutter_nc_deck/src/providers/providers.dart';
 import 'package:flutter_nc_deck/src/ui/design/components.dart';
 import 'package:flutter_nc_deck/src/ui/design/theme.dart';
@@ -1280,6 +1282,30 @@ class _StackMenu extends ConsumerWidget {
 }
 
 /// 卡片条目。
+/// 首屏卡片的构建成本统计：一帧里所有卡片 build 的耗时加起来，帧后写一行。
+///
+/// 卡片是看板首屏最重的一块，但「一帧 379ms」到底是卡片自己贵、还是列壳/
+/// 文字排版贵，只有把卡片那部分单独累加才分得清。
+class _CardPerf {
+  static int _us = 0;
+  static int _count = 0;
+  static bool _scheduled = false;
+
+  static void card(int micros) {
+    if (!Perf.enabled) return;
+    _us += micros;
+    _count++;
+    if (_scheduled) return;
+    _scheduled = true;
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      Perf.write('board 卡片 $_count 张 build 累计 ${(_us / 1000).round()}ms');
+      _us = 0;
+      _count = 0;
+      _scheduled = false;
+    });
+  }
+}
+
 class _CardTile extends ConsumerWidget {
   const _CardTile({
     required this.board,
@@ -1299,6 +1325,16 @@ class _CardTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final sw = Perf.enabled ? (Stopwatch()..start()) : null;
+    final built = _build(context, ref);
+    if (sw != null) {
+      sw.stop();
+      _CardPerf.card(sw.elapsedMicroseconds);
+    }
+    return built;
+  }
+
+  Widget _build(BuildContext context, WidgetRef ref) {
     final actions = ref.read(deckActionsProvider);
     // 只订阅「是否在多选」和「这张卡是否被选中」：否则勾掉一张卡，
     // 屏幕上所有卡片都会跟着重建一遍。

@@ -4,6 +4,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+import 'package:flutter_nc_deck/src/core/app_paths.dart';
 import 'package:flutter_nc_deck/src/core/models.dart';
 import 'package:flutter_nc_deck/src/i18n/strings_scope.dart';
 import 'package:flutter_nc_deck/src/providers/providers.dart';
@@ -14,7 +15,6 @@ import 'package:flutter_nc_deck/src/ui/util/responsive.dart';
 import 'package:flutter_nc_deck/src/ui/widgets/dialogs.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:path_provider/path_provider.dart';
 
 /// 打开附件。
 ///
@@ -118,7 +118,7 @@ class _AttachmentPreviewPageState extends State<_AttachmentPreviewPage> {
   Future<void> _save(Uint8List bytes) async {
     setState(() => _saving = true);
     try {
-      final dir = await getApplicationDocumentsDirectory();
+      final dir = await AppPaths.documents();
       final out = Directory('${dir.path}/Deck attachments');
       await out.create(recursive: true);
       final safeName = widget.title.isEmpty

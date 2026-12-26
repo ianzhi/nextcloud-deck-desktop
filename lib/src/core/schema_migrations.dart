@@ -3,12 +3,12 @@
 
 import 'dart:convert';
 import 'dart:io';
+import 'package:flutter_nc_deck/src/core/app_paths.dart';
 import 'package:flutter_nc_deck/src/core/app_identity.dart';
 import 'package:flutter_nc_deck/src/core/config.dart';
 import 'package:flutter_nc_deck/src/core/local_store.dart';
 import 'package:flutter_nc_deck/src/core/secret_store.dart';
 import 'package:flutter_nc_deck/src/i18n/deck_strings.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// # 本地数据版本与迁移
@@ -147,7 +147,7 @@ Future<DataMigrationReport> runDataMigrations({
 
 Future<Directory?> _defaultSupportDir() async {
   try {
-    return await getApplicationSupportDirectory();
+    return await AppPaths.support();
   } catch (_) {
     return null;
   }

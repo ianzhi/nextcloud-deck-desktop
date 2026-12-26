@@ -8,6 +8,7 @@ import 'package:flutter_localizations/flutter_localizations.dart'
 import 'dart:io';
 import 'dart:ui' show PlatformDispatcher;
 
+import 'package:flutter_nc_deck/src/core/app_paths.dart';
 import 'package:flutter_nc_deck/src/core/app_identity.dart';
 import 'package:flutter_nc_deck/src/core/config.dart';
 import 'package:flutter_nc_deck/src/core/deck_log.dart';
@@ -22,7 +23,6 @@ import 'package:flutter_nc_deck/src/state/updater_state.dart';
 import 'package:flutter_nc_deck/src/ui/design/theme.dart';
 import 'package:flutter_nc_deck/src/ui/pages/app_shell.dart';
 import 'package:flutter_nc_deck/src/window/shell.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -47,6 +47,10 @@ Future<void> main() async {
   );
   DeckStrings.current = DeckStrings.forLocale(locale);
   localeSpan.end(note: locale.languageCode);
+
+  // 应用目录尽早把请求发出去（不等）：日志、缓存库、迁移都要用它，
+  // 单飞一次比各自排队省得多。
+  AppPaths.warmUp();
 
   // 日志目录在后台接上，不挡启动。
   //
@@ -149,6 +153,14 @@ void _afterFirstFrame(ProviderContainer container, DeckSettings initial) {
     fireImmediately: true,
   );
 
+  // 缓存库提前打开（不等结果）：开库是「取目录 + 隔离区 + WAL 恢复」三笔钱，
+  // 和首帧无关。这里先把它烧起来，用户点进看板时省掉这段等待。
+  unawaited(() async {
+    final span = Perf.span('late.cache.open');
+    await container.read(localStoreProvider)?.ensureOpen();
+    span.end();
+  }());
+
   // 日志按用户设置（开关/跨度/上限）对齐一次，并记下启动现场。
   // 主进程早先已经 attach 过目录，这里的 configure 只是改配置，
   // 所以慢一步不影响「闪退前那几行」还能落盘。
@@ -238,7 +250,7 @@ void _afterFirstFrame(ProviderContainer container, DeckSettings initial) {
 Future<void> _attachLogs() async {
   final span = Perf.span('boot.log-attach');
   try {
-    final support = await getApplicationSupportDirectory();
+    final support = await AppPaths.support();
     await DeckLog.instance.attach(
       Directory('${support.path}/logs'),
       const DeckLogConfig(),
