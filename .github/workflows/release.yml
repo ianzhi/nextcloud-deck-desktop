@@ -54,16 +54,21 @@ jobs:
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
-          # 只有「这一版已经发过、并且 macOS 包确实在」才跳过。
-          # 之前出现过 release 里只有 APK 的情况（打包机挂了），
-          # 那种情况必须重跑，不能因为 tag 有 release 就跳过。
-          if gh release view "$TAG" --json assets --jq '.assets[].name' 2>/dev/null \
-               | grep -q -- '-macos\.dmg$'; then
+          # 只有「这一版发过、并且四个平台的包全在」才跳过。
+          # 之前出现过 Release 里只有 APK（打包机挂了，macOS/Linux 包缺），
+          # 那一次就一直缺着；所以缺任何一个包都要重打包，
+          # 不能只因为「tag 已经有 Release」就跳过。
+          ASSETS="$(gh release view "$TAG" --json assets --jq '.assets[].name' 2>/dev/null || true)"
+          MISSING=""
+          for suffix in '-macos.dmg$' '-android.apk$' '-linux-amd64.deb$' '-windows-x64.zip$'; do
+            echo "$ASSETS" | grep -q -- "$suffix" || MISSING="$MISSING ${suffix%\$}"
+          done
+          if [ -z "$MISSING" ]; then
             echo "should_release=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::$TAG 已有 macOS 包，跳过打包"
+            echo "::notice::$TAG 各平台包都在，跳过打包"
           else
             echo "should_release=true" >> "$GITHUB_OUTPUT"
-            echo "::notice::$TAG 缺少 macOS 包（或还没发过），开始打包"
+            echo "::notice::$TAG 缺包（${MISSING# }），开始打包补上"
           fi
 
   # ── 2. 打包 macOS ────────────────────────────────────────────
@@ -139,6 +144,7 @@ jobs:
           tag_name: ${{ needs.prepare.outputs.tag }}
           name: Deck Desktop ${{ needs.prepare.outputs.version }}
           body_path: build/release-body.md
+          overwrite_files: true
           fail_on_unmatched_files: true
           files: |
             ${{ steps.pack.outputs.dmg }}
@@ -218,6 +224,7 @@ jobs:
           tag_name: ${{ needs.prepare.outputs.tag }}
           name: Deck Desktop ${{ needs.prepare.outputs.version }}
           body_path: build/release-body.md
+          overwrite_files: true
           files: |
             ${{ steps.pack.outputs.apk }}
             ${{ steps.pack.outputs.apk }}.sha256
@@ -250,7 +257,9 @@ jobs:
       - name: 静态检查
         run: flutter analyze --no-fatal-infos lib
 
+      # 同 macOS：测试失败在 ci.yml 里红，不阻断 deb 产出
       - name: 测试
+        continue-on-error: true
         run: flutter test
 
       - name: 构建（Release）
@@ -280,6 +289,7 @@ jobs:
           tag_name: ${{ needs.prepare.outputs.tag }}
           name: Deck Desktop ${{ needs.prepare.outputs.version }}
           body_path: build/release-body.md
+          overwrite_files: true
           files: |
             ${{ steps.pack.outputs.deb }}
             ${{ steps.pack.outputs.deb }}.sha256
@@ -341,6 +351,7 @@ jobs:
           tag_name: ${{ needs.prepare.outputs.tag }}
           name: Deck Desktop ${{ needs.prepare.outputs.version }}
           body_path: build/release-body.md
+          overwrite_files: true
           files: |
             ${{ steps.pack.outputs.zip }}
             ${{ steps.pack.outputs.zip }}.sha256
