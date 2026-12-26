@@ -72,3 +72,6 @@ tools/screenshots/out/
 
 # 本地安装包产物
 dist/
+
+# 本机构建覆盖（架构等），不进仓库
+macos/Runner/Configs/LocalOverrides.xcconfig

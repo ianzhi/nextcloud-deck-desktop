@@ -1,2 +1,8 @@
 #include "../../Flutter/Flutter-Release.xcconfig"
 #include "Warnings.xcconfig"
+
+// 本机覆盖文件（不进仓库，已在 .gitignore 里）。
+// 本地只想编自己这台机器的架构时，新建 macos/Runner/Configs/LocalOverrides.xcconfig 写：
+//   ARCHS = arm64
+// 发版 CI 上没有这个文件，继续出 arm64 + x86_64 的 universal 包。
+#include? "LocalOverrides.xcconfig"
