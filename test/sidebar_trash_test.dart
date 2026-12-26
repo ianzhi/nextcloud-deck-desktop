@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Ian Zhi
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import 'package:flutter_nc_deck/src/state/providers.dart';
+import 'package:flutter_nc_deck/src/providers/providers.dart';
 import 'package:flutter_nc_deck/src/ui/features/board/sidebar.dart';
 import 'package:flutter_nc_deck/src/ui/pages/board_trash_view.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

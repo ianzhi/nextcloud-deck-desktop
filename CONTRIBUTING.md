@@ -50,7 +50,7 @@ flutter test            # 全绿
   import 一律用 `package:flutter_nc_deck/...` 绝对路径。分层与判断规则见
   [docs/LAYOUT.md](docs/LAYOUT.md)。
 - 数据层严格贴 Deck 的字段名（`stackId`、`duedate`、`lastModified`），不做业务化包装。
-- 写操作统一走 `DeckActions`（`lib/src/state/providers.dart`），
+- 写操作统一走 `DeckActions`（`lib/src/providers/providers.dart`），
   本地优先：先改缓存 + 入队，再尝试 flush；离线新建用负的临时 id。
 - 颜色一律从 `DeckPalette` 取，不要在 widget 里写死色值 —— 它有两套（亮 / 暗）。
 - 字号、间距、圆角、阴影从 `lib/src/ui/design/tokens.dart` 取（`DeckType` / `DeckSpace`

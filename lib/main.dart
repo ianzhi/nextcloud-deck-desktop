@@ -12,7 +12,7 @@ import 'package:flutter_nc_deck/src/core/schema_migrations.dart';
 import 'package:flutter_nc_deck/src/di/deck_kernel.dart';
 import 'package:flutter_nc_deck/src/i18n/deck_strings.dart';
 import 'package:flutter_nc_deck/src/i18n/strings_scope.dart';
-import 'package:flutter_nc_deck/src/state/providers.dart';
+import 'package:flutter_nc_deck/src/providers/providers.dart';
 import 'package:flutter_nc_deck/src/state/updater_state.dart';
 import 'package:flutter_nc_deck/src/ui/design/theme.dart';
 import 'package:flutter_nc_deck/src/ui/pages/app_shell.dart';

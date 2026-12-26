@@ -8,7 +8,7 @@ import 'package:flutter_nc_deck/src/core/system_shell.dart';
 import 'package:flutter_nc_deck/src/i18n/strings_scope.dart';
 import 'package:flutter_nc_deck/src/state/conflicts.dart';
 import 'package:flutter_nc_deck/src/state/notification_inbox_state.dart';
-import 'package:flutter_nc_deck/src/state/providers.dart';
+import 'package:flutter_nc_deck/src/providers/providers.dart';
 import 'package:flutter_nc_deck/src/ui/design/theme.dart';
 import 'package:flutter_nc_deck/src/ui/features/board/quick_add.dart';
 import 'package:flutter_nc_deck/src/ui/features/board/sidebar.dart';
@@ -22,7 +22,6 @@ import 'package:flutter_nc_deck/src/ui/pages/me_view.dart';
 import 'package:flutter_nc_deck/src/ui/pages/my_day_view.dart';
 import 'package:flutter_nc_deck/src/ui/pages/notifications_view.dart';
 import 'package:flutter_nc_deck/src/ui/pages/settings_view.dart';
-import 'package:flutter_nc_deck/src/ui/features/account/donate_page.dart';
 import 'package:flutter_nc_deck/src/ui/pages/third_party_page.dart';
 import 'package:flutter_nc_deck/src/ui/util/responsive.dart';
 import 'package:flutter_nc_deck/src/ui/widgets/mobile_tabs.dart';
@@ -273,7 +272,6 @@ class DeckShell extends ConsumerWidget {
                 // 这里只是让 switch 保持穷尽，落到「我的」上也不会出事。
                 PanelView.licenses => 4,
                 PanelView.thirdParty => 4,
-                PanelView.donate => 4,
               };
               final myDayMounted = ref.watch(myDayMountedProvider);
               body = _SidebarDrawerOverlay(
@@ -336,9 +334,6 @@ class DeckShell extends ConsumerWidget {
                       embedded: true,
                       onBack: toSettings,
                     ),
-                  ),
-                PanelView.donate => _WideSplit(
-                    right: DonatePage(onBack: toSettings),
                   ),
               };
             }

@@ -176,8 +176,10 @@ lib/
       local_store.dart          SQLite cache + offline write queue (PendingOp)
       models.dart               Board / Stack / Card / Label / Comment / Attachment
       secret_store.dart         Keychain access (only used to migrate old entries out)
-    state/providers.dart        Riverpod: settings, client, board list/detail, DeckActions, SyncController
-                                (core services come from the kernel container; this layer owns state only)
+    providers/                  Riverpod providers by domain (core / board / cards / my_day /
+                                notifications / sync / account / actions / ui): declarations only
+    state/                      controllers and services: DeckActions, SyncController, CardFilters …
+                                (core services come from the kernel container; owns state only)
     i18n/                       string tables (DeckStrings + en/zh implementations + context.s)
     ui/                         board view, card detail, settings, sidebar, theme
     window/shell.dart           window and tray lifecycle

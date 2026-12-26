@@ -3,7 +3,7 @@
 
 import 'dart:convert';
 import 'package:flutter_nc_deck/src/core/config.dart';
-import 'package:flutter_nc_deck/src/state/providers.dart';
+import 'package:flutter_nc_deck/src/providers/providers.dart';
 import 'package:flutter_nc_deck/src/ui/pages/notifications_settings_page.dart';
 import 'package:flutter_nc_deck/src/ui/widgets/unread_badge.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

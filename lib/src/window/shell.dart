@@ -7,7 +7,7 @@ import 'dart:io';
 import 'package:flutter_nc_deck/src/core/app_identity.dart';
 import 'package:flutter_nc_deck/src/core/platform.dart';
 import 'package:flutter_nc_deck/src/i18n/deck_strings.dart';
-import 'package:flutter_nc_deck/src/state/providers.dart';
+import 'package:flutter_nc_deck/src/providers/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';

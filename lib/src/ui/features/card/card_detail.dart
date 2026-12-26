@@ -6,7 +6,7 @@ import 'package:flutter_nc_deck/src/core/comment_threads.dart';
 import 'package:flutter_nc_deck/src/core/deck_client.dart';
 import 'package:flutter_nc_deck/src/core/models.dart';
 import 'package:flutter_nc_deck/src/i18n/strings_scope.dart';
-import 'package:flutter_nc_deck/src/state/providers.dart';
+import 'package:flutter_nc_deck/src/providers/providers.dart';
 import 'package:flutter_nc_deck/src/ui/design/components.dart';
 import 'package:flutter_nc_deck/src/ui/design/theme.dart';
 import 'package:flutter_nc_deck/src/ui/features/card/attachment_preview.dart';

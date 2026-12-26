@@ -3,9 +3,9 @@
 
 import 'package:flutter_nc_deck/src/core/config.dart';
 import 'package:flutter_nc_deck/src/core/notification_sync.dart';
-import 'package:flutter_nc_deck/src/state/providers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter_nc_deck/src/state/server_notification_service.dart';
 
 /// 服务器通知的开关与去重账本。
 void main() {

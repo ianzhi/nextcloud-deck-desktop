@@ -8,7 +8,7 @@ import 'package:flutter_nc_deck/src/core/third_party.dart';
 import 'package:flutter_nc_deck/src/core/unread_comments.dart';
 import 'package:flutter_nc_deck/src/i18n/strings_scope.dart';
 import 'package:flutter_nc_deck/src/state/login_controller.dart';
-import 'package:flutter_nc_deck/src/state/providers.dart';
+import 'package:flutter_nc_deck/src/providers/providers.dart';
 import 'package:flutter_nc_deck/src/ui/design/components.dart';
 import 'package:flutter_nc_deck/src/ui/design/theme.dart';
 import 'package:flutter_nc_deck/src/ui/features/account/donate_card.dart';
@@ -32,6 +32,7 @@ import 'package:flutter_nc_deck/src/ui/widgets/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:flutter_nc_deck/src/state/sync_controller.dart';
 
 /// 「我的」：窄屏上的一级页面。
 ///

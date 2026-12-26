@@ -40,7 +40,8 @@ class NotificationInbox extends StateNotifier<NotificationInboxState> {
   String? _key;
   bool _disposed = false;
 
-  static String _storageKey(String accountKey) => 'notifications.inbox.$accountKey';
+  static String _storageKey(String accountKey) =>
+      'notifications.inbox.$accountKey';
 
   /// 按当前账号换列表。账号没变就直接返回。
   ///

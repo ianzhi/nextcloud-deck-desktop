@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'package:flutter_nc_deck/src/core/models.dart';
-import 'package:flutter_nc_deck/src/state/providers.dart';
+import 'package:flutter_nc_deck/src/providers/providers.dart';
 import 'package:flutter_nc_deck/src/ui/features/card/attachment_source.dart';
 import 'package:flutter_nc_deck/src/ui/features/card/card_detail.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

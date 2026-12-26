@@ -6,7 +6,7 @@ import 'package:flutter_nc_deck/src/core/models.dart';
 import 'package:flutter_nc_deck/src/core/platform.dart';
 import 'package:flutter_nc_deck/src/i18n/strings_scope.dart';
 import 'package:flutter_nc_deck/src/state/notification_inbox_state.dart';
-import 'package:flutter_nc_deck/src/state/providers.dart';
+import 'package:flutter_nc_deck/src/providers/providers.dart';
 import 'package:flutter_nc_deck/src/ui/design/components.dart';
 import 'package:flutter_nc_deck/src/ui/design/theme.dart';
 import 'package:flutter_nc_deck/src/ui/features/account/add_account_dialog.dart';
@@ -870,8 +870,7 @@ class _SettingsButton extends ConsumerWidget {
     final view = ref.watch(panelViewProvider);
     final selected = view == PanelView.settings ||
         view == PanelView.licenses ||
-        view == PanelView.thirdParty ||
-        view == PanelView.donate;
+        view == PanelView.thirdParty;
     return Tooltip(
       message: context.s.settings,
       child: Material(

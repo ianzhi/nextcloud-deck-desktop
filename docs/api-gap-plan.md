@@ -5,7 +5,7 @@
 - 仓库：`/Users/ianzhi/Code/flutter-nc-deck`（Flutter，AGPL-3.0，i18n 中英双语）
 - API 层：`lib/src/core/deck_client.dart`（已封装 `_api` / `_ocs` / `_apiV11` / `_legacy` 四种路径前缀）
 - 模型：`lib/src/core/models.dart`
-- 状态与动作：`lib/src/state/providers.dart`
+- 状态与动作：`lib/src/providers/providers.dart`
 - 界面：`lib/src/ui/`（`board_view.dart` 看板、`card_detail.dart` 卡片详情、`settings_view.dart`、`board_trash_view.dart`）
 - 文案：`lib/src/i18n/deck_strings.dart`（抽象 getter）+ `strings_zh.dart` + `strings_en.dart`，两份实现都要补，否则编译不过
 - 测试：`test/`，可参照 `assignee_test.dart`、`attachment_v11_test.dart`、`comments_activity_test.dart`、`board_trash_test.dart`
@@ -163,7 +163,7 @@ UI：看板设置里加两项——到期提醒策略（三选一）、是否同
 
 ## 9. 工程清理（顺手做）✅ 已完成
 
-`lib/src/state/providers.dart` 里 `moveStack`、`renameStack` 是自己拼的原始请求，与 `deck_client.reorderStack` / `updateStack` 重复；`reorderStack` / `updateStack` 目前零调用。统一改为调用客户端方法（注意 `reorderStack` 走 legacy 前缀、`order` 从 0 开始），再补一条测试。
+`lib/src/providers/providers.dart` 里 `moveStack`、`renameStack` 是自己拼的原始请求，与 `deck_client.reorderStack` / `updateStack` 重复；`reorderStack` / `updateStack` 目前零调用。统一改为调用客户端方法（注意 `reorderStack` 走 legacy 前缀、`order` 从 0 开始），再补一条测试。
 
 > **落地说明**：在线路径没法直接换成客户端方法——离线写队列要求 `PendingOp` 自带 method/path/body，重放时走的就是这套线格式。所以改成「线格式只有一处定义 + 测试锁住」：`test/stack_reorder_test.dart` 用真实 HTTP 服务器断言列排序打到 `PUT /index.php/apps/deck/stacks/{id}/reorder`（`order` 从 0 起）、列改名打到 `PUT .../api/v1.0/boards/{id}/stacks/{sid}` 且带全量字段；`deck_client` 里的同名方法与之对齐，改任一边都会红。
 

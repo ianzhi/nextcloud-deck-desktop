@@ -136,7 +136,9 @@ lib/
       local_store.dart          SQLite 缓存 + 离线写队列（PendingOp）
       models.dart               Board / Stack / Card / Label / Comment / Attachment
       secret_store.dart         Keychain 读写（只用于把老条目迁出来）
-    state/providers.dart        Riverpod：设置、client、看板列表/详情、DeckActions、SyncController
+    providers/                  Riverpod 提供者，按域分文件（core / board / cards / my_day /
+                                notifications / sync / account / actions / ui），只有声明与装配
+    state/                      控制器与服务本体：DeckActions、SyncController、CardFilters …
                                 （从内核容器取 core 层服务，自己只管状态与副作用）
     i18n/                       文案表（DeckStrings + 中英实现 + context.s）
     ui/                         看板视图、卡片详情、设置页、侧栏、主题

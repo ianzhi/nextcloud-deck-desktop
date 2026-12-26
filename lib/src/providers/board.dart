@@ -1,0 +1,330 @@
+// SPDX-FileCopyrightText: 2026 Ian Zhi
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'package:flutter_nc_deck/src/core/board_session.dart';
+import 'package:flutter_nc_deck/src/core/deck_client.dart';
+import 'package:flutter_nc_deck/src/core/local_store.dart';
+import 'package:flutter_nc_deck/src/core/models.dart';
+import 'package:flutter_nc_deck/src/i18n/deck_strings.dart';
+import 'package:flutter_nc_deck/src/providers/providers.dart';
+
+/// 当前打开的看板。null 时回落到账号记忆的 lastBoardId。
+final selectedBoardIdProvider = StateProvider<int?>((ref) => null);
+
+/// 真正要展示的看板 id：显式选中的优先，否则回落到当前账号记住的那块。
+
+/// 真正要展示的看板 id：显式选中的优先，否则回落到当前账号记住的那块。
+final currentBoardIdProvider = Provider<int?>(
+  (ref) =>
+      ref.watch(selectedBoardIdProvider) ??
+      ref.watch(activeAccountProvider)?.lastBoardId,
+);
+
+/// 看板清单：先出本地缓存（秒开、离线也能看），再出服务器结果。
+
+/// 看板清单：先出本地缓存（秒开、离线也能看），再出服务器结果。
+final boardsProvider = StreamProvider<List<DeckBoard>>((ref) async* {
+  final client = ref.watch(deckClientProvider);
+  final store = ref.watch(localStoreProvider);
+  final sync = ref.read(syncControllerProvider.notifier);
+  if (client == null) {
+    yield const [];
+    return;
+  }
+
+  final cached = await store?.readBoards();
+  if (cached != null && cached.boards.isNotEmpty) {
+    yield cached.boards;
+  }
+
+  try {
+    final fresh = await client.fetchBoards();
+    await store?.writeBoards(fresh);
+    sync.markOnline();
+    yield fresh;
+  } on DeckNotModified {
+    // 304：手里那份缓存就是最新的，什么都不用改。
+    sync.markOnline();
+  } on DeckOfflineException {
+    sync.markOffline();
+    if (cached == null || cached.boards.isEmpty) rethrow;
+    // 有缓存就继续用缓存的，不要给用户一个红色错误页。
+  } on DeckException catch (e) {
+    // 网关 502 / 后端 503 也一样：网是通的，只是对面答不上来。
+    // 手里有缓存就照常显示，只在同步条上说明「服务器不可用」。
+    if (!e.isServerUnavailable) rethrow;
+    sync.markServerDown(e.statusCode!);
+    if (cached == null || cached.boards.isEmpty) rethrow;
+  }
+});
+
+/// 当前看板详情（带列与卡片）。同样是「缓存先出、网络后到」。
+/// 一块板的设置（`notify-due` / `calendar` / …）。
+///
+/// 板详情里不一定带 `settings` 段，所以单独去 config 路由拿；拿不到就返回
+/// null，界面退回板详情里那份（老服务端可能整段没有）。离线读失败不当错误，
+/// 设置页没必要因为断网整片报红。
+
+/// 当前看板详情（带列与卡片）。同样是「缓存先出、网络后到」。
+/// 一块板的设置（`notify-due` / `calendar` / …）。
+///
+/// 板详情里不一定带 `settings` 段，所以单独去 config 路由拿；拿不到就返回
+/// null，界面退回板详情里那份（老服务端可能整段没有）。离线读失败不当错误，
+/// 设置页没必要因为断网整片报红。
+final boardConfigProvider =
+    FutureProvider.family<DeckBoardSettings?, int>((ref, boardId) async {
+  final client = ref.watch(deckClientProvider);
+  if (client == null) return null;
+  try {
+    final config = await client.fetchBoardConfig(boardId);
+    ref.read(syncControllerProvider.notifier).markOnline();
+    return DeckBoardSettings.fromJson(config);
+  } on DeckException {
+    return null;
+  }
+});
+
+/// 看板会话：谁在看这块板。
+///
+/// 界面（看板页）watch 它一下即可——provider 随当前看板重建、随页面销毁，
+/// 正好对应「打开登记、离开注销」；没被 watch 时什么都不做。
+/// 不放在 [boardProvider] 里面：那条流是懒启动的，`onDispose` 可能在 provider
+/// 已经销毁之后才被调用。
+
+/// 看板会话：谁在看这块板。
+///
+/// 界面（看板页）watch 它一下即可——provider 随当前看板重建、随页面销毁，
+/// 正好对应「打开登记、离开注销」；没被 watch 时什么都不做。
+/// 不放在 [boardProvider] 里面：那条流是懒启动的，`onDispose` 可能在 provider
+/// 已经销毁之后才被调用。
+final boardSessionProvider = Provider<void>((ref) {
+  // widget 测试里不登记：这条请求是纯副作用的，进了测试就会留下一个
+  // 跑不完的 dio 定时器，把「没有挂起定时器」的断言拱掉。
+  if (Platform.environment['FLUTTER_TEST'] == 'true') return;
+  final client = ref.watch(deckClientProvider);
+  final boardId = ref.watch(currentBoardIdProvider);
+  if (client == null || boardId == null) return;
+  final session = BoardSession(client: client, boardId: boardId);
+  unawaited(session.start());
+  ref.onDispose(() => unawaited(session.close()));
+});
+
+final boardProvider = StreamProvider<DeckBoard?>((ref) async* {
+  final boardId = ref.watch(currentBoardIdProvider);
+  final client = ref.watch(deckClientProvider);
+  final store = ref.watch(localStoreProvider);
+  final sync = ref.read(syncControllerProvider.notifier);
+  if (client == null || boardId == null) {
+    yield null;
+    return;
+  }
+
+  final cached = await store?.readBoard(boardId);
+  if (cached != null) {
+    yield cached.board;
+  } else {
+    // 缓存里没有这块板：多半是刚被删掉，或者别的客户端删了它。
+    // 清单里已经没有这个 id 时，别再去服务器找，直接当作「没有当前看板」。
+    final list = await store?.readBoards();
+    if (list != null && list.boards.every((b) => b.id != boardId)) {
+      yield null;
+      return;
+    }
+  }
+
+  // 有没发出去的本地改动时，先把它们推上去再拉，否则服务器那份会盖掉本地。
+  final queued = await store?.readQueue() ?? const <PendingOp>[];
+  if (queued.isNotEmpty) {
+    await sync.flush();
+    final left = await store?.readQueue() ?? const <PendingOp>[];
+    if (left.isNotEmpty) {
+      sync.markOffline();
+      if (cached != null) return;
+    }
+  }
+
+  try {
+    final fresh = await client.fetchBoard(boardId);
+    await store?.writeBoard(fresh);
+    sync.markOnline();
+    yield fresh;
+  } on DeckNotModified {
+    // 304：刚 yield 的缓存就是最新的。
+    sync.markOnline();
+  } on DeckOfflineException {
+    sync.markOffline();
+    if (cached == null) rethrow;
+  } on DeckException catch (e) {
+    if (!e.isServerUnavailable) rethrow;
+    sync.markServerDown(e.statusCode!);
+    if (cached == null) rethrow;
+  }
+});
+
+/// 排队里还没推上去的本地评论（离线写的），按卡片过滤出来。
+Future<List<DeckComment>> _pendingComments(
+    LocalStore? store, int cardId) async {
+  final ops = await store?.readQueue() ?? const <PendingOp>[];
+  final result = <DeckComment>[];
+  for (final op in ops) {
+    if (op.method != 'POST' || !op.ocs) continue;
+    if (op.path != '/cards/$cardId/comments') continue;
+    result.add(DeckComment(
+      id: op.localId ?? -1,
+      cardId: cardId,
+      message: (op.body?['message'] ?? '').toString(),
+      actorId: '',
+      actorDisplayName: DeckStrings.current.me,
+      parentId: (op.body?['parentId'] as num?)?.toInt() ?? 0,
+      createdAt: op.createdAt,
+      pending: true,
+    ));
+  }
+  return result;
+}
+
+/// 某张卡片的评论：本地缓存 + 未同步的本地评论先出，再拉服务器。
+
+/// 某张卡片的评论：本地缓存 + 未同步的本地评论先出，再拉服务器。
+final commentsProvider =
+    StreamProvider.family<List<DeckComment>, int>((ref, cardId) async* {
+  final client = ref.watch(deckClientProvider);
+  final store = ref.watch(localStoreProvider);
+  final sync = ref.read(syncControllerProvider.notifier);
+  if (client == null) {
+    yield const [];
+    return;
+  }
+
+  final cached = await store?.readComments(cardId);
+  final queuedLocally = await _pendingComments(store, cardId);
+  final initial = <DeckComment>[...?cached?.comments, ...queuedLocally];
+  if (initial.isNotEmpty) yield initial;
+
+  // 有本地评论没推上去就先推一把，否则一会儿拉回来的列表里没有它。
+  if (queuedLocally.isNotEmpty) {
+    await sync.flush();
+  }
+
+  try {
+    final fresh = await client.fetchComments(cardId);
+    await store?.writeComments(cardId, fresh);
+    sync.markOnline();
+    final left = await _pendingComments(store, cardId);
+    yield [...fresh, ...left];
+  } on DeckOfflineException {
+    sync.markOffline();
+    if (initial.isEmpty) yield const [];
+  } on DeckException catch (e) {
+    if (!e.isServerUnavailable) rethrow;
+    sync.markServerDown(e.statusCode!);
+    if (initial.isEmpty) yield const [];
+  }
+});
+
+/// Deck 活动流（只读，来自 Nextcloud 活动应用）。离线时只能报错，本地不存。
+/// 一块板里已归档的列。板详情的 `stacks` 不带它们，得单独拉一次。
+/// 只在展开「已归档列」时才读，不占首屏。
+
+/// Deck 活动流（只读，来自 Nextcloud 活动应用）。离线时只能报错，本地不存。
+/// 一块板里已归档的列。板详情的 `stacks` 不带它们，得单独拉一次。
+/// 只在展开「已归档列」时才读，不占首屏。
+final archivedStacksProvider =
+    FutureProvider.family<List<DeckStack>, int>((ref, boardId) async {
+  final client = ref.watch(deckClientProvider);
+  if (client == null) return const [];
+  final sync = ref.read(syncControllerProvider.notifier);
+  try {
+    final stacks = await client.fetchArchivedStacks(boardId);
+    sync.markOnline();
+    return stacks;
+  } on DeckException catch (e) {
+    if (!e.isServerUnavailable) rethrow;
+    sync.markServerDown(e.statusCode!);
+    return const [];
+  }
+});
+
+/// 附件区是否显示已删除（软删）的附件。按卡片分开记，切换卡片不串。
+
+/// 附件区是否显示已删除（软删）的附件。按卡片分开记，切换卡片不串。
+final attachmentShowDeletedProvider =
+    StateProvider.family<bool, int>((ref, cardId) => false);
+
+/// 卡片附件：直接读服务器，不做本地缓存（附件的真相在服务器上）。
+
+/// 卡片附件：直接读服务器，不做本地缓存（附件的真相在服务器上）。
+final attachmentsProvider =
+    FutureProvider.family<List<DeckAttachment>, int>((ref, cardId) async {
+  final client = ref.watch(deckClientProvider);
+  if (client == null) return const [];
+  final board = ref.read(boardProvider).valueOrNull;
+  var stackId = 0;
+  if (board != null) {
+    for (final stack in board.stacks) {
+      if (stack.cards.any((c) => c.id == cardId)) {
+        stackId = stack.id;
+        break;
+      }
+    }
+  }
+  try {
+    final items = await client.fetchAttachments(
+      cardId,
+      boardId: board?.id ?? 0,
+      stackId: stackId,
+    );
+    ref.read(syncControllerProvider.notifier).markOnline();
+    return items;
+  } on DeckOfflineException {
+    ref.read(syncControllerProvider.notifier).markOffline();
+    rethrow;
+  } on DeckException catch (e) {
+    if (!e.isServerUnavailable) rethrow;
+    ref.read(syncControllerProvider.notifier).markServerDown(e.statusCode!);
+    rethrow;
+  }
+});
+
+/// 看板成员（只读，服务器为准）。离线时退回空列表：负责人只能改在线，
+/// 显示上宁可少一行，也不要拿过期名单去指派。
+
+/// 看板成员（只读，服务器为准）。离线时退回空列表：负责人只能改在线，
+/// 显示上宁可少一行，也不要拿过期名单去指派。
+final boardParticipantsProvider =
+    FutureProvider.family<List<DeckBoardParticipant>, int>(
+        (ref, boardId) async {
+  final client = ref.watch(deckClientProvider);
+  if (client == null) return const [];
+  try {
+    final items = await client.fetchParticipants(boardId);
+    ref.read(syncControllerProvider.notifier).markOnline();
+    return items;
+  } on DeckException {
+    return const [];
+  }
+});
+
+final activityProvider = FutureProvider<List<DeckActivity>>((ref) async {
+  final client = ref.watch(deckClientProvider);
+  if (client == null) return const [];
+  try {
+    final items = await client.fetchActivity(limit: 60);
+    ref.read(syncControllerProvider.notifier).markOnline();
+    return items;
+  } on DeckOfflineException {
+    ref.read(syncControllerProvider.notifier).markOffline();
+    rethrow;
+  } on DeckException catch (e) {
+    if (!e.isServerUnavailable) rethrow;
+    ref.read(syncControllerProvider.notifier).markServerDown(e.statusCode!);
+    rethrow;
+  }
+});
+
+/// 账号层面的操作：添加、切换、删除、补显示名。

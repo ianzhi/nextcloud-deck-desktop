@@ -8,10 +8,11 @@ import 'package:flutter_nc_deck/src/core/platform.dart';
 import 'package:flutter_nc_deck/src/core/third_party.dart';
 import 'package:flutter_nc_deck/src/i18n/deck_strings.dart';
 import 'package:flutter_nc_deck/src/i18n/strings_scope.dart';
-import 'package:flutter_nc_deck/src/state/providers.dart';
+import 'package:flutter_nc_deck/src/providers/providers.dart';
 import 'package:flutter_nc_deck/src/state/updater_state.dart';
 import 'package:flutter_nc_deck/src/ui/design/components.dart';
 import 'package:flutter_nc_deck/src/ui/design/theme.dart';
+import 'package:flutter_nc_deck/src/ui/features/account/donate_dialog.dart';
 import 'package:flutter_nc_deck/src/ui/pages/feedback_page.dart';
 import 'package:flutter_nc_deck/src/ui/pages/notifications_settings_page.dart';
 import 'package:flutter_nc_deck/src/ui/util/responsive.dart';
@@ -43,9 +44,8 @@ class SettingsView extends ConsumerWidget {
     ].join(' · ');
 
     return SingleChildScrollView(
-      padding: compact
-          ? const EdgeInsets.fromLTRB(16, 18, 16, 30)
-          : DeckSpace.page,
+      padding:
+          compact ? const EdgeInsets.fromLTRB(16, 18, 16, 30) : DeckSpace.page,
       // 设置页跟「内容宽度」走：定宽居中、全宽拉满，和列表页同一口径。
       child: DeckPageWidth(
         child: Column(
@@ -97,9 +97,8 @@ class SettingsView extends ConsumerWidget {
                       DeckContentWidth.fixed => context.s.contentWidthFixed,
                       DeckContentWidth.full => context.s.contentWidthFull,
                     },
-                    onChanged: (width) => ref
-                        .read(accountActionsProvider)
-                        .setContentWidth(width),
+                    onChanged: (width) =>
+                        ref.read(accountActionsProvider).setContentWidth(width),
                   ),
                 ),
                 _PickRow<DeckTextSize>(
@@ -196,8 +195,7 @@ class SettingsView extends ConsumerWidget {
                   title: context.s.donateSection,
                   hint: context.s.donateDetail,
                   chevron: true,
-                  onTap: () => ref.read(panelViewProvider.notifier).state =
-                      PanelView.donate,
+                  onTap: () => showDonateDialog(context),
                 ),
               ],
             ),
@@ -595,130 +593,135 @@ class UpdateSection extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-
-        // —— 状态文案 ——
-        Text(
-          switch (state.stage) {
-            UpdateStage.checking => context.s.updateChecking,
-            UpdateStage.upToDate => context.s.updateLatest,
-            UpdateStage.available => context.s.updateAvailable(
-                state.release?.version ?? '', state.release?.sizeText ?? ''),
-            UpdateStage.downloading =>
-              context.s.updateInstallPercent((state.progress * 100).round()),
-            UpdateStage.installing => context.s.updateInstalling,
-            UpdateStage.failed => state.error ?? context.s.updateFailedPlain,
-            UpdateStage.idle =>
-              context.s.lastCheckedLabel(_lastCheckedText(state.lastChecked)),
-          },
-          style: TextStyle(
-            fontSize: DeckType.caption,
-            color: state.stage == UpdateStage.failed
-                ? DeckPalette.danger
-                : DeckPalette.sub,
-            height: 1.5,
-          ),
-        ),
-
-        if (state.stage == UpdateStage.downloading) ...[
-          const SizedBox(height: 8),
-          ClipRRect(
-            borderRadius: DeckRadius.xsAll,
-            child: LinearProgressIndicator(
-              value: state.progress,
-              minHeight: 4,
-              backgroundColor: DeckPalette.surface,
-              color: DeckPalette.accent,
-            ),
-          ),
-        ],
-
-        if (state.stage == UpdateStage.installing) ...[
-          const SizedBox(height: 8),
-          ClipRRect(
-            borderRadius: DeckRadius.xsAll,
-            child: LinearProgressIndicator(
-              minHeight: 4,
-              backgroundColor: DeckPalette.surface,
-              color: DeckPalette.accent,
-            ),
-          ),
-        ],
-
-        // —— 更新说明 ——
-        if (state.release != null && state.stage == UpdateStage.available) ...[
-          const SizedBox(height: 10),
-          DeckSurface(
-            width: double.infinity,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  context.s.updateNotes(state.release!.version),
-                  style: TextStyle(
-                    fontSize: DeckType.caption,
-                    fontWeight: FontWeight.w600,
-                    color: DeckPalette.text,
-                  ),
+              // —— 状态文案 ——
+              Text(
+                switch (state.stage) {
+                  UpdateStage.checking => context.s.updateChecking,
+                  UpdateStage.upToDate => context.s.updateLatest,
+                  UpdateStage.available => context.s.updateAvailable(
+                      state.release?.version ?? '',
+                      state.release?.sizeText ?? ''),
+                  UpdateStage.downloading => context.s
+                      .updateInstallPercent((state.progress * 100).round()),
+                  UpdateStage.installing => context.s.updateInstalling,
+                  UpdateStage.failed =>
+                    state.error ?? context.s.updateFailedPlain,
+                  UpdateStage.idle => context.s
+                      .lastCheckedLabel(_lastCheckedText(state.lastChecked)),
+                },
+                style: TextStyle(
+                  fontSize: DeckType.caption,
+                  color: state.stage == UpdateStage.failed
+                      ? DeckPalette.danger
+                      : DeckPalette.sub,
+                  height: 1.5,
                 ),
-                const SizedBox(height: 6),
-                Text(
-                  _excerpt(state.release!.notes),
-                  maxLines: 6,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: DeckType.caption,
-                    color: DeckPalette.sub,
-                    height: 1.55,
+              ),
+
+              if (state.stage == UpdateStage.downloading) ...[
+                const SizedBox(height: 8),
+                ClipRRect(
+                  borderRadius: DeckRadius.xsAll,
+                  child: LinearProgressIndicator(
+                    value: state.progress,
+                    minHeight: 4,
+                    backgroundColor: DeckPalette.surface,
+                    color: DeckPalette.accent,
                   ),
                 ),
               ],
-            ),
-          ),
-        ],
 
-        const SizedBox(height: 10),
-        Row(
-          children: [
-            if (state.stage == UpdateStage.available)
-              DeckButton(
-                label: context.s.updateDownloadAndInstall,
-                icon: Icons.system_update_alt,
-                dense: true,
-                onTap: () => controller.install(),
-              )
-            else if (state.stage == UpdateStage.downloading)
-              DeckButton(
-                label: context.s.cancel,
-                kind: DeckButtonKind.ghost,
-                dense: true,
-                onTap: controller.cancel,
-              )
-            else
-              DeckButton(
-                label: context.s.updateCheck,
-                icon: Icons.refresh,
-                kind: DeckButtonKind.ghost,
-                dense: true,
-                onTap: state.busy ? null : () => controller.checkManually(),
+              if (state.stage == UpdateStage.installing) ...[
+                const SizedBox(height: 8),
+                ClipRRect(
+                  borderRadius: DeckRadius.xsAll,
+                  child: LinearProgressIndicator(
+                    minHeight: 4,
+                    backgroundColor: DeckPalette.surface,
+                    color: DeckPalette.accent,
+                  ),
+                ),
+              ],
+
+              // —— 更新说明 ——
+              if (state.release != null &&
+                  state.stage == UpdateStage.available) ...[
+                const SizedBox(height: 10),
+                DeckSurface(
+                  width: double.infinity,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        context.s.updateNotes(state.release!.version),
+                        style: TextStyle(
+                          fontSize: DeckType.caption,
+                          fontWeight: FontWeight.w600,
+                          color: DeckPalette.text,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        _excerpt(state.release!.notes),
+                        maxLines: 6,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: DeckType.caption,
+                          color: DeckPalette.sub,
+                          height: 1.55,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  if (state.stage == UpdateStage.available)
+                    DeckButton(
+                      label: context.s.updateDownloadAndInstall,
+                      icon: Icons.system_update_alt,
+                      dense: true,
+                      onTap: () => controller.install(),
+                    )
+                  else if (state.stage == UpdateStage.downloading)
+                    DeckButton(
+                      label: context.s.cancel,
+                      kind: DeckButtonKind.ghost,
+                      dense: true,
+                      onTap: controller.cancel,
+                    )
+                  else
+                    DeckButton(
+                      label: context.s.updateCheck,
+                      icon: Icons.refresh,
+                      kind: DeckButtonKind.ghost,
+                      dense: true,
+                      onTap:
+                          state.busy ? null : () => controller.checkManually(),
+                    ),
+                  const Spacer(),
+                  DeckButton(
+                    label: context.s.updateAllVersions,
+                    kind: DeckButtonKind.ghost,
+                    dense: true,
+                    onTap: () => launchUrl(
+                      Uri.parse(
+                          'https://github.com/ianzhi/nextcloud-deck-desktop/releases'),
+                      mode: LaunchMode.externalApplication,
+                    ),
+                  ),
+                ],
               ),
-            const Spacer(),
-            DeckButton(
-              label: context.s.updateAllVersions,
-              kind: DeckButtonKind.ghost,
-              dense: true,
-              onTap: () => launchUrl(
-                Uri.parse(
-                    'https://github.com/ianzhi/nextcloud-deck-desktop/releases'),
-                mode: LaunchMode.externalApplication,
+              Text(
+                context.s.updateIntro,
+                style: TextStyle(
+                    fontSize: DeckType.micro,
+                    color: DeckPalette.faint,
+                    height: 1.5),
               ),
-            ),
-          ],
-        ),
-        Text(
-          context.s.updateIntro,
-          style: TextStyle(
-              fontSize: DeckType.micro, color: DeckPalette.faint, height: 1.5),
-        ),
             ],
           ),
         ),
@@ -865,7 +868,8 @@ class _PickRowState<T> extends State<_PickRow<T>> {
         chevron: true,
         trailing: Text(
           widget.labelOf(context, widget.value),
-          style: TextStyle(fontSize: DeckType.caption, color: DeckPalette.faint),
+          style:
+              TextStyle(fontSize: DeckType.caption, color: DeckPalette.faint),
         ),
         onTap: () =>
             _controller.isOpen ? _controller.close() : _controller.open(),

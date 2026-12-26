@@ -15,7 +15,11 @@ import 'package:flutter_nc_deck/src/ui/widgets/widgets.dart';
 /// 窄屏「我的 → 请我喝咖啡」和桌面右栏的赞赏面板共用这一份，尺寸、留白、
 /// 文案都只有一处定义。外面是什么容器（整页还是右栏面板）由调用方决定。
 class DonateCard extends StatefulWidget {
-  const DonateCard({super.key});
+  const DonateCard({super.key, this.bare = false});
+
+  /// 只画内容、不套外框（[DeckSurface]）。弹窗自己已经是那张卡片，
+  /// 再套一层会出现大小两层描边；手机整页则用默认值，自带外框。
+  final bool bare;
 
   @override
   State<DonateCard> createState() => _DonateCardState();
@@ -58,66 +62,68 @@ class _DonateCardState extends State<DonateCard> {
 
   @override
   Widget build(BuildContext context) {
+    final content = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(Icons.coffee_outlined, size: 22, color: DeckPalette.accent),
+        const SizedBox(height: DeckSpace.lg),
+        Text(
+          context.s.donateThanks,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: DeckType.title,
+            fontWeight: FontWeight.w700,
+            color: DeckPalette.text,
+          ),
+        ),
+        const SizedBox(height: DeckSpace.sm),
+        Text(
+          context.s.donateHint,
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: DeckType.caption, color: DeckPalette.sub),
+        ),
+        const SizedBox(height: 18),
+        // 二维码要留白才扫得动，所以外框浅底、不裁圆角。
+        ClipRRect(
+          borderRadius: DeckRadius.mdAll,
+          child: Container(
+            color: Colors.white,
+            padding: const EdgeInsets.all(DeckSpace.sm),
+            child: Image.asset(
+              'assets/branding/donate.png',
+              width: 260,
+              height: 260,
+              fit: BoxFit.contain,
+              filterQuality: FilterQuality.medium,
+            ),
+          ),
+        ),
+        const SizedBox(height: DeckSpace.xxl),
+        // 按钮宽度对齐二维码那一块，视觉上成一个整体，不要一个小胶囊浮在中间。
+        SizedBox(
+          width: 264,
+          child: PrimaryButton(
+            label: _saving ? context.s.donatesaving : context.s.donateSave,
+            icon: Icons.download_outlined,
+            busy: _saving,
+            dense: true,
+            onTap: _saving ? null : _save,
+          ),
+        ),
+        const SizedBox(height: 14),
+        Text(
+          context.s.donateFooter,
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: DeckType.micro, color: DeckPalette.faint),
+        ),
+      ],
+    );
+    if (widget.bare) return content;
     return DeckSurface(
       radius: DeckRadius.lg,
       padding: const EdgeInsets.symmetric(
           horizontal: DeckSpace.xxl, vertical: DeckSpace.xl),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.coffee_outlined, size: 22, color: DeckPalette.accent),
-          const SizedBox(height: DeckSpace.lg),
-          Text(
-            context.s.donateThanks,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: DeckType.title,
-              fontWeight: FontWeight.w700,
-              color: DeckPalette.text,
-            ),
-          ),
-          const SizedBox(height: DeckSpace.sm),
-          Text(
-            context.s.donateHint,
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: DeckType.caption, color: DeckPalette.sub),
-          ),
-          const SizedBox(height: 18),
-          // 二维码要留白才扫得动，所以外框浅底、不裁圆角。
-          ClipRRect(
-            borderRadius: DeckRadius.mdAll,
-            child: Container(
-              color: Colors.white,
-              padding: const EdgeInsets.all(DeckSpace.sm),
-              child: Image.asset(
-                'assets/branding/donate.png',
-                width: 260,
-                height: 260,
-                fit: BoxFit.contain,
-                filterQuality: FilterQuality.medium,
-              ),
-            ),
-          ),
-          const SizedBox(height: DeckSpace.xxl),
-          // 按钮宽度对齐二维码那一块，视觉上成一个整体，不要一个小胶囊浮在中间。
-          SizedBox(
-            width: 264,
-            child: PrimaryButton(
-              label: _saving ? context.s.donatesaving : context.s.donateSave,
-              icon: Icons.download_outlined,
-              busy: _saving,
-              dense: true,
-              onTap: _saving ? null : _save,
-            ),
-          ),
-          const SizedBox(height: 14),
-          Text(
-            context.s.donateFooter,
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: DeckType.micro, color: DeckPalette.faint),
-          ),
-        ],
-      ),
+      child: content,
     );
   }
 }
