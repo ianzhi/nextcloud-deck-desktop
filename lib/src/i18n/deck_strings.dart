@@ -721,4 +721,20 @@ abstract class DeckStrings {
   /// 甘特条上的期限提示：还剩 / 已经拖了几天。
   String daysLeft(int days);
   String daysOverdue(int days);
+
+  // ---------------------------------------------------------------- 补充 11（Markdown 编辑器）
+  String get mdBold;
+  String get mdItalic;
+  String get mdUnderline;
+  String get mdHeadingMenu;
+  String mdHeading(int level);
+  String get mdTodo;
+  String get mdBullet;
+  String get mdOrdered;
+  String get mdListMenu;
+  String get mdLink;
+  String get mdMore;
+  String get mdWrite;
+  String get mdPreview;
+  String get mdEmptyPreview;
 }

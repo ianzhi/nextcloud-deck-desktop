@@ -399,6 +399,7 @@ DeckPageWidth(maxWidth: 760)   ← 只夹宽度、居中，不碰高度
 | 设置页分组 | `DeckGroup`（组名 + 一句灰字说明 + 一张卡片，组内行间一条 hairline） |
 | 设置页行 | `DeckRow`（图标 → 标题(+可选一行小字) → 右侧摘要 → 可选箭头；整行可点） |
 | 输入框 | `DeckField` |
+| 长文本 / Markdown 字段 | `MarkdownEditor`（工具条 + 写/预览两态，存原样 Markdown，见 4.2） |
 | 按钮 | `DeckButton`（`primary` / `secondary` / `ghost` / `danger` 四种，两档高度，见 4.1） |
 | 行内文字操作 | `DeckLinkButton`（「清空」「重试」「展开」「加载更多」这类链接式动作，见 4.1） |
 | 文本标签/计数 | `DeckTag` |
@@ -434,6 +435,19 @@ DeckPageWidth(maxWidth: 760)   ← 只夹宽度、居中，不碰高度
 - 同一屏里的同类动作必须同一档位。典型反例：「我的一天 / 通知 / 回收站」页头的刷新按钮，宽屏走 `IconBtn`、窄屏走 `TitleBarAction`，不能一个 28 一个 24。
 - 例外只有一种：整块区域本身就是可点形状（如看板末尾「＋ 添加卡片」占满一列的虚线槽位），它属于区域占位而不是按钮，可以自绘，但字号/颜色仍取令牌。
 
+
+## 4.2 Markdown 编辑器（`MarkdownEditor`）
+
+卡片描述这类字段存的就是 **Markdown 原文**（Deck 服务端、网页端都是这个口径），所以客户端不做富文本模型，只做「给文本加标记」的辅助工具条 + 只读预览。
+
+- 组件：`lib/src/ui/widgets/markdown_editor.dart`，只吃一个 `TextEditingController`，外壳交给调用方；`initiallyPreviewing` 可让它进来就停在预览态（纯展示场景）。
+- 工具条高度 `DeckSize.toolbar`（32），按钮 `DeckSize.toolButton`（26，圆角 6）；分组：B/I/U ｜ H1–H3 ｜ 待办·无序·有序 ｜ 链接，右侧「写/预览」分段开关。
+- 宽度 `< compactBreakpoint`（默认 480）时收成「H 下拉 / 列表三合一 / ⋯」，别让窄面板里塞满图标。
+- 快捷键：⌘B / ⌘I / ⌘U，⌥⌘1~3 设标题；回车自动续 `- ` / `1. ` / `- [ ] `，空条目回车退出列表。
+- 预览用 `flutter_markdown_plus`；两处约定要记住：
+  - `<u>…</u>` 是下划线的存法（Markdown 没这语法），组件里自带内联语法 + builder 认它；
+  - 渲染前过一遍 `markdownForDisplay()`：把列表项之间的空行去掉，否则「松散列表」里的待办会退化成圆点。
+- 摘要类场景用 `markdownToPlain()` 抹掉语法，不要把 `**`、`- [ ]` 直接摆到看板卡片上。
 
 ## 5. 列表行（cell）规范
 

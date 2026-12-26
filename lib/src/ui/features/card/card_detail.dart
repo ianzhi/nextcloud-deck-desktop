@@ -17,6 +17,7 @@ import 'package:flutter_nc_deck/src/ui/widgets/dialogs.dart';
 import 'package:flutter_nc_deck/src/ui/widgets/mobile_title_bar.dart';
 import 'package:flutter_nc_deck/src/ui/widgets/widgets.dart';
 import 'package:flutter_nc_deck/src/ui/util/feedback.dart';
+import 'package:flutter_nc_deck/src/ui/widgets/markdown_editor.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -299,10 +300,12 @@ class _CardDetailDialogState extends ConsumerState<CardDetailDialog>
                           vertical: DeckSpace.md),
                       child: const DeckHairline(),
                     ),
-                    DeckField(
+                    // 描述是 Markdown（Deck 网页端就是按 Markdown 存/渲染的），
+                    // 这里给一个带工具条的编辑器，写的时候不用记语法。
+                    MarkdownEditor(
                       controller: _description,
-                      minLines: 5,
-                      maxLines: 12,
+                      minLines: 6,
+                      maxLines: 14,
                       hint: context.s.descriptionHint,
                     ),
                     const SizedBox(height: 14),

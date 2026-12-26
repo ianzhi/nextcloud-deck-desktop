@@ -112,6 +112,12 @@ class DeckSize {
   /// 面板开关（侧栏收起/展开）按钮边长。
   static const double panelToggle = 24;
 
+  /// Markdown 编辑器工具条高度。
+  static const double toolbar = 32;
+
+  /// 工具条上单个格式按钮的边长（26 → 32 高的条里上下各留 3）。
+  static const double toolButton = 26;
+
   /// 看板列宽（桌面）。278 是设计稿量出来的：一行卡片标题大约 15 个汉字。
   static const double boardColumn = 278;
 

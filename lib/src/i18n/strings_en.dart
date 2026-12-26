@@ -1248,4 +1248,33 @@ class EnStrings extends DeckStrings {
   String daysLeft(int days) => '$days d left';
   @override
   String daysOverdue(int days) => '$days d late';
+  // ---------------------------------------------------------------- 补充 11（Markdown 编辑器）
+  @override
+  String get mdBold => 'Bold';
+  @override
+  String get mdItalic => 'Italic';
+  @override
+  String get mdUnderline => 'Underline';
+  @override
+  String get mdHeadingMenu => 'Heading level';
+  @override
+  String mdHeading(int level) => 'Heading $level';
+  @override
+  String get mdTodo => 'To-do';
+  @override
+  String get mdBullet => 'Bulleted list';
+  @override
+  String get mdOrdered => 'Numbered list';
+  @override
+  String get mdListMenu => 'List';
+  @override
+  String get mdLink => 'Link';
+  @override
+  String get mdMore => 'More formatting';
+  @override
+  String get mdWrite => 'Write';
+  @override
+  String get mdPreview => 'Preview';
+  @override
+  String get mdEmptyPreview => 'Nothing here yet.';
 }

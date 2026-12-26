@@ -22,6 +22,7 @@ import 'package:flutter_nc_deck/src/ui/widgets/dialogs.dart';
 import 'package:flutter_nc_deck/src/ui/widgets/mobile_title_bar.dart';
 import 'package:flutter_nc_deck/src/ui/widgets/perf_page.dart';
 import 'package:flutter_nc_deck/src/ui/widgets/widgets.dart';
+import 'package:flutter_nc_deck/src/core/markdown_text.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -1414,9 +1415,9 @@ class _CardTile extends ConsumerWidget {
                         if (card.description.trim().isNotEmpty) ...[
                           const SizedBox(height: 3),
                           Text(
-                            card.description
-                                .replaceAll(RegExp(r'\s+'), ' ')
-                                .trim(),
+                            // 摘要不该看见 ** `- [ ]` 这些语法：先抹平成纯文字，
+                            // 再压成一行（两行高只放得下能读的字）。
+                            markdownToPlain(card.description),
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(

@@ -1131,4 +1131,33 @@ class ZhStrings extends DeckStrings {
   String daysLeft(int days) => '剩 $days 天';
   @override
   String daysOverdue(int days) => '超 $days 天';
+  // ---------------------------------------------------------------- 补充 11（Markdown 编辑器）
+  @override
+  String get mdBold => '加粗';
+  @override
+  String get mdItalic => '斜体';
+  @override
+  String get mdUnderline => '下划线';
+  @override
+  String get mdHeadingMenu => '标题级别';
+  @override
+  String mdHeading(int level) => '$level 级标题';
+  @override
+  String get mdTodo => '待办';
+  @override
+  String get mdBullet => '无序列表';
+  @override
+  String get mdOrdered => '有序列表';
+  @override
+  String get mdListMenu => '列表';
+  @override
+  String get mdLink => '链接';
+  @override
+  String get mdMore => '更多格式';
+  @override
+  String get mdWrite => '写';
+  @override
+  String get mdPreview => '预览';
+  @override
+  String get mdEmptyPreview => '这里还什么都没有。';
 }
