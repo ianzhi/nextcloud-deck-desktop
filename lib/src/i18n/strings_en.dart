@@ -694,6 +694,65 @@ class EnStrings extends DeckStrings {
   @override
   String get settingsGroupNotifications => 'Reminders and push';
 
+  // --- Logs ---
+  String get logSection => 'Logs';
+  String get settingsGroupLog => 'Send them along when something breaks';
+  String get logEnabledLabel => 'Record logs';
+  String get logEnabledHint =>
+      'Requests, sync, calendar and errors; turning it off stops writing, existing files stay';
+  String get logRetentionLabel => 'Keep for';
+  String get logRetentionHint => 'Anything older is deleted on the next write';
+  String get logRetentionTitle => 'Keep for';
+  String logDays(int days) => days == 1 ? '1 day' : '$days days';
+  String get logKeep1Hint => 'Today only, smallest footprint';
+  String get logKeep3Hint => 'Short-term troubleshooting';
+  String get logKeep7Hint => 'Default: covers a week of anomalies';
+  String get logKeep30Hint => 'Long-term evidence, pair with a bigger cap';
+  String get logMaxLabel => 'Size cap';
+  String get logMaxHint => 'Oldest files go first, so it never fills the disk';
+  String get logMaxTitle => 'Size cap';
+  String logMegabytes(int megabytes) => '$megabytes MB';
+  String get logCap2Hint => 'Only the most recent bit';
+  String get logCap10Hint => 'Default: hard to reach in normal use';
+  String get logCap50Hint => 'For deep troubleshooting, uses more space';
+  String get logViewLabel => 'View logs';
+  String get logViewHint => 'Filter by level, search, follow the tail';
+  String get logClearLabel => 'Clear logs';
+  String get logClearHint => 'Deletes all logs; settings and cache stay';
+  String get logClearTitle => 'Clear logs';
+  String get logClearConfirm =>
+      'All log files will be deleted. Exported copies are untouched.';
+  String get logClearAction => 'Clear';
+  String get logCleared => 'Logs cleared';
+  String logStatsLabel(int count, String size) => '$count lines · $size';
+  String get logViewerTitle => 'Logs';
+  String logViewerSubtitle(int days, int count) =>
+      'Last ${days == 1 ? 'day' : '$days days'} · $count lines';
+  String get logFilterAll => 'All';
+  String get logFilterWarn => 'Warnings';
+  String get logFilterError => 'Errors';
+  String get logFollow => 'Follow';
+  String get logFollowOff => 'Paused';
+  String get logSearchHint => 'Search path, status code or keyword';
+  String get logEmpty => 'No logs yet';
+  String get logLoadMore => 'Load earlier entries';
+  String get logEarliest => 'That is the oldest entry';
+  String get logEmptyDetail =>
+      'Come back after using the app a bit, or check that recording is on.';
+  String get logExportTooltip => 'Export logs';
+  String logExported(String path) => 'Exported to $path';
+  String get logExportFailed => 'Export failed: log folder unavailable';
+  String get logClearTooltip => 'Clear logs';
+  String logFooter(int days, int megabytes, String size) =>
+      'Keep $days d · cap $megabytes MB · now $size';
+  String logLocation(String path) => 'At $path';
+
+  // --- In-app notices ---
+  String inAppNoticeMany(int count) => '$count new notifications';
+  String inAppDueTitle(int count) =>
+      count == 1 ? '1 card due today' : '$count cards due today';
+  String get inAppDueBody => 'Open My Day to see them';
+
   // --- 系统日历 ---
   String get calendarSection => 'Calendar';
   String get settingsGroupCalendar => 'Due dates in your calendar';

@@ -13,11 +13,13 @@ import 'package:flutter_nc_deck/src/ui/design/theme.dart';
 import 'package:flutter_nc_deck/src/ui/features/board/quick_add.dart';
 import 'package:flutter_nc_deck/src/ui/features/board/sidebar.dart';
 import 'package:flutter_nc_deck/src/ui/features/card/card_detail.dart';
+import 'package:flutter_nc_deck/src/ui/features/notifications/in_app_toast.dart';
 import 'package:flutter_nc_deck/src/ui/features/search/search_sheet.dart';
 import 'package:flutter_nc_deck/src/ui/features/sync/conflict_dialog.dart';
 import 'package:flutter_nc_deck/src/ui/pages/board_trash_view.dart';
 import 'package:flutter_nc_deck/src/ui/pages/board_view.dart';
 import 'package:flutter_nc_deck/src/ui/pages/login_view.dart';
+import 'package:flutter_nc_deck/src/ui/pages/logs_page.dart';
 import 'package:flutter_nc_deck/src/ui/pages/me_view.dart';
 import 'package:flutter_nc_deck/src/ui/pages/my_day_view.dart';
 import 'package:flutter_nc_deck/src/ui/pages/notifications_view.dart';
@@ -167,7 +169,7 @@ class DeckShell extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final settingsAsync = ref.watch(settingsProvider);
-    final view = PanelView.settings;
+    final view = ref.watch(panelViewProvider);
     final drawerOpen = ref.watch(sidebarDrawerProvider);
     final error = ref.watch(panelErrorProvider);
     final notice = ref.watch(dataNoticeProvider);
@@ -272,6 +274,7 @@ class DeckShell extends ConsumerWidget {
                 // 这里只是让 switch 保持穷尽，落到「我的」上也不会出事。
                 PanelView.licenses => 4,
                 PanelView.thirdParty => 4,
+                PanelView.logs => 4,
               };
               final myDayMounted = ref.watch(myDayMountedProvider);
               body = _SidebarDrawerOverlay(
@@ -335,11 +338,20 @@ class DeckShell extends ConsumerWidget {
                       onBack: toSettings,
                     ),
                   ),
+                PanelView.logs => _WideSplit(
+                    right: LogsPage(
+                      embedded: true,
+                      onBack: toSettings,
+                    ),
+                  ),
               };
             }
 
-            final content = Column(
+            // 应用内通知浮在所有内容之上（右上角那一叠），所以套一层 Stack。
+            final content = Stack(
               children: [
+                Column(
+                  children: [
                 if (unsynced.isNotEmpty || queued > 0)
                   UnsyncedBar(
                     failed: unsynced.length,
@@ -357,6 +369,9 @@ class DeckShell extends ConsumerWidget {
                   child: body,
                 ),
                 if (narrow) const DeckTabBar(),
+                  ],
+                ),
+                const InAppToastHost(),
               ],
             );
 

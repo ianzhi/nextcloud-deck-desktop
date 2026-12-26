@@ -396,6 +396,59 @@ abstract class DeckStrings {
   String get settingsGroupFeedback;
   String get settingsGroupNotifications;
 
+  // --- 日志 ---
+  String get logSection;
+  String get settingsGroupLog;
+  String get logEnabledLabel;
+  String get logEnabledHint;
+  String get logRetentionLabel;
+  String get logRetentionHint;
+  String get logRetentionTitle;
+  String logDays(int days);
+  String get logKeep1Hint;
+  String get logKeep3Hint;
+  String get logKeep7Hint;
+  String get logKeep30Hint;
+  String get logMaxLabel;
+  String get logMaxHint;
+  String get logMaxTitle;
+  String logMegabytes(int megabytes);
+  String get logCap2Hint;
+  String get logCap10Hint;
+  String get logCap50Hint;
+  String get logViewLabel;
+  String get logViewHint;
+  String get logClearLabel;
+  String get logClearHint;
+  String get logClearTitle;
+  String get logClearConfirm;
+  String get logClearAction;
+  String get logCleared;
+  String logStatsLabel(int count, String size);
+  String get logViewerTitle;
+  String logViewerSubtitle(int days, int count);
+  String get logFilterAll;
+  String get logFilterWarn;
+  String get logFilterError;
+  String get logFollow;
+  String get logFollowOff;
+  String get logSearchHint;
+  String get logEmpty;
+  String get logLoadMore;
+  String get logEarliest;
+  String get logEmptyDetail;
+  String get logExportTooltip;
+  String logExported(String path);
+  String get logExportFailed;
+  String get logClearTooltip;
+  String logFooter(int days, int megabytes, String size);
+  String logLocation(String path);
+
+  // --- 应用内通知 ---
+  String inAppNoticeMany(int count);
+  String inAppDueTitle(int count);
+  String get inAppDueBody;
+
   // --- 系统日历 ---
   String get calendarSection;
   String get settingsGroupCalendar;

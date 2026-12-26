@@ -221,6 +221,27 @@ class AccountActions {
     if (!enabled) await SystemShell.instance.setAppIconBadge(0);
   }
 
+  /// 日志总开关。关掉立刻停写，已有日志保留（用户要清另点清理）。
+  Future<void> setLogEnabled(bool enabled) async {
+    final settings = await _load();
+    if (settings.logEnabled == enabled) return;
+    await _save(settings.copyWith(logEnabled: enabled));
+  }
+
+  /// 日志保留跨度（天）。1 / 3 / 7 / 30。
+  Future<void> setLogRetentionDays(int days) async {
+    final settings = await _load();
+    if (settings.logRetentionDays == days) return;
+    await _save(settings.copyWith(logRetentionDays: days));
+  }
+
+  /// 日志总量上限（MB）。2 / 10 / 50。
+  Future<void> setLogMaxMegabytes(int megabytes) async {
+    final settings = await _load();
+    if (settings.logMaxMegabytes == megabytes) return;
+    await _save(settings.copyWith(logMaxMegabytes: megabytes));
+  }
+
   /// 记下这个账号最后看的看板，下次切换回来直接回到同一块。
   Future<void> rememberBoard(String accountId, int? boardId) async {
     final settings = await _load();

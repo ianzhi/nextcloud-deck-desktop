@@ -5,8 +5,12 @@ import 'dart:async';
 import 'package:cupertino_ui/cupertino_ui.dart' show GlobalCupertinoLocalizations;
 import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
+import 'dart:io';
+import 'dart:ui' show PlatformDispatcher;
+
 import 'package:flutter_nc_deck/src/core/app_identity.dart';
 import 'package:flutter_nc_deck/src/core/config.dart';
+import 'package:flutter_nc_deck/src/core/deck_log.dart';
 import 'package:flutter_nc_deck/src/core/platform.dart';
 import 'package:flutter_nc_deck/src/core/schema_migrations.dart';
 import 'package:flutter_nc_deck/src/di/deck_kernel.dart';
@@ -17,6 +21,7 @@ import 'package:flutter_nc_deck/src/state/updater_state.dart';
 import 'package:flutter_nc_deck/src/ui/design/theme.dart';
 import 'package:flutter_nc_deck/src/ui/pages/app_shell.dart';
 import 'package:flutter_nc_deck/src/window/shell.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -31,6 +36,34 @@ Future<void> main() async {
     WidgetsBinding.instance.platformDispatcher.locale,
   );
   DeckStrings.current = DeckStrings.forLocale(locale);
+
+  // 日志尽早接上：boot 里跑的数据迁移也要能留下痕迹。
+  // 设置还没读出来之前先按默认值记，读完再由 LogService 按用户设置覆盖。
+  try {
+    final support = await getApplicationSupportDirectory();
+    await DeckLog.instance.attach(
+      Directory('${support.path}/logs'),
+      const DeckLogConfig(),
+    );
+  } catch (e) {
+    // 拿不到应用目录时日志就不落盘，业务照常。
+    debugPrint('日志目录不可用：$e');
+  }
+
+  // 未捕获异常也要落盘——用户报「闪退」时，这几行往往是唯一线索。
+  final previousOnError = FlutterError.onError;
+  FlutterError.onError = (details) {
+    DeckLog.instance.error(
+      'crash',
+      '${details.exceptionAsString()} ← ${details.library}'
+      '${details.context == null ? '' : '（${details.context}）'}',
+    );
+    previousOnError?.call(details);
+  };
+  PlatformDispatcher.instance.onError = (error, stack) {
+    DeckLog.instance.error('crash', logDescribe(error, stack));
+    return false;
+  };
 
   final kernel = createDeckKernel();
   await kernel.boot();
@@ -53,6 +86,15 @@ Future<void> main() async {
   if (!initial.hasAccounts) {
     container.read(panelViewProvider.notifier).state = PanelView.settings;
   }
+
+  // 设置读出来之后再按用户设置（开关/跨度/上限）对齐一次，并记下启动现场。
+  await container.read(logServiceProvider).start();
+  DeckLog.instance.info(
+      'app', 'start $appVersion · ${Platform.operatingSystem} '
+      '${Platform.operatingSystemVersion}');
+  DeckLog.instance.info('app',
+      'accounts=${initial.accounts.length} · theme=${initial.themeMode.id} · '
+      'lang=${initial.language.id}');
 
   // 看板数据变化时同步窗口标题 / 托盘提示。
   container.listen(

@@ -625,6 +625,60 @@ class ZhStrings extends DeckStrings {
   @override
   String get settingsGroupNotifications => '到期提醒与推送';
 
+  // --- 日志 ---
+  String get logSection => '日志';
+  String get settingsGroupLog => '出问题时把日志发给开发者排查';
+  String get logEnabledLabel => '记录日志';
+  String get logEnabledHint => '记接口请求、同步、日历与报错；关掉即停写，已有日志保留';
+  String get logRetentionLabel => '保留时间';
+  String get logRetentionHint => '超过跨度的日志在下次写入时自动删掉';
+  String get logRetentionTitle => '保留时间';
+  String logDays(int days) => '$days 天';
+  String get logKeep1Hint => '只看今天，最省空间';
+  String get logKeep3Hint => '短期排查';
+  String get logKeep7Hint => '默认：够对照一周内的异常';
+  String get logKeep30Hint => '长期留证，配合更大的上限';
+  String get logMaxLabel => '存储上限';
+  String get logMaxHint => '超了就按最旧的先删，不会撑爆磁盘';
+  String get logMaxTitle => '存储上限';
+  String logMegabytes(int megabytes) => '$megabytes MB';
+  String get logCap2Hint => '只留最近一点';
+  String get logCap10Hint => '默认：正常用几周也到不了';
+  String get logCap50Hint => '排查期用，占空间较多';
+  String get logViewLabel => '查看日志';
+  String get logViewHint => '按级别筛、搜索、跟着最新滚';
+  String get logClearLabel => '清理日志';
+  String get logClearHint => '删掉当前全部日志，不影响设置与缓存';
+  String get logClearTitle => '清理日志';
+  String get logClearConfirm => '全部日志会被删掉，已导出的文件不受影响。';
+  String get logClearAction => '清理';
+  String get logCleared => '日志已清理';
+  String logStatsLabel(int count, String size) => '$count 条 · $size';
+  String get logViewerTitle => '日志';
+  String logViewerSubtitle(int days, int count) => '最近 $days 天 · $count 条';
+  String get logFilterAll => '全部';
+  String get logFilterWarn => '警告';
+  String get logFilterError => '错误';
+  String get logFollow => '跟随最新';
+  String get logFollowOff => '暂停';
+  String get logSearchHint => '搜索路径、状态码或关键字';
+  String get logEmpty => '还没有日志';
+  String get logLoadMore => '加载更早的日志';
+  String get logEarliest => '已经是最早的日志了';
+  String get logEmptyDetail => '用一会儿再回来，或确认「记录日志」是开着的。';
+  String get logExportTooltip => '导出日志';
+  String logExported(String path) => '已导出到 $path';
+  String get logExportFailed => '导出失败，日志目录不可用';
+  String get logClearTooltip => '清空日志';
+  String logFooter(int days, int megabytes, String size) =>
+      '保留 $days 天 · 上限 $megabytes MB · 当前 $size';
+  String logLocation(String path) => '位置 $path';
+
+  // --- 应用内通知 ---
+  String inAppNoticeMany(int count) => '$count 条新通知';
+  String inAppDueTitle(int count) => '今天有 $count 张卡到期';
+  String get inAppDueBody => '点这里看「我的一天」';
+
   // --- 系统日历 ---
   String get calendarSection => '日历';
   String get settingsGroupCalendar => '到期日写进系统日历';

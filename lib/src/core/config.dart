@@ -267,6 +267,9 @@ class DeckSettings {
     this.contentWidth = DeckContentWidth.fixed,
     this.calendarSync = false,
     this.calendarId,
+    this.logEnabled = true,
+    this.logRetentionDays = 7,
+    this.logMaxMegabytes = 10,
   });
 
   final List<DeckAccount> accounts;
@@ -290,6 +293,15 @@ class DeckSettings {
   /// 服务器通知开关：把 Nextcloud 的 notifications（卡片到期、被指派、
   /// 被评论……）弹成系统通知。没有 notify_push 的实例退回轮询。
   final bool serverNotifications;
+
+  /// 本地日志开关。默认开：出问题时用户手里有东西能发过来。
+  final bool logEnabled;
+
+  /// 日志保留多少天（1 / 3 / 7 / 30）。
+  final int logRetentionDays;
+
+  /// 日志总量上限（2 / 10 / 50 MB）。
+  final int logMaxMegabytes;
 
   /// 应用内的未读提示样式（侧栏、标题栏上的红点或数字）。
   final DeckBadgeStyle badgeStyle;
@@ -329,6 +341,9 @@ class DeckSettings {
           contentWidth == other.contentWidth &&
           calendarSync == other.calendarSync &&
           calendarId == other.calendarId &&
+          logEnabled == other.logEnabled &&
+          logRetentionDays == other.logRetentionDays &&
+          logMaxMegabytes == other.logMaxMegabytes &&
           _listEquals(accounts, other.accounts);
 
   @override
@@ -346,6 +361,9 @@ class DeckSettings {
       contentWidth,
       calendarSync,
       calendarId,
+      logEnabled,
+      logRetentionDays,
+      logMaxMegabytes,
       Object.hashAll(accounts));
 
   /// 当前账号；activeAccountId 失效时退回第一个，避免界面空掉。
@@ -373,6 +391,9 @@ class DeckSettings {
     bool? calendarSync,
     String? calendarId,
     bool clearCalendarId = false,
+    bool? logEnabled,
+    int? logRetentionDays,
+    int? logMaxMegabytes,
   }) =>
       DeckSettings(
         accounts: accounts ?? this.accounts,
@@ -389,6 +410,9 @@ class DeckSettings {
         contentWidth: contentWidth ?? this.contentWidth,
         calendarSync: calendarSync ?? this.calendarSync,
         calendarId: clearCalendarId ? null : (calendarId ?? this.calendarId),
+        logEnabled: logEnabled ?? this.logEnabled,
+        logRetentionDays: logRetentionDays ?? this.logRetentionDays,
+        logMaxMegabytes: logMaxMegabytes ?? this.logMaxMegabytes,
       );
 
   /// 同 id 则替换，否则追加。
@@ -419,6 +443,9 @@ class DeckSettings {
       contentWidth: contentWidth,
       calendarSync: calendarSync,
       calendarId: calendarId,
+      logEnabled: logEnabled,
+      logRetentionDays: logRetentionDays,
+      logMaxMegabytes: logMaxMegabytes,
     );
   }
 
@@ -443,6 +470,9 @@ class DeckSettings {
       contentWidth: contentWidth,
       calendarSync: calendarSync,
       calendarId: calendarId,
+      logEnabled: logEnabled,
+      logRetentionDays: logRetentionDays,
+      logMaxMegabytes: logMaxMegabytes,
     );
   }
 
@@ -463,6 +493,9 @@ class DeckSettings {
         'contentWidth': contentWidth.id,
         'calendarSync': calendarSync,
         if (calendarId != null) 'calendarId': calendarId,
+        'logEnabled': logEnabled,
+        'logRetentionDays': logRetentionDays,
+        'logMaxMegabytes': logMaxMegabytes,
       };
 
   factory DeckSettings.fromJson(Map<String, dynamic> json) {
@@ -490,8 +523,12 @@ class DeckSettings {
       contentWidth: DeckContentWidth.fromId(json['contentWidth'] as String?),
       calendarSync: json['calendarSync'] as bool? ?? false,
       calendarId: json['calendarId'] as String?,
+      logEnabled: json['logEnabled'] as bool? ?? true,
+      logRetentionDays: (json['logRetentionDays'] as num?)?.toInt() ?? 7,
+      logMaxMegabytes: (json['logMaxMegabytes'] as num?)?.toInt() ?? 10,
     );
   }
+
 }
 
 /// 账号配置的读写。

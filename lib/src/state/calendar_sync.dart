@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:flutter_nc_deck/src/core/calendar_link.dart';
 import 'package:flutter_nc_deck/src/core/config.dart';
+import 'package:flutter_nc_deck/src/core/deck_log.dart';
 import 'package:flutter_nc_deck/src/core/local_store.dart';
 import 'package:flutter_nc_deck/src/core/models.dart';
 import 'package:flutter_nc_deck/src/core/system_calendar.dart';
@@ -198,7 +199,10 @@ class CalendarSync {
       links.values.map((l) => l.eventId).toList(),
     );
     // 读不回来（没权限/异常）就这一轮不对账，别把读失败当成日程被删。
-    if (states == null) return;
+    if (states == null) {
+      DeckLog.instance.warn('calendar', 'pull: readEvents failed, skip round');
+      return;
+    }
 
     final cached = await store.readBoards();
     if (cached == null) return;
@@ -287,7 +291,16 @@ class CalendarSync {
       }
     }
 
-    if (touched.isEmpty && dropped.isEmpty) return;
+    if (touched.isEmpty && dropped.isEmpty) {
+      DeckLog.instance.info(
+          'calendar', 'pull: ${links.length} link(s) · no change');
+      return;
+    }
+    DeckLog.instance.info(
+      'calendar',
+      'pull: ${links.length} link(s) · updated ${touched.length} · '
+      'dropped ${dropped.length}',
+    );
     final merged = Map<int, CalendarLink>.of(links);
     dropped.forEach(merged.remove);
     merged.addAll(touched);

@@ -64,7 +64,10 @@ enum PanelView {
   trash,
   settings,
   licenses,
-  thirdParty
+  thirdParty,
+
+  /// 设置 →「查看日志」进的二级面板。
+  logs
 }
 
 final panelViewProvider = StateProvider<PanelView>((ref) => PanelView.board);

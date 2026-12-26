@@ -5,18 +5,26 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:flutter_nc_deck/src/core/in_app_notice.dart';
 import 'package:flutter_nc_deck/src/core/local_reminders.dart';
 import 'package:flutter_nc_deck/src/core/models.dart';
 import 'package:flutter_nc_deck/src/core/reminders.dart';
 import 'package:flutter_nc_deck/src/core/unread_comments.dart';
 import 'package:flutter_nc_deck/src/providers/providers.dart';
 import 'package:flutter_nc_deck/src/state/due_reminder_service.dart';
+import 'package:flutter_nc_deck/src/state/in_app_notice_center.dart';
 import 'package:flutter_nc_deck/src/state/server_notification_service.dart';
 
 /// 当前账号的本地副本（看板缓存 + 离线队列）。切账号自动换目录。
 /// 用户点了到期提醒、还没被界面消费的跳转目标。
 final notificationTapProvider =
     StateProvider<NotificationTarget?>((ref) => null);
+
+/// 应用内通知（窗口开着时右上角浮起来的那张小卡）。
+final inAppNoticeProvider =
+    StateNotifierProvider<InAppNoticeCenter, List<InAppNotice>>(
+  (ref) => InAppNoticeCenter(),
+);
 
 /// 系统通知调度器。浏览器/Windows 等没有实现的平台是 null。
 

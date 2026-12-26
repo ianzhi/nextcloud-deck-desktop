@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_nc_deck/src/core/app_identity.dart';
+import 'package:flutter_nc_deck/src/core/deck_log.dart';
 import 'package:flutter_nc_deck/src/core/local_store.dart';
 import 'package:flutter_nc_deck/src/core/models.dart';
 import 'package:flutter_nc_deck/src/core/server_notifications.dart';
@@ -153,6 +154,9 @@ class DeckClient {
       };
     // 401/409 等要由我们自己映射成可读错误，所以只放过 2xx/3xx。
     _dio.options.validateStatus = (status) => status != null && status < 400;
+    // 每个请求记一行日志：方法 + 路径 + 状态码 + 耗时（不记 query/body，
+    // 那里可能带凭据或卡片正文）。
+    _dio.interceptors.add(const _HttpLogInterceptor());
   }
 
   final String baseUrl;
@@ -1467,5 +1471,56 @@ class DeckClient {
       if (value['data'] is List) return value['data'] as List;
     }
     throw DeckException(DeckStrings.current.errorBadPayload);
+  }
+}
+
+/// 只记「方法 + 路径 + 状态码 + 耗时」的网络日志拦截器。
+///
+/// 不碰 header（Authorization 就在这里）、不碰请求体（卡片正文、评论原文）、
+/// 不碰 query（有些接口把参数塞在 URL 上）：要排障看这四样就够定位，
+/// 真要看内容用户自己开会话级调试，不该由日志替他记下来。
+class _HttpLogInterceptor extends Interceptor {
+  const _HttpLogInterceptor();
+
+  static const String _startedAt = '_deckLogStartedAt';
+
+  int _elapsedMs(RequestOptions options) {
+    final started = options.extra[_startedAt];
+    if (started is! int) return 0;
+    return (DateTime.now().microsecondsSinceEpoch - started) ~/ 1000;
+  }
+
+  @override
+  void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
+    options.extra[_startedAt] = DateTime.now().microsecondsSinceEpoch;
+    handler.next(options);
+  }
+
+  @override
+  void onResponse(
+      Response<dynamic> response, ResponseInterceptorHandler handler) {
+    final o = response.requestOptions;
+    DeckLog.instance.info(
+      'http',
+      '${o.method} ${o.uri.path} → ${response.statusCode ?? 0}  ${_elapsedMs(o)}ms',
+    );
+    handler.next(response);
+  }
+
+  @override
+  void onError(DioException err, ErrorInterceptorHandler handler) {
+    final o = err.requestOptions;
+    final status = err.response?.statusCode;
+    // 5xx 和「完全没连上」算错误，4xx 多是权限/冲突一类的正常业务回应，记警告。
+    final level = status == null || status >= 500
+        ? DeckLogLevel.error
+        : DeckLogLevel.warn;
+    DeckLog.instance.add(
+      level,
+      'http',
+      '${o.method} ${o.uri.path} → ${status ?? err.type.name}  '
+      '${_elapsedMs(o)}ms  ${err.message ?? ''}',
+    );
+    handler.next(err);
   }
 }

@@ -14,6 +14,7 @@ import 'package:flutter_nc_deck/src/ui/design/components.dart';
 import 'package:flutter_nc_deck/src/ui/design/theme.dart';
 import 'package:flutter_nc_deck/src/ui/features/account/calendar_settings_group.dart';
 import 'package:flutter_nc_deck/src/ui/features/account/donate_dialog.dart';
+import 'package:flutter_nc_deck/src/ui/features/account/log_settings_group.dart';
 import 'package:flutter_nc_deck/src/ui/pages/feedback_page.dart';
 import 'package:flutter_nc_deck/src/ui/pages/notifications_settings_page.dart';
 import 'package:flutter_nc_deck/src/ui/util/responsive.dart';
@@ -149,6 +150,8 @@ class SettingsView extends ConsumerWidget {
             const NotificationSettingsBody(),
 
             const CalendarSettingsGroup(),
+
+            const LogSettingsGroup(),
 
             const _SyncSection(),
 

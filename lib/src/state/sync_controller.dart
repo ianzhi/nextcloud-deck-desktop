@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:flutter_nc_deck/src/core/deck_client.dart';
+import 'package:flutter_nc_deck/src/core/deck_log.dart';
 import 'package:flutter_nc_deck/src/core/local_store.dart';
 import 'package:flutter_nc_deck/src/i18n/deck_strings.dart';
 import 'package:flutter_nc_deck/src/providers/providers.dart';
@@ -173,9 +174,17 @@ class SyncController extends StateNotifier<SyncState> {
         // 服务器明确拒绝（版本冲突、卡片已被删……）：这条原地重放不会成功，
         // 所以从现在起只留在「未能同步」列表里，由用户决定重推还是丢弃。
         done++;
+        DeckLog.instance
+            .warn('sync', 'replay ${op.method} ${op.path} → ${e.message}');
         await _ref.read(conflictsProvider.notifier).record(op, e.message);
       }
     }
+
+    DeckLog.instance.info(
+      'sync',
+      'replay ${ops.length} op(s) → $done ok · '
+      '${ops.length - done} kept${offline ? ' · offline' : ''}',
+    );
 
     final remaining = ops.sublist(done);
     if (remaining.isEmpty) {

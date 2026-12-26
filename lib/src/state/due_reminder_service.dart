@@ -5,6 +5,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:flutter_nc_deck/src/core/deck_log.dart';
 import 'package:flutter_nc_deck/src/core/models.dart';
 import 'package:flutter_nc_deck/src/core/reminders.dart';
 import 'package:flutter_nc_deck/src/i18n/deck_strings.dart';
@@ -93,6 +94,35 @@ class DueReminderService {
       return;
     }
     await scheduler.replaceAll(reminders);
+    DeckLog.instance.info('notify', 'reminders scheduled: ${reminders.length}');
+    _pushDueSummary(boards);
+  }
+
+  /// 顺手在应用内浮一张「今天有 N 张到期」：系统通知可能被划掉，或者这平台
+  /// 弹不出来，进应用时还能被提醒一次（一天只浮一次，见 InAppNoticeCenter）。
+  void _pushDueSummary(List<DeckBoard> boards) {
+    final now = DateTime.now();
+    final endOfDay = DateTime(now.year, now.month, now.day, 23, 59, 59);
+    final ids = <int>{};
+    for (final board in boards) {
+      if (board.deletedAt != null) continue;
+      for (final stack in board.stacks) {
+        if (stack.archived) continue;
+        for (final card in stack.cards) {
+          final due = card.dueDate?.toLocal();
+          if (due == null || card.done != null || card.archived) continue;
+          if (due.isAfter(endOfDay)) continue;
+          ids.add(card.id);
+        }
+      }
+    }
+    if (ids.isEmpty) return;
+    final strings = DeckStrings.current;
+    _ref.read(inAppNoticeProvider.notifier).pushDueSummary(
+          count: ids.length,
+          title: strings.inAppDueTitle(ids.length),
+          body: strings.inAppDueBody,
+        );
   }
 
   void dispose() => _debounce?.cancel();

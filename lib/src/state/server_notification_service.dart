@@ -6,9 +6,12 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:flutter_nc_deck/src/core/deck_log.dart';
+import 'package:flutter_nc_deck/src/core/in_app_notice.dart';
 import 'package:flutter_nc_deck/src/core/notification_sync.dart';
 import 'package:flutter_nc_deck/src/core/reminders.dart';
 import 'package:flutter_nc_deck/src/core/server_notifications.dart';
+import 'package:flutter_nc_deck/src/i18n/deck_strings.dart';
 import 'package:flutter_nc_deck/src/providers/providers.dart';
 import 'package:flutter_nc_deck/src/state/notification_inbox_state.dart';
 
@@ -97,6 +100,10 @@ class ServerNotificationService {
 
   Future<void> _dispatch(
       List<ServerNotification> fresh, ReminderScheduler scheduler) async {
+    if (fresh.isEmpty) return;
+    DeckLog.instance.info(
+        'notify', 'server notification x${fresh.length} → system + in-app');
+    final inApp = _ref.read(inAppNoticeProvider.notifier);
     for (final n in fresh) {
       // 卡片链接解析出来才带跳转目标：点开就是那张卡，不用用户自己找。
       final target = cardLinkTarget(n.link);
@@ -108,6 +115,26 @@ class ServerNotificationService {
         body: notificationBodyOf(n),
         boardId: target?.$1,
         cardId: target?.$2,
+      );
+    }
+    // 应用内也浮一张：系统通知被划掉、或者这个平台上根本弹不出来时，
+    // 用户至少还能在窗口里看到一次，并且点一下直接进卡片。
+    final strings = DeckStrings.current;
+    if (fresh.length == 1) {
+      final n = fresh.first;
+      final target = cardLinkTarget(n.link);
+      inApp.push(
+        title: notificationTitleOf(n),
+        body: notificationBodyOf(n),
+        action: target == null ? InAppNoticeAction.none : InAppNoticeAction.card,
+        boardId: target?.$1,
+        cardId: target?.$2,
+      );
+    } else {
+      inApp.push(
+        title: strings.inAppNoticeMany(fresh.length),
+        body: strings.notifications,
+        action: InAppNoticeAction.myDay,
       );
     }
   }
