@@ -15,9 +15,9 @@ bool get isMobilePlatform => Platform.isAndroid || Platform.isIOS;
 /// 交给各自的包管理器，应用里只提供「去 Release 页面」。
 bool get supportsSelfUpdate => Platform.isMacOS;
 
-/// 能不能排本地通知。Windows 上 flutter_local_notifications 17 还没有实现，
-/// 升到 19 会把 Android 的 compileSdk 顶到 35（AGP 8.3 编不过），所以先如实
-/// 说「不支持」，界面上不给一个按了没反应的开关。
+/// 能不能排本地通知。flutter_local_notifications 23 已经带 Windows 实现，但我们
+/// 还没有在 Windows 上真机验证过，所以先如实说「不支持」，界面上不给一个按了
+/// 没反应的开关；等 Windows 包实测过再打开。
 bool get supportsLocalReminders =>
     Platform.isAndroid ||
     Platform.isIOS ||

@@ -123,7 +123,7 @@ class LocalReminderScheduler implements ReminderScheduler {
       linux: LinuxInitializationSettings(defaultActionName: 'Deck'),
     );
     await _plugin.initialize(
-      settings,
+      settings: settings,
       onDidReceiveNotificationResponse: _handleResponse,
     );
     _initialized = true;
@@ -168,18 +168,17 @@ class LocalReminderScheduler implements ReminderScheduler {
     await _ensureInit();
     await _plugin.cancelAll();
     for (final reminder in reminders) {
+      // 23.x 起全部改成命名参数，原来的 iOS 日期解释方式参数已经删掉。
       await _plugin.zonedSchedule(
-        reminder.id,
-        reminder.title,
-        reminder.body,
-        tz.TZDateTime.from(reminder.at.toUtc(), tz.UTC),
-        _details,
-        // 老版本插件（17.x）要求显式声明 iOS 的日期解释方式，Android 不看这个。
-        uiLocalNotificationDateInterpretation:
-            UILocalNotificationDateInterpretation.absoluteTime,
+        id: reminder.id,
+        title: reminder.title,
+        body: reminder.body,
+        scheduledDate: tz.TZDateTime.from(reminder.at.toUtc(), tz.UTC),
+        notificationDetails: _details,
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-        payload: NotificationTarget(boardId: reminder.boardId, cardId: reminder.id)
-            .encode(),
+        payload:
+            NotificationTarget(boardId: reminder.boardId, cardId: reminder.id)
+                .encode(),
       );
     }
   }
@@ -196,8 +195,13 @@ class LocalReminderScheduler implements ReminderScheduler {
     final payload = (boardId != null && cardId != null)
         ? NotificationTarget(boardId: boardId, cardId: cardId).encode()
         : null;
-    await _plugin.show(id, title, body.isEmpty ? null : body, _pushDetails,
-        payload: payload);
+    await _plugin.show(
+      id: id,
+      title: title,
+      body: body.isEmpty ? null : body,
+      notificationDetails: _pushDetails,
+      payload: payload,
+    );
   }
 
   @override

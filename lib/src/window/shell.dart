@@ -28,10 +28,19 @@ const String kWindowBoundsKey = 'nc_deck_window_bounds';
 /// 这是一个**普通桌面应用窗口**：有标题栏与红绿灯按钮、出现在 Dock 与
 /// Cmd+Tab 里、可以拖动缩放、失焦不会消失。托盘图标只是「快速唤出」的
 /// 辅助入口，不再是应用的主要形态。
-class ShellController with TrayListener, WindowListener {
+///
+/// 用的是 window_manager 0.7 / tray_manager 0.9 之后的原生 API
+/// （nativeapi）。旧版的 `windowManager` / `trayManager` 单例已经进了
+/// legacy 桥接库，会在后续版本删掉，所以这里直接按新 API 写。
+class ShellController {
   ShellController(this._container);
 
   final ProviderContainer _container;
+
+  Window? _window;
+  ListenerId? _windowListener;
+  TrayIcon? _tray;
+  ListenerId? _trayListener;
 
   bool _ready = false;
   bool _quitting = false;
@@ -40,9 +49,10 @@ class ShellController with TrayListener, WindowListener {
   Future<void> setup() async {
     // 移动端没有原生窗口/托盘，窗口交给系统，这里什么都不做。
     if (!isDesktopPlatform) return;
-    await windowManager.ensureInitialized();
-    windowManager.addListener(this);
-    // waitUntilReadyToShow 的回调要等窗口就绪，不能阻塞 main()。
+    _window = WindowManager.instance.getCurrent();
+    if (_window == null) return;
+    _windowListener = _window!.addListener(_onWindowEvent);
+    // 窗口属性设好再 show，不用再等一个 readyToShow 回调。
     unawaited(_setupWindow());
     await _setupTray();
   }
@@ -72,7 +82,9 @@ class ShellController with TrayListener, WindowListener {
 
   Future<void> _saveBounds() async {
     try {
-      final bounds = await windowManager.getBounds();
+      final window = _window;
+      if (window == null) return;
+      final bounds = window.bounds.toRect();
       if (bounds.width < 1 || bounds.height < 1) return;
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(
@@ -96,79 +108,77 @@ class ShellController with TrayListener, WindowListener {
   }
 
   Future<void> _setupWindow() async {
+    final window = _window;
+    if (window == null) return;
     final saved = await _loadBounds();
-    await windowManager.waitUntilReadyToShow(
-      WindowOptions(
-        size: saved?.size ?? kWindowSize,
-        minimumSize: kMinWindowSize,
-        center: saved == null,
-        title: appName,
-        titleBarStyle: TitleBarStyle.normal,
-        windowButtonVisibility: true,
-        backgroundColor: const Color(0xFF17171B),
-      ),
-      () async {
-        await windowManager.setResizable(true);
-        await windowManager.setMovable(true);
-        await windowManager.setHasShadow(true);
-        await windowManager.setTitle(appName);
-        if (saved != null) {
-          await windowManager.setPosition(saved.topLeft);
-        }
-        await windowManager.show();
-        await windowManager.focus();
-        _ready = true;
-      },
-    );
+    window.title = appName;
+    window.titleBarStyle = TitleBarStyle.normal;
+    window.isWindowControlButtonsVisible = true;
+    window.minimumSize = kMinWindowSize.toNative();
+    window.isResizable = true;
+    window.isMovable = true;
+    window.hasShadow = true;
+    window.backgroundColor = const Color(0xFF17171B).toNative();
+    if (saved != null) {
+      window.bounds = saved.toNative();
+    } else {
+      window.setSize(kWindowSize.toNative(), false);
+      window.center();
+    }
+    window.show();
+    window.focus();
+    _ready = true;
   }
 
   Future<void> _setupTray() async {
     // macOS 的托盘图标是模板图（系统按明暗自动上色）；Windows/Linux 的
     // 托盘区不认 isTemplate，模板黑图在深色任务栏上等于隐身，所以换成彩色图。
     final templateTray = Platform.isMacOS;
-    await trayManager.setIcon(
+    final tray = TrayIcon.create();
+    if (tray == null) return;
+    _tray = tray;
+    tray.icon = ImageAsset.fromAsset(
       templateTray
           ? 'assets/tray/tray_icon.png'
           : 'assets/tray/tray_icon_color.png',
-      isTemplate: templateTray,
     );
-    await trayManager.setToolTip(appName);
-    await trayManager.setContextMenu(Menu(items: [
-      MenuItem(
-          key: 'show',
-          label: DeckStrings.current.trayShow,
-          onClick: (_) => showPanel()),
-      MenuItem(
-          key: 'refresh',
-          label: DeckStrings.current.trayRefresh,
-          onClick: (_) => _refresh()),
-      MenuItem(
-          key: 'newCard',
-          label: DeckStrings.current.addCard,
-          onClick: (_) {
-            _container.read(quickAddRequestProvider.notifier).state++;
-            showPanel();
-          }),
-      MenuItem(
-          key: 'search',
-          label: DeckStrings.current.searchTitle,
-          onClick: (_) {
-            // 面板要 BuildContext，这里只递一个令牌，界面侧监听到就弹。
-            _container.read(searchRequestProvider.notifier).state++;
-            showPanel();
-          }),
-      MenuItem.separator(),
-      MenuItem(
-          key: 'settings',
-          label: DeckStrings.current.traySettings,
-          onClick: (_) => openSettings()),
-      MenuItem.separator(),
-      MenuItem(
-          key: 'quit',
-          label: DeckStrings.current.trayQuit,
-          onClick: (_) => quit()),
-    ]));
-    trayManager.addListener(this);
+    tray.isIconTemplate = templateTray;
+    tray.setTooltip(appName);
+    tray.setContextMenu(_buildTrayMenu());
+    tray.setContextMenuTrigger(ContextMenuTrigger.rightClicked);
+    tray.setVisible(true);
+    _trayListener = tray.addListener((event) {
+      if (event is TrayIconClickedEvent) showPanel();
+    });
+  }
+
+  Menu _buildTrayMenu() {
+    final strings = DeckStrings.current;
+    final menu = Menu.create();
+    void add(String label, void Function() action) {
+      final item = MenuItem.createWithLabelAndType(label, MenuItemType.normal);
+      item?.addListener((event) {
+        if (event is MenuItemClickedEvent) action();
+      });
+      menu?.addItem(item);
+    }
+
+    add(strings.trayShow, showPanel);
+    add(strings.trayRefresh, () => unawaited(_refresh()));
+    add(strings.addCard, () {
+      _container.read(quickAddRequestProvider.notifier).state++;
+      showPanel();
+    });
+    add(strings.searchTitle, () {
+      // 面板要 BuildContext，这里只递一个令牌，界面侧监听到就弹。
+      _container.read(searchRequestProvider.notifier).state++;
+      showPanel();
+    });
+    menu?.addSeparator();
+    add(strings.traySettings, () => unawaited(openSettings()));
+    menu?.addSeparator();
+    add(strings.trayQuit, () => unawaited(quit()));
+    return menu!;
   }
 
   Future<void> _refresh() async {
@@ -183,24 +193,23 @@ class ShellController with TrayListener, WindowListener {
     if (!isDesktopPlatform) return;
     final board = _container.read(boardProvider).valueOrNull;
     if (board == null) {
-      await trayManager.setToolTip(appName);
-      await windowManager.setTitle(appName);
+      _tray?.setTooltip(appName);
+      _window?.title = appName;
       return;
     }
     final label = windowTitleFor(board.title, board.activeCardCount);
-    await trayManager.setToolTip(label);
+    _tray?.setTooltip(label);
     // 普通窗口把状态放在标题栏上，扫一眼就知道当前看板有多少卡片。
-    await windowManager.setTitle(label);
+    _window?.title = label;
   }
 
   /// 把已有窗口重新拿到前台（最小化过就先还原）。
   Future<void> showPanel() async {
-    if (!isDesktopPlatform || !_ready) return;
-    if (await windowManager.isMinimized()) {
-      await windowManager.restore();
-    }
-    await windowManager.show();
-    await windowManager.focus();
+    final window = _window;
+    if (!isDesktopPlatform || !_ready || window == null) return;
+    if (window.isMinimized) window.restore();
+    window.show();
+    window.focus();
   }
 
   Future<void> openSettings() async {
@@ -214,42 +223,38 @@ class ShellController with TrayListener, WindowListener {
     // 退出前把窗口矩形落一次盘，别丢掉刚拖好的位置。
     _boundsTimer?.cancel();
     await _saveBounds();
-    await trayManager.destroy();
-    await windowManager.destroy();
+    final tray = _tray;
+    final trayListener = _trayListener;
+    if (tray != null && trayListener != null) tray.removeListener(trayListener);
+    tray?.dispose();
+    _tray = null;
     exit(0);
   }
 
-  // --- TrayListener ---
-
-  @override
-  void onTrayIconMouseDown() {
-    showPanel();
-  }
-
-  @override
-  void onTrayIconRightMouseDown() {
-    trayManager.popUpContextMenu();
-  }
-
-  // --- WindowListener ---
-
-  @override
-  void onWindowResize() => _scheduleSaveBounds();
-
-  @override
-  void onWindowMove() => _scheduleSaveBounds();
-
-  @override
-  void onWindowClose() {
-    // 普通窗口：点红点 / Cmd+W 就是关掉应用，不再"藏起来"。
-    quit();
+  void _onWindowEvent(WindowEvent event) {
+    switch (event) {
+      case WindowMovedEvent():
+        _scheduleSaveBounds();
+      case WindowResizedEvent():
+        _scheduleSaveBounds();
+      case WindowCloseRequestedEvent():
+        // 普通窗口：点红点 / Cmd+W 就是关掉应用，不再"藏起来"。
+        quit();
+      default:
+        break;
+    }
   }
 
   void dispose() {
     _boundsTimer?.cancel();
     if (!isDesktopPlatform) return;
-    windowManager.removeListener(this);
-    trayManager.removeListener(this);
+    final window = _window;
+    final listener = _windowListener;
+    if (window != null && listener != null) window.removeListener(listener);
+    final tray = _tray;
+    final trayListener = _trayListener;
+    if (tray != null && trayListener != null) tray.removeListener(trayListener);
+    _tray = null;
   }
 }
 

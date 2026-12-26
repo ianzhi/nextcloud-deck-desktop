@@ -54,7 +54,7 @@ const List<ThirdPartyPackage> thirdPartyPackages = [
   ),
   ThirdPartyPackage(
     name: 'flutter_local_notifications',
-    version: '17.2.4',
+    version: '23.2.0',
     license: 'BSD-3-Clause',
     url: 'https://github.com/MaikuB/flutter_local_notifications/tree/master/flutter_local_notifications',
   ),
@@ -102,13 +102,13 @@ const List<ThirdPartyPackage> thirdPartyPackages = [
   ),
   ThirdPartyPackage(
     name: 'timezone',
-    version: '0.9.4',
+    version: '0.11.2',
     license: 'BSD-2-Clause',
-    url: 'https://github.com/srawlins/timezone',
+    url: 'https://github.com/dart-lang/labs/tree/main/pkgs/timezone',
   ),
   ThirdPartyPackage(
     name: 'tray_manager',
-    version: '0.2.4',
+    version: '0.9.2',
     license: 'MIT',
     url: 'https://github.com/leanflutter/tray_manager',
   ),
@@ -126,7 +126,7 @@ const List<ThirdPartyPackage> thirdPartyPackages = [
   ),
   ThirdPartyPackage(
     name: 'window_manager',
-    version: '0.3.9',
+    version: '0.7.2',
     license: 'MIT',
     url: 'https://github.com/leanflutter/window_manager',
   ),
