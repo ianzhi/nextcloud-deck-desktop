@@ -11,6 +11,7 @@ import 'package:flutter_nc_deck/src/ui/design/theme.dart';
 import 'package:flutter_nc_deck/src/ui/features/account/calendar_settings_group.dart';
 import 'package:flutter_nc_deck/src/ui/features/account/log_settings_group.dart';
 import 'package:flutter_nc_deck/src/ui/widgets/mobile_title_bar.dart';
+import 'package:flutter_nc_deck/src/ui/util/feedback.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -70,9 +71,7 @@ class NotificationSettingsBody extends ConsumerWidget {
     Future<void> guard(Future<bool> Function() run) async {
       final ok = await run();
       if (ok || !context.mounted) return;
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        SnackBar(content: Text(context.s.remindersDenied)),
-      );
+      context.toastError(context.s.remindersDenied);
     }
 
     // 全是一件事（「通知怎么来、怎么显示」）的选项，所以并成一组：
@@ -113,9 +112,7 @@ class NotificationSettingsBody extends ConsumerWidget {
             onTap: () async {
               final ok = await SystemShell.instance.openNotificationSettings();
               if (ok || !context.mounted) return;
-              ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-                SnackBar(content: Text(context.s.systemSettingsFailed)),
-              );
+              context.toastError(context.s.systemSettingsFailed);
             },
           ),
         DeckRow(

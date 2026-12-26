@@ -14,6 +14,7 @@ import 'package:flutter_nc_deck/src/ui/util/responsive.dart';
 import 'package:flutter_nc_deck/src/ui/widgets/mobile_title_bar.dart';
 import 'package:flutter_nc_deck/src/ui/widgets/unread_badge.dart';
 import 'package:flutter_nc_deck/src/ui/widgets/widgets.dart';
+import 'package:flutter_nc_deck/src/ui/util/feedback.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -326,9 +327,7 @@ class _NotificationActionsState extends ConsumerState<_NotificationActions> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _busy = null);
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        SnackBar(content: Text(context.s.notificationActionFailed('$e'))),
-      );
+      context.toastError(context.s.notificationActionFailed('$e'));
     }
   }
 

@@ -10,6 +10,7 @@ import 'package:flutter_nc_deck/src/providers/providers.dart';
 import 'package:flutter_nc_deck/src/ui/design/components.dart';
 import 'package:flutter_nc_deck/src/ui/design/theme.dart';
 import 'package:flutter_nc_deck/src/ui/widgets/dialogs.dart';
+import 'package:flutter_nc_deck/src/ui/util/feedback.dart';
 
 /// 设置页里的「日历」组：卡片到期日单向写进系统日历。
 ///
@@ -45,9 +46,7 @@ class _CalendarSettingsGroupState extends ConsumerState<CalendarSettingsGroup> {
       _resolvedFor = null;
     });
     if (!ok && enabled) {
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        SnackBar(content: Text(context.s.calendarDenied)),
-      );
+      context.toastError(context.s.calendarDenied);
     }
   }
 
@@ -74,9 +73,7 @@ class _CalendarSettingsGroupState extends ConsumerState<CalendarSettingsGroup> {
         .toList();
     if (!mounted) return;
     if (calendars.isEmpty) {
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        SnackBar(content: Text(context.s.calendarDenied)),
-      );
+      context.toastError(context.s.calendarDenied);
       return;
     }
     final picked = await showDeckChoice<String>(
@@ -176,8 +173,6 @@ class _CalendarSettingsGroupState extends ConsumerState<CalendarSettingsGroup> {
     }
     if (!mounted) return;
     setState(() => _syncing = false);
-    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-      SnackBar(content: Text(context.s.calendarSynced)),
-    );
+    context.toastSuccess(context.s.calendarSynced);
   }
 }

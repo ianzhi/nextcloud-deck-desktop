@@ -14,6 +14,7 @@ import 'package:flutter_nc_deck/src/ui/design/theme.dart';
 import 'package:flutter_nc_deck/src/ui/features/board/quick_add.dart';
 import 'package:flutter_nc_deck/src/ui/features/board/sidebar.dart';
 import 'package:flutter_nc_deck/src/ui/features/card/card_detail.dart';
+import 'package:flutter_nc_deck/src/ui/features/feedback/app_toast_host.dart';
 import 'package:flutter_nc_deck/src/ui/features/notifications/in_app_toast.dart';
 import 'package:flutter_nc_deck/src/ui/features/search/search_sheet.dart';
 import 'package:flutter_nc_deck/src/ui/features/sync/conflict_dialog.dart';
@@ -30,6 +31,7 @@ import 'package:flutter_nc_deck/src/ui/util/responsive.dart';
 import 'package:flutter_nc_deck/src/ui/widgets/mobile_tabs.dart';
 import 'package:flutter_nc_deck/src/ui/widgets/perf_page.dart';
 import 'package:flutter_nc_deck/src/ui/widgets/widgets.dart';
+import 'package:flutter_nc_deck/src/ui/util/feedback.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -60,8 +62,7 @@ Future<void> _openNotificationTarget(
     }
     if (!context.mounted) return;
     if (board == null || card == null) {
-      ScaffoldMessenger.maybeOf(context)
-          ?.showSnackBar(SnackBar(content: Text(context.s.errorNotFound)));
+      context.toastError(context.s.errorNotFound);
       return;
     }
     await showCardDetail(context, board: board, card: card);
@@ -413,6 +414,7 @@ class DeckShell extends ConsumerWidget {
                 if (narrow) const DeckTabBar(),
                   ],
                 ),
+                const AppToastHost(),
                 const InAppToastHost(),
               ],
             );

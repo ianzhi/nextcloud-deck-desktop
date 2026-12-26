@@ -13,6 +13,7 @@ import 'package:flutter_nc_deck/src/ui/design/theme.dart';
 import 'package:flutter_nc_deck/src/ui/design/tokens.dart';
 import 'package:flutter_nc_deck/src/ui/util/responsive.dart';
 import 'package:flutter_nc_deck/src/ui/widgets/dialogs.dart';
+import 'package:flutter_nc_deck/src/ui/util/feedback.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -127,13 +128,10 @@ class _AttachmentPreviewPageState extends State<_AttachmentPreviewPage> {
       final file = File('${out.path}/$safeName');
       await file.writeAsBytes(bytes, flush: true);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(context.s.attachmentSaved(file.path))),
-      );
+      context.toastSuccess(context.s.attachmentSaved(file.path));
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(context.s.attachmentsError(e))));
+      context.toastError(context.s.attachmentsError(e));
     } finally {
       if (mounted) setState(() => _saving = false);
     }

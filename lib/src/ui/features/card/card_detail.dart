@@ -16,6 +16,7 @@ import 'package:flutter_nc_deck/src/ui/util/responsive.dart';
 import 'package:flutter_nc_deck/src/ui/widgets/dialogs.dart';
 import 'package:flutter_nc_deck/src/ui/widgets/mobile_title_bar.dart';
 import 'package:flutter_nc_deck/src/ui/widgets/widgets.dart';
+import 'package:flutter_nc_deck/src/ui/util/feedback.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -705,10 +706,8 @@ class _CommentsSectionState extends ConsumerState<_CommentsSection> {
     }
   }
 
-  void _banner(String message) {
-    ScaffoldMessenger.maybeOf(context)
-        ?.showSnackBar(SnackBar(content: Text(message)));
-  }
+  // 附件/评论拉失败这类错误：走顶部提示，别把底部留给它。
+  void _banner(String message) => context.toastError(message);
 
   Future<void> _send() async {
     final text = _controller.text.trim();

@@ -992,6 +992,13 @@ class EnStrings extends DeckStrings {
   @override
   String get close => 'Close';
 
+  @override
+  String noticesMore(int count) =>
+      count == 1 ? '1 more notification' : '$count more notifications';
+
+  @override
+  String get noticesCollapse => 'Collapse';
+
   // ---------------------------------------------------------------- 补充
   @override
   String get ok => 'OK';

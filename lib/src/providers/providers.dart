@@ -11,6 +11,7 @@ export 'package:flutter_nc_deck/src/providers/board.dart';
 export 'package:flutter_nc_deck/src/providers/cards.dart';
 export 'package:flutter_nc_deck/src/providers/my_day.dart';
 export 'package:flutter_nc_deck/src/providers/notifications.dart';
+export 'package:flutter_nc_deck/src/providers/feedback.dart';
 export 'package:flutter_nc_deck/src/providers/logs.dart';
 export 'package:flutter_nc_deck/src/providers/sync.dart';
 export 'package:flutter_nc_deck/src/providers/actions.dart';

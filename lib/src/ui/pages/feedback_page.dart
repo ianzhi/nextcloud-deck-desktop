@@ -10,6 +10,7 @@ import 'package:flutter_nc_deck/src/ui/design/theme.dart';
 import 'package:flutter_nc_deck/src/ui/util/responsive.dart';
 import 'package:flutter_nc_deck/src/ui/widgets/dialogs.dart';
 import 'package:flutter_nc_deck/src/ui/widgets/mobile_title_bar.dart';
+import 'package:flutter_nc_deck/src/ui/util/feedback.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -69,8 +70,7 @@ class _FeedbackFormState extends ConsumerState<FeedbackForm> {
     } catch (_) {
       // 没有浏览器 / 系统不让跳：让用户走复制这条路，别静默失败。
       if (mounted) {
-        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-            SnackBar(content: Text(context.s.feedbackLaunchFailed)));
+        context.toastError(context.s.feedbackLaunchFailed);
       }
       return false;
     }
@@ -98,8 +98,7 @@ class _FeedbackFormState extends ConsumerState<FeedbackForm> {
     );
     await Clipboard.setData(ClipboardData(text: text));
     if (!mounted) return;
-    ScaffoldMessenger.maybeOf(context)
-        ?.showSnackBar(SnackBar(content: Text(context.s.feedbackCopied)));
+    context.toastSuccess(context.s.feedbackCopied);
   }
 
   @override

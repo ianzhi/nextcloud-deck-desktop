@@ -887,6 +887,12 @@ class ZhStrings extends DeckStrings {
   @override
   String get close => '关闭';
 
+  @override
+  String noticesMore(int count) => '还有 $count 条通知';
+
+  @override
+  String get noticesCollapse => '收起';
+
   // ---------------------------------------------------------------- 补充
   @override
   String get ok => '确定';

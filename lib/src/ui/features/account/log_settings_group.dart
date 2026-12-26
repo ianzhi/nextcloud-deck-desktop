@@ -11,6 +11,7 @@ import 'package:flutter_nc_deck/src/ui/design/theme.dart';
 import 'package:flutter_nc_deck/src/ui/pages/logs_page.dart';
 import 'package:flutter_nc_deck/src/ui/widgets/dialogs.dart';
 import 'package:flutter_nc_deck/src/ui/util/responsive.dart';
+import 'package:flutter_nc_deck/src/ui/util/feedback.dart';
 
 /// 设置页里的「日志」组：开关、保留跨度、存储上限、查看、清理。
 ///
@@ -79,9 +80,7 @@ class _LogSettingsGroupState extends ConsumerState<LogSettingsGroup> {
     await ref.read(logServiceProvider).clear();
     if (!mounted) return;
     _refreshStats();
-    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-      SnackBar(content: Text(context.s.logCleared)),
-    );
+    context.toastSuccess(context.s.logCleared);
   }
 
   void _openViewer() {

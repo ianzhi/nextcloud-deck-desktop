@@ -5,10 +5,12 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:material_ui/material_ui.dart';
 
+import 'package:flutter_nc_deck/src/core/app_feedback.dart';
 import 'package:flutter_nc_deck/src/i18n/deck_strings.dart';
 import 'package:flutter_nc_deck/src/i18n/strings_scope.dart';
 import 'package:flutter_nc_deck/src/ui/design/components.dart';
 import 'package:flutter_nc_deck/src/ui/design/theme.dart';
+import 'package:flutter_nc_deck/src/ui/util/feedback.dart';
 import 'package:flutter_nc_deck/src/ui/widgets/widgets.dart';
 
 /// 把收款码存到用户选的位置。
@@ -26,7 +28,7 @@ Future<void> saveDonateQr(
   // 先取好文案：后面要跨 await 用，别拿着 context 过异步间隙。
   final dialogTitle = context.s.donateSave;
   final savedText = context.s.donateSaved;
-  final messenger = ScaffoldMessenger.of(context);
+  final feedback = feedbackOf(context);
   try {
     final bytes = await rootBundle.load('assets/branding/donate.png');
     final path = await FilePicker.platform.saveFile(
@@ -37,11 +39,12 @@ Future<void> saveDonateQr(
     );
     // 用户取消时返回 null，不是错误，什么都不用说。
     if (path != null) {
-      messenger.showSnackBar(SnackBar(content: Text(savedText)));
+      feedback.show(savedText, tone: FeedbackTone.success);
     }
   } catch (e) {
-    messenger.showSnackBar(
-      SnackBar(content: Text(DeckStrings.current.donateSaveFailed('$e'))),
+    feedback.show(
+      DeckStrings.current.donateSaveFailed('$e'),
+      tone: FeedbackTone.error,
     );
   } finally {
     onBusy?.call(false);

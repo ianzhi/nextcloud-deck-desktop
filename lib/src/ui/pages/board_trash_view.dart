@@ -10,6 +10,7 @@ import 'package:flutter_nc_deck/src/ui/design/theme.dart';
 import 'package:flutter_nc_deck/src/ui/util/responsive.dart';
 import 'package:flutter_nc_deck/src/ui/widgets/mobile_title_bar.dart';
 import 'package:flutter_nc_deck/src/ui/widgets/widgets.dart';
+import 'package:flutter_nc_deck/src/ui/util/feedback.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
@@ -69,9 +70,7 @@ class _BoardTrashViewState extends ConsumerState<BoardTrashView> {
       if (ok) _boards = _boards?.where((b) => b.id != board.id).toList();
     });
     if (ok && mounted) {
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        SnackBar(content: Text(context.s.restoredBoard(board.title))),
-      );
+      context.toastSuccess(context.s.restoredBoard(board.title));
     }
   }
 

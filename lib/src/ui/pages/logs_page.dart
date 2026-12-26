@@ -15,6 +15,7 @@ import 'package:flutter_nc_deck/src/ui/design/theme.dart';
 import 'package:flutter_nc_deck/src/ui/widgets/dialogs.dart';
 import 'package:flutter_nc_deck/src/ui/widgets/mobile_title_bar.dart';
 import 'package:flutter_nc_deck/src/ui/widgets/widgets.dart';
+import 'package:flutter_nc_deck/src/ui/util/feedback.dart';
 
 /// 级别筛选：三档，单选。
 enum _LevelFilter {
@@ -151,16 +152,12 @@ class _LogsBodyState extends ConsumerState<_LogsBody> {
     final path = await service.export();
     if (!mounted) return;
     if (path == null) {
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        SnackBar(content: Text(context.s.logExportFailed)),
-      );
+      context.toastError(context.s.logExportFailed);
       return;
     }
     await Clipboard.setData(ClipboardData(text: path));
     if (!mounted) return;
-    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-      SnackBar(content: Text(context.s.logExported(path))),
-    );
+    context.toastSuccess(context.s.logExported(path));
   }
 
   Future<void> _clear() async {

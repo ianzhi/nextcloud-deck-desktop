@@ -10,18 +10,38 @@ import 'package:flutter_nc_deck/src/core/in_app_notice.dart';
 /// 应用内通知的队列：谁都能往里推，界面顶部那叠卡读它。
 ///
 /// 行为按「一眼看见、不挡事」定：
-/// - 最多同时浮 [maxVisible] 张（新的进来的把最旧的挤掉）；
+/// - 界面上最多露 [maxVisible] 张，多出来的收进「还有 N 条」里，展开才看得全；
+/// - 队列里最多留 [maxKept] 条（更旧的挤掉）；
 /// - 每张 [ttl] 之后自己消失；
 /// - 同一时刻不会重复推「今天有 N 张到期」这种汇总（[pushDueSummary] 按天去重）。
 class InAppNoticeCenter extends StateNotifier<List<InAppNotice>> {
   InAppNoticeCenter() : super(const []);
 
+  /// 右上角一次露几张；超出的折进「还有 N 条」。
   static const int maxVisible = 3;
+
+  /// 队列最多留几条。折叠面板展开时看到的就是这些。
+  static const int maxKept = 12;
+
   static const Duration ttl = Duration(seconds: 6);
 
   final Map<int, Timer> _timers = {};
   int _seq = 0;
   DateTime? _dueSummaryDay;
+
+  /// 折叠面板展开时按住自动消失，否则用户还没看完就没了。
+  bool _hold = false;
+
+  /// 展开/收起折叠面板时调用。
+  set hold(bool value) {
+    if (_hold == value) return;
+    _hold = value;
+    if (value || !mounted) return;
+    // 松开时重新计时，让展开期间攒下的几条不至于一松手全消失。
+    for (final notice in state) {
+      _armDismiss(notice.id);
+    }
+  }
 
   /// 推一条，返回它的 id。
   int push({
@@ -42,13 +62,13 @@ class InAppNoticeCenter extends StateNotifier<List<InAppNotice>> {
       at: DateTime.now(),
     );
     var next = [...state, notice];
-    if (next.length > maxVisible) {
+    if (next.length > maxKept) {
       final dropped = next.first;
       _cancel(dropped.id);
-      next = next.sublist(next.length - maxVisible);
+      next = next.sublist(next.length - maxKept);
     }
     state = next;
-    _timers[id] = Timer(ttl, () => dismiss(id));
+    _armDismiss(id);
     return id;
   }
 
@@ -92,6 +112,19 @@ class InAppNoticeCenter extends StateNotifier<List<InAppNotice>> {
 
   void _cancel(int id) {
     _timers.remove(id)?.cancel();
+  }
+
+  /// 排自动消失；按住时（面板展开）稍后再排一次，不真的消失。
+  void _armDismiss(int id) {
+    _timers[id]?.cancel();
+    _timers[id] = Timer(ttl, () {
+      if (!mounted) return;
+      if (_hold) {
+        _armDismiss(id);
+        return;
+      }
+      dismiss(id);
+    });
   }
 
   @override

@@ -576,6 +576,12 @@ abstract class DeckStrings {
   String dataTooNew(String from, int supported);
   String get close;
 
+  /// 右上角通知折叠成一条时的文案：「还有 2 条通知」。
+  String noticesMore(int count);
+
+  /// 折叠面板顶部：全部收起。
+  String get noticesCollapse;
+
   // ---------------------------------------------------------------- 补充
   String get ok;
   String get collapse;
