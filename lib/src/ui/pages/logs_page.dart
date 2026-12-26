@@ -80,6 +80,8 @@ class _LogsBodyState extends ConsumerState<_LogsBody> {
 
   List<DeckLogLine> _lines = const [];
   int _limit = pageSize;
+  /// 上次读到的日志目录指纹：跟随刷新时先比它，没变就不重读、不重建列表。
+  String _signature = '';
   DeckLogStats _stats = const DeckLogStats();
   int _days = 7;
   int _megabytes = 10;
@@ -99,21 +101,36 @@ class _LogsBodyState extends ConsumerState<_LogsBody> {
 
   String get _query => _search.text.trim();
 
-  Future<void> _reload() async {
+  /// [silent] 是「跟随最新」自动刷的那次：不显示进度圈，
+  /// 没变化时连 setState 都不做，免得列表每 3 秒重建一遍。
+  Future<void> _reload({bool silent = false}) async {
     final service = ref.read(logServiceProvider);
-    setState(() => _busy = true);
-    final lines = await service.read(
-      limit: _limit,
-      minLevel: _filter.minLevel,
-      query: _query,
-    );
-    final stats = await service.stats();
+    if (!silent) setState(() => _busy = true);
+    // 读日志和算统计互不依赖，并起来做，别串着等。
+    final (lines, stats, signature) = await (
+      service.read(
+        limit: _limit,
+        minLevel: _filter.minLevel,
+        query: _query,
+      ),
+      service.stats(),
+      service.signature(),
+    ).wait;
     if (!mounted) return;
     setState(() {
       _lines = lines;
       _stats = stats;
+      _signature = signature;
       _busy = false;
     });
+  }
+
+  /// 跟随刷新：先比指纹，没新东西就什么也不做。
+  Future<void> _followRefresh() async {
+    if (_limit > pageSize) return;
+    final signature = await ref.read(logServiceProvider).signature();
+    if (!mounted || signature == _signature) return;
+    await _reload(silent: true);
   }
 
   /// 「跟随最新」就是把列表每隔几秒重读一次；关掉就什么也不做。
@@ -123,9 +140,9 @@ class _LogsBodyState extends ConsumerState<_LogsBody> {
     if (!_follow) return;
     _ticker = Timer.periodic(followInterval, (_) {
       if (!mounted) return;
-      // 正在搜/翻旧日志时不跟着跳，免得用户手里那一屏被冲掉。
+      // 正在翻旧日志时不跟着跳，免得用户手里那一屏被冲掉。
       if (_limit > pageSize) return;
-      _reload();
+      _followRefresh();
     });
   }
 
@@ -299,42 +316,47 @@ class _LogsBodyState extends ConsumerState<_LogsBody> {
         borderRadius: DeckRadius.mdAll,
         border: Border.all(color: DeckPalette.border),
       ),
-      child: ListView.builder(
-        padding: EdgeInsets.zero,
-        itemCount: _lines.length + 1,
-        itemBuilder: (context, index) {
-          if (index == _lines.length) {
-            // 底部那一行：还有更早的就给个按钮，没有就明说已经到了最早。
-            final hasMore = _lines.length >= _limit;
-            if (!hasMore) {
-              return Padding(
-                padding: const EdgeInsets.symmetric(vertical: DeckSpace.lg),
-                child: Center(
-                  child: Text(
-                    context.s.logEarliest,
-                    style: TextStyle(
-                      fontSize: DeckType.micro,
-                      color: DeckPalette.faint,
+      // 整份列表一个 SelectionArea：跨行拖选可以一次复制，
+      // 比每行一个 SelectableText 轻得多（后者每行都要自己一套手势与状态）。
+      child: SelectionArea(
+        child: ListView.builder(
+          padding: EdgeInsets.zero,
+          addAutomaticKeepAlives: false,
+          itemCount: _lines.length + 1,
+          itemBuilder: (context, index) {
+            if (index == _lines.length) {
+              // 底部那一行：还有更早的就给个按钮，没有就明说已经到了最早。
+              final hasMore = _lines.length >= _limit;
+              if (!hasMore) {
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: DeckSpace.lg),
+                  child: Center(
+                    child: Text(
+                      context.s.logEarliest,
+                      style: TextStyle(
+                        fontSize: DeckType.micro,
+                        color: DeckPalette.faint,
+                      ),
                     ),
+                  ),
+                );
+              }
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: DeckSpace.md),
+                child: Center(
+                  child: DeckLinkButton(
+                    label: context.s.logLoadMore,
+                    onTap: () {
+                      _limit += pageSize;
+                      _reload();
+                    },
                   ),
                 ),
               );
             }
-            return Padding(
-              padding: const EdgeInsets.symmetric(vertical: DeckSpace.md),
-              child: Center(
-                child: DeckLinkButton(
-                  label: context.s.logLoadMore,
-                  onTap: () {
-                    _limit += pageSize;
-                    _reload();
-                  },
-                ),
-              ),
-            );
-          }
-          return _LogRowView(line: _lines[index]);
-        },
+            return _LogRowView(line: _lines[index]);
+          },
+        ),
       ),
     );
   }
@@ -463,8 +485,10 @@ class _LogRowView extends StatelessWidget {
               style: style.copyWith(color: DeckPalette.sub),
             ),
           ),
+          // 选中能力交给外层那一个 SelectionArea：这里只画文字，
+          // 每行一个 SelectableText 的话，光手势和选区状态就够列表喝一壶。
           Expanded(
-            child: SelectableText(
+            child: Text(
               line.message,
               style: style.copyWith(color: DeckPalette.text),
             ),

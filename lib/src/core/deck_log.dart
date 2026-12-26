@@ -248,6 +248,9 @@ class DeckLog {
   /// 读最近的日志，新的在前。
   ///
   /// [minLevel] 是「至少这一档」：看错误就只要错误，看警告就警告 + 错误。
+  ///
+  /// 从文件末尾**按块往前扫**，攒够 [limit] 条就停：查看器只翻最近几屏，
+  /// 不该为了这 200 行把 10MB 日志整份读进内存再 split 一遍。
   Future<List<DeckLogLine>> read({
     int limit = 200,
     DeckLogLevel minLevel = DeckLogLevel.info,
@@ -258,27 +261,88 @@ class DeckLog {
     final files = await _logFiles(dir);
     final needle = query.trim().toLowerCase();
     final result = <DeckLogLine>[];
-    // 新文件在前、文件内倒着读：攒够 limit 就停，不用把整份日志读进内存。
     for (final file in files.reversed) {
-      List<String> lines;
-      try {
-        lines = await file.readAsLines();
-      } catch (_) {
-        continue;
-      }
-      for (final raw in lines.reversed) {
-        final line = DeckLogLine.decode(raw);
-        if (line == null) continue;
-        if (line.level.weight < minLevel.weight) continue;
-        if (needle.isNotEmpty &&
-            !raw.toLowerCase().contains(needle)) {
-          continue;
-        }
-        result.add(line);
-        if (result.length >= limit) return result;
-      }
+      await _scanBackwards(file, result, limit, minLevel, needle);
+      if (result.length >= limit) break;
     }
     return result;
+  }
+
+  /// 日志目录的「指纹」：每个文件的路径 + 字节数 + 修改时间。
+  ///
+  /// 查看器跟着最新刷新时先比一下这个，没变就整段跳过，
+  /// 不用每秒重读文件、也不用重建列表。
+  Future<String> signature() async {
+    final dir = _dir;
+    if (dir == null) return '';
+    final buffer = StringBuffer();
+    for (final file in await _logFiles(dir)) {
+      try {
+        final st = await file.stat();
+        buffer.write('${file.path}:${st.size}:'
+            '${st.modified.millisecondsSinceEpoch};');
+      } catch (_) {
+        // 单个文件读不到就跳过，指纹少一项不影响「有没有变」的判断。
+      }
+    }
+    return buffer.toString();
+  }
+
+  /// 从文件末尾往前按块扫，命中一条就往前推一条，攒够 [limit] 停手。
+  static Future<void> _scanBackwards(
+    File file,
+    List<DeckLogLine> out,
+    int limit,
+    DeckLogLevel minLevel,
+    String needle,
+  ) async {
+    const chunk = 128 * 1024;
+    RandomAccessFile? raf;
+    try {
+      raf = await file.open();
+      var pos = await raf.length();
+      // 上一块最前面那半行：它是这块之前的行，留给下一轮拼回去。
+      var pending = <int>[];
+      while (pos > 0 && out.length < limit) {
+        final size = pos >= chunk ? chunk : pos;
+        pos -= size;
+        await raf.setPosition(pos);
+        final bytes = await raf.read(size);
+        final text =
+            utf8.decode(<int>[...bytes, ...pending], allowMalformed: true);
+        final parts = text.split('\n');
+        pending = utf8.encode(parts.first);
+        // 块内也是新的在后：倒着遍历。
+        for (var i = parts.length - 1;
+            i >= 1 && out.length < limit;
+            i--) {
+          _accept(parts[i], out, minLevel, needle);
+        }
+      }
+      if (pos == 0 && pending.isNotEmpty && out.length < limit) {
+        _accept(utf8.decode(pending, allowMalformed: true), out, minLevel,
+            needle);
+      }
+    } catch (_) {
+      // 读不了这份（被占用、权限）就跳过，不影响其余文件。
+    } finally {
+      await raf?.close();
+    }
+  }
+
+  static void _accept(
+    String raw,
+    List<DeckLogLine> out,
+    DeckLogLevel minLevel,
+    String needle,
+  ) {
+    if (raw.isEmpty) return;
+    final text = raw.endsWith('\r') ? raw.substring(0, raw.length - 1) : raw;
+    final line = DeckLogLine.decode(text);
+    if (line == null) return;
+    if (line.level.weight < minLevel.weight) return;
+    if (needle.isNotEmpty && !text.toLowerCase().contains(needle)) return;
+    out.add(line);
   }
 
   /// 导出一份纯文本（新的在前），调用方负责写到文件。
@@ -289,6 +353,9 @@ class DeckLog {
   }
 
   /// 当前占用情况：条数、字节、文件数、最早/最新日期。
+  ///
+  /// 条数按文件做增量缓存（[_Tally]）：日志是往里追加的，
+  /// 每次只数码过之后新增的那一段，不必把整份文件的每一行都解开数一遍。
   Future<DeckLogStats> stats() async {
     final dir = _dir;
     if (dir == null) return const DeckLogStats();
@@ -299,14 +366,15 @@ class DeckLog {
     DateTime? newest;
     for (final file in await _logFiles(dir)) {
       try {
-        bytes += await file.length();
+        final st = await file.stat();
+        bytes += st.size;
         files++;
         final day = _dateOf(file);
         if (day != null) {
           if (oldest == null || day.isBefore(oldest)) oldest = day;
           if (newest == null || day.isAfter(newest)) newest = day;
         }
-        entries += (await file.readAsLines()).where((l) => l.isNotEmpty).length;
+        entries += await _countLines(file, st);
       } catch (_) {
         // 单个文件读不了就跳过，统计不因此炸掉。
       }
@@ -320,9 +388,81 @@ class DeckLog {
     );
   }
 
+  /// 单个文件的条数缓存：字节数、换行数、修改时间。
+  static final Map<String, _Tally> _tallies = {};
+
+  /// 这份文件有多少行。没变就直接给缓存；追加过就只数新增的字节。
+  static Future<int> _countLines(File file, FileStat st) async {
+    final stamp = st.modified.millisecondsSinceEpoch;
+    final cached = _tallies[file.path];
+    final unchanged = cached != null &&
+        cached.bytes == st.size &&
+        cached.stamp == stamp;
+    if (unchanged) return cached.lines;
+    if (cached != null && st.size >= cached.bytes) {
+      cached.newlines += await _countNewlines(file, cached.bytes, st.size);
+      cached.bytes = st.size;
+      cached.stamp = stamp;
+      cached.lines = cached.newlines +
+          (st.size > 0 && !await _endsWithNewline(file, st.size) ? 1 : 0);
+      return cached.lines;
+    }
+    final fresh = _Tally()
+      ..newlines = await _countNewlines(file, 0, st.size)
+      ..bytes = st.size
+      ..stamp = stamp;
+    fresh.lines = fresh.newlines +
+        (st.size > 0 && !await _endsWithNewline(file, st.size) ? 1 : 0);
+    _tallies[file.path] = fresh;
+    return fresh.lines;
+  }
+
+  /// 数 [start, end) 之间有多少个换行，按块读，不整份载入。
+  static Future<int> _countNewlines(File file, int start, int end) async {
+    if (end <= start) return 0;
+    const chunk = 256 * 1024;
+    RandomAccessFile? raf;
+    var count = 0;
+    try {
+      raf = await file.open();
+      await raf.setPosition(start);
+      var remaining = end - start;
+      while (remaining > 0) {
+        final bytes = await raf.read(remaining > chunk ? chunk : remaining);
+        if (bytes.isEmpty) break;
+        remaining -= bytes.length;
+        for (final byte in bytes) {
+          if (byte == 0x0A) count++;
+        }
+      }
+    } catch (_) {
+      return count;
+    } finally {
+      await raf?.close();
+    }
+    return count;
+  }
+
+  /// 文件最后一个字节是不是换行（末尾那行没写完就不算完整一行）。
+  static Future<bool> _endsWithNewline(File file, int size) async {
+    if (size <= 0) return true;
+    RandomAccessFile? raf;
+    try {
+      raf = await file.open();
+      await raf.setPosition(size - 1);
+      final last = await raf.read(1);
+      return last.isNotEmpty && last.first == 0x0A;
+    } catch (_) {
+      return true;
+    } finally {
+      await raf?.close();
+    }
+  }
+
   /// 手动清理：删掉全部日志文件，队列里没写的也清掉。
   Future<void> clear() async {
     _pending.clear();
+    _tallies.clear();
     final dir = _dir;
     if (dir == null) return;
     for (final file in await _logFiles(dir)) {
@@ -455,6 +595,14 @@ class DeckLog {
     );
     return out.replaceAll('\n', ' ⏎ ');
   }
+}
+
+/// 单个日志文件的行数缓存，追加时增量更新。
+class _Tally {
+  int bytes = 0;
+  int newlines = 0;
+  int lines = 0;
+  int stamp = 0;
 }
 
 /// 把任意对象描述成一行：异常带类型 + 文案，其它直接 toString。

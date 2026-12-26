@@ -64,6 +64,9 @@ class LogService {
 
   Future<void> clear() => log.clear();
 
+  /// 日志目录的指纹：查看器跟随刷新时先比它，没变就跳过重读。
+  Future<String> signature() => log.signature();
+
   /// 导出一份纯文本到应用目录下的 `logs-export/`，返回文件路径。
   ///
   /// 不写到 `logs/` 里面：那份目录会按跨度和总量被裁掉，导出件不该跟着消失。
