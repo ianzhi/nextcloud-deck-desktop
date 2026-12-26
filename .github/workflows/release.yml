@@ -118,22 +118,13 @@ jobs:
           # 一次通用构建，切出两种架构：Apple 芯片和 Intel 各下一个小的，
           # 通用的那份留着 —— 0.4.14 及更早的客户端只会找 `-macos.dmg`，
           # 这一版起客户端按架构选包，通用包只做老版本的兼容入口。
-          # 输出目录分开，但 .app 名字必须还是「Deck Desktop」
+          # 输出目录分开，但 .app 名字必须还是「Deck Desktop」（改名会装出第二个应用）。
           bash tools/thin-app.sh "$APP" arm64 "build/thin-arm64/Deck Desktop.app"
           bash tools/thin-app.sh "$APP" x86_64 "build/thin-x64/Deck Desktop.app"
 
-          for pair in "macos:" "$APP" "macos-arm64:build/thin-arm64/Deck Desktop.app" \
-                      "macos-x64:build/thin-x64/Deck Desktop.app"; do
-            suffix="${pair%%:*}"
-            src="${pair#*:}"
-            if [ "$suffix" = "macos" ]; then
-              bash tools/make-dmg.sh "$src" "$VERSION" build
-            else
-              arch="${suffix#macos-}"
-              [ "$arch" = "x64" ] && arch=x86_64
-              bash tools/make-dmg.sh "$src" "$VERSION" build "$arch"
-            fi
-          done
+          bash tools/make-dmg.sh "$APP" "$VERSION" build            # 通用包
+          bash tools/make-dmg.sh "build/thin-arm64/Deck Desktop.app" "$VERSION" build arm64
+          bash tools/make-dmg.sh "build/thin-x64/Deck Desktop.app" "$VERSION" build x86_64
 
           # 大小兜底：dmg 只该是「没打出来」或「打出来了」，不该是几十 KB 的空壳
           for dmg in build/Deck-Desktop-${VERSION}-macos.dmg \
