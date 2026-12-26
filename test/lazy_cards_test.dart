@@ -117,6 +117,8 @@ void main() {
         yield board;
       }),
       currentBoardIdProvider.overrideWith((ref) => 7),
+      // 卡片右下角要画负责人头像，这里不联网，直接给空成员表。
+      boardParticipantsProvider(7).overrideWith((ref) async => const []),
     ]);
     addTearDown(c.dispose);
 

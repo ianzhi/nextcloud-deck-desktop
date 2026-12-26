@@ -1,0 +1,2 @@
+- Card tiles now show assignee avatars in the bottom-right corner: one person still shows, multiple people stack, more than four collapse into "+N"
+- Uses real Nextcloud avatars, falls back to initials

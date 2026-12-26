@@ -9,10 +9,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../core/config.dart';
 import '../core/models.dart';
 import '../i18n/deck_strings.dart';
 import '../i18n/strings_scope.dart';
 import '../state/providers.dart';
+import 'avatar.dart';
 import 'board_filters.dart';
 import 'card_detail.dart';
 import 'due_view.dart';
@@ -922,6 +924,14 @@ class _StackColumnState extends ConsumerState<_StackColumn> {
   }
 
   Widget _buildCards(List<DeckCard> cards) {
+    // 负责人头像需要在每张卡上显示 uid → 显示名的映射，这里按列取一次，
+    // 免得每张卡各自去订阅一遍成员列表。
+    final account = ref.watch(activeAccountProvider);
+    final participants = ref
+            .watch(boardParticipantsProvider(widget.board.id))
+            .valueOrNull ??
+        const <DeckBoardParticipant>[];
+    final names = {for (final p in participants) p.uid: p.displayName};
     return Expanded(
       child: DragTarget<_DraggedCard>(
         // 整列都能接：落在列空白处 = 放到末尾。
@@ -953,6 +963,8 @@ class _StackColumnState extends ConsumerState<_StackColumn> {
                     child: _DraggableCard(
                       board: widget.board,
                       card: cards[index],
+                      account: account,
+                      assigneeNames: names,
                     ),
                   ),
                 ),
@@ -1220,10 +1232,18 @@ class _CardTile extends ConsumerWidget {
   const _CardTile({
     required this.board,
     required this.card,
+    required this.account,
+    required this.assigneeNames,
   });
 
   final DeckBoard board;
   final DeckCard card;
+
+  /// 当前账号：负责人头像要带 Basic 认证头去取服务端的 /avatar。
+  final DeckAccount? account;
+
+  /// uid → 显示名，来自看板成员列表；查不到的 uid 会退回用 uid 当名字。
+  final Map<String, String> assigneeNames;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1324,7 +1344,8 @@ class _CardTile extends ConsumerWidget {
                         ],
                         if (card.commentCount > 0 ||
                             card.attachmentCount > 0 ||
-                            card.commentsUnread > 0) ...[
+                            card.commentsUnread > 0 ||
+                            card.assignedUsers.isNotEmpty) ...[
                           const SizedBox(height: 5),
                           Row(
                             children: [
@@ -1358,6 +1379,17 @@ class _CardTile extends ConsumerWidget {
                                     style: TextStyle(
                                         fontSize: DeckType.micro,
                                         color: DeckPalette.faint)),
+                              ],
+                              // 负责人头像贴右下角：一个人也显示，多人叠着排。
+                              if (card.assignedUsers.isNotEmpty) ...[
+                                const Spacer(),
+                                AssigneeAvatarStack(
+                                  account: account,
+                                  assignees: {
+                                    for (final uid in card.assignedUsers)
+                                      uid: assigneeNames[uid] ?? uid,
+                                  },
+                                ),
                               ],
                             ],
                           ),
@@ -1462,14 +1494,26 @@ class _DraggedStack {
 
 /// 可拖动的卡片磁贴。点击仍然是打开详情，按住拖动才是移动。
 class _DraggableCard extends StatelessWidget {
-  const _DraggableCard({required this.board, required this.card});
+  const _DraggableCard({
+    required this.board,
+    required this.card,
+    required this.account,
+    required this.assigneeNames,
+  });
 
   final DeckBoard board;
   final DeckCard card;
+  final DeckAccount? account;
+  final Map<String, String> assigneeNames;
 
   @override
   Widget build(BuildContext context) {
-    final tile = _CardTile(board: board, card: card);
+    final tile = _CardTile(
+      board: board,
+      card: card,
+      account: account,
+      assigneeNames: assigneeNames,
+    );
     final data = _DraggedCard(board: board, card: card);
     // 拖动时跟手的是整块磁贴的缩略版，不是系统截图，跨列时显示更干净。
     // 这里刻意不用完整 _CardTile：它是个 ConsumerWidget，每张卡都为虚影建一份
