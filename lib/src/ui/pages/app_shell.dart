@@ -71,6 +71,40 @@ Future<void> _openNotificationTarget(
   }
 }
 
+/// 宽屏右栏：面板 → 页面实例。
+///
+/// 抽出来是为了让 `openedPanelsProvider` 里那一串面板都能用同一段代码生成，
+/// 不再在 switch 里各写一遍 `_WideSplit(right: PerfPage(...))`。
+Widget _widePanel(PanelView panel, VoidCallback toSettings) {
+  return switch (panel) {
+    PanelView.board => const BoardView(),
+    PanelView.myDay => const MyDayView(),
+    PanelView.notifications => const NotificationsView(),
+    PanelView.trash => const BoardTrashView(),
+    PanelView.settings => const SettingsView(),
+    // 从设置「关于 / 第三方」进的二级面板：右栏换内容，侧栏不动，
+    // 页头一条返回回到设置，行为跟其他面板一致。
+    PanelView.licenses =>
+      LicensesPage(embedded: true, onBack: toSettings),
+    PanelView.thirdParty =>
+      ThirdPartyPage(embedded: true, onBack: toSettings),
+    PanelView.logs => LogsPage(embedded: true, onBack: toSettings),
+  };
+}
+
+/// 面板在 perf 日志里的名字：和窄屏写的那几个名字保持一致，
+/// 这样「切到看板花了多久」在两套布局下是同一条链路。
+String _panelPerfName(PanelView panel) => switch (panel) {
+      PanelView.board => 'board',
+      PanelView.myDay => 'myDay',
+      PanelView.notifications => 'notifications',
+      PanelView.trash => 'trash',
+      PanelView.settings => 'settings',
+      PanelView.licenses => 'licenses',
+      PanelView.thirdParty => 'thirdParty',
+      PanelView.logs => 'logs',
+    };
+
 /// 宽屏：左边侧栏一直钉在那儿，只换右边的内容。
 ///
 /// 「我的一天」不是另一个应用，它是侧栏里的一项——所以侧栏不能跟着换掉，
@@ -213,6 +247,13 @@ class DeckShell extends ConsumerWidget {
     // 切页面 / 切看板都算一次「用户触发」：页面首帧日志要报从这一下算起的耗时。
     ref.listen<PanelView>(panelViewProvider, (previous, next) {
       if (previous != next) Perf.markNav();
+      // 桌面右栏：这一页第一次被切到就挂上，之后一直留着（见 openedPanelsProvider）。
+      if (!ref.read(openedPanelsProvider).contains(next)) {
+        ref.read(openedPanelsProvider.notifier).state = {
+          ...ref.read(openedPanelsProvider),
+          next,
+        };
+      }
     });
 
     // 看板清单变一次（启动、刷新、同步完）就重排一次到期提醒。
@@ -347,47 +388,31 @@ class DeckShell extends ConsumerWidget {
               // 二级面板的返回：回设置页。侧栏不动，只换右栏。
               void toSettings() =>
                   ref.read(panelViewProvider.notifier).state = PanelView.settings;
-              body = switch (view) {
-                // 设置页也一样只换右侧：侧栏一直挂着，进去不用再找「返回」，
-                // 换账号、换看板都是一步。整页顶掉侧栏会让人以为退出了应用。
-                PanelView.settings => const _WideSplit(
-                    right: PerfPage(name: 'settings', child: SettingsView()),
-                  ),
-                PanelView.myDay => const _WideSplit(
-                    right: PerfPage(name: 'myDay', child: MyDayView()),
-                  ),
-                PanelView.notifications => const _WideSplit(
-                    right:
-                        PerfPage(name: 'notifications', child: NotificationsView()),
-                  ),
-                // 回收站和「我的一天」一样只换右侧，左侧侧栏一直挂着。
-                PanelView.trash => const _WideSplit(
-                    right: PerfPage(name: 'trash', child: BoardTrashView()),
-                  ),
-                PanelView.board => const _WideSplit(
-                    right: PerfPage(name: 'board', child: BoardView()),
-                  ),
-                // 从设置「关于」进的二级面板：右栏换内容，侧栏不动，
-                // 页头一条返回回到设置，行为跟其他面板一致。
-                PanelView.licenses => _WideSplit(
-                    right: PerfPage(
-                      name: 'licenses',
-                      child: LicensesPage(embedded: true, onBack: toSettings),
-                    ),
-                  ),
-                PanelView.thirdParty => _WideSplit(
-                    right: PerfPage(
-                      name: 'thirdParty',
-                      child: ThirdPartyPage(embedded: true, onBack: toSettings),
-                    ),
-                  ),
-                PanelView.logs => _WideSplit(
-                    right: PerfPage(
-                      name: 'logs',
-                      child: LogsPage(embedded: true, onBack: toSettings),
-                    ),
-                  ),
-              };
+              // 桌面右栏和窄屏同一套规矩：**点过才挂、挂上常驻**，切页只换
+              // 可见性。以前是每换一页就新建实例、离开即销毁，切回看板要重走
+              // 一遍首屏（实测 76~180ms），滚动位置和正在编辑的卡片也一起丢。
+              // 藏起来的页面走 Offstage：不参与布局与绘制，不白占帧。
+              final opened = ref.watch(openedPanelsProvider);
+              body = _WideSplit(
+                right: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    for (final panel in PanelView.values)
+                      if (opened.contains(panel))
+                        Offstage(
+                          offstage: panel != view,
+                          child: TickerMode(
+                            enabled: panel == view,
+                            child: PerfPage(
+                              name: _panelPerfName(panel),
+                              visible: panel == view,
+                              child: _widePanel(panel, toSettings),
+                            ),
+                          ),
+                        ),
+                  ],
+                ),
+              );
             }
 
             // 应用内通知浮在所有内容之上（右上角那一叠），所以套一层 Stack。

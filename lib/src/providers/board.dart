@@ -157,7 +157,7 @@ final boardProvider = StreamProvider<DeckBoard?>((ref) async* {
 
   final fetchSpan = Perf.span('board.fetch');
   try {
-    final fresh = await client.fetchBoard(boardId);
+    final fresh = await client.fetchBoard(boardId, cached: cached?.board);
     await store?.writeBoard(fresh);
     sync.markOnline();
     fetchSpan.end(

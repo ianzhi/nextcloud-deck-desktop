@@ -25,6 +25,23 @@ final RegExp _emphasis = RegExp(r'(\*\*\*|\*\*|\*|___|__|_|~~)');
 /// 图片只留它的 alt，链接只留文字，行内的强调标记直接去掉。
 String markdownToPlain(String source) {
   if (source.isEmpty) return '';
+  // 卡片摘要在 build 里算，看板每次滚动/悬停都会 rebuild：同一段描述被反复
+  // 抹平一遍纯属白烧。按原文缓存结果（原文几乎不变），只在超限时整体清空，
+  // 避免长会话里无限堆字符串。
+  final cached = _plainCache[source];
+  if (cached != null) return cached;
+  final plain = _plainOf(source);
+  if (_plainCache.length >= _plainCacheLimit) _plainCache.clear();
+  _plainCache[source] = plain;
+  return plain;
+}
+
+/// 最近算过的摘要：键是原文。128 条足够盖住一块看板（列 × 卡）。
+final Map<String, String> _plainCache = {};
+const int _plainCacheLimit = 128;
+
+/// 抹平 Markdown 的实际实现，被 [markdownToPlain] 的缓存包了一层。
+String _plainOf(String source) {
   final lines = <String>[];
   for (final raw in source.split('\n')) {
     if (raw.trim() == '---' || raw.trim() == '***') continue;

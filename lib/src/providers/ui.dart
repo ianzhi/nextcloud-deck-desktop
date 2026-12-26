@@ -16,6 +16,15 @@ final notificationsMountedProvider = StateProvider<bool>((ref) => false);
 /// 回收站页有没有被打开过：和通知一样，没打开就不挂，省掉一次多余的拉取。
 final boardTrashMountedProvider = StateProvider<bool>((ref) => false);
 
+/// 桌面（宽屏）右栏里已经打开过的面板。
+///
+/// 桌面以前是 `switch (view)` 每换一页就新建实例、离开即销毁，切回看板要
+/// 重走一遍首屏（实测 76~180ms），滚动位置和正在编辑的卡片也跟着丢。
+/// 现在跟窄屏一个规矩：**点过才挂，挂上就一直留着**，切页只是把它藏起来，
+/// 回到看板不再重建。
+final openedPanelsProvider =
+    StateProvider<Set<PanelView>>((ref) => const {PanelView.board});
+
 /// 有未读评论的卡（按未读条数排序）。和「我的一天」一样读本地缓存，
 /// 每块板的详情都要过一遍，所以只在打开「未读评论」时才取。
 
