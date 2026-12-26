@@ -148,6 +148,8 @@ class EnStrings extends DeckStrings {
   @override
   String get archivedCards => 'Archived cards';
   @override
+  String get deleteBoard => 'Delete board';
+  @override
   String get archivedCardsEmpty => 'No archived cards in this board.';
   @override
   String archivedStacksHeader(int count) => 'Archived columns ($count)';
@@ -1024,4 +1026,25 @@ class EnStrings extends DeckStrings {
   String get noLicenseText => 'This package ships no license text.';
   @override
   String get settingsNoAccounts => 'No account yet — add one to start syncing.';
+
+  @override
+  String get viewLabel => 'View';
+  @override
+  String get sidebarCollapse => 'Collapse sidebar';
+  @override
+  String get sidebarExpand => 'Expand sidebar';
+  @override
+  String get deleteActiveAccount => 'Remove this account';
+  @override
+  String get timelineZoom => 'Timeline density';
+  @override
+  String get timelineZoomCompact => 'Compact';
+  @override
+  String get timelineZoomNormal => 'Normal';
+  @override
+  String get timelineZoomWide => 'Wide';
+  @override
+  String daysLeft(int days) => '$days d left';
+  @override
+  String daysOverdue(int days) => '$days d late';
 }

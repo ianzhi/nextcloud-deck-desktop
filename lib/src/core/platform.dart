@@ -23,3 +23,6 @@ bool get supportsLocalReminders =>
     Platform.isIOS ||
     Platform.isMacOS ||
     Platform.isLinux;
+
+/// 搜索快捷键的显示文案：跟着平台的主修饰键走，不写死 ⌘F。
+String get searchShortcutLabel => Platform.isMacOS ? '⌘F' : 'Ctrl+F';

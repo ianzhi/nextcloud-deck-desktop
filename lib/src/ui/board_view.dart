@@ -7,7 +7,6 @@ import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../core/config.dart';
 import '../core/models.dart';
@@ -16,17 +15,16 @@ import '../i18n/strings_scope.dart';
 import '../state/providers.dart';
 import 'avatar.dart';
 import 'board_filters.dart';
+import 'board_menu.dart';
 import 'card_detail.dart';
 import 'due_view.dart';
 import 'timeline_view.dart';
 import 'dialogs.dart';
-import 'search_sheet.dart';
 import 'mobile_title_bar.dart';
 import 'responsive.dart';
 import 'theme.dart';
 import 'widgets.dart';
 import 'design/components.dart';
-import 'board_settings.dart';
 
 /// 看板主体：一列列 Stack，列里是卡片。
 class BoardView extends ConsumerWidget {
@@ -151,19 +149,9 @@ class _BoardBody extends ConsumerWidget {
                   !ref.read(sidebarDrawerProvider),
             ),
             actions: [
-              TitleBarAction(
-                icon: _modeIcon(ref.watch(boardViewModeProvider)),
-                tooltip: _modeTooltip(context, ref.watch(boardViewModeProvider)),
-                onTap: () {
-                  final next = _nextMode(ref.read(boardViewModeProvider));
-                  ref.read(boardViewModeProvider.notifier).state = next;
-                },
-              ),
-              TitleBarAction(
-                icon: Icons.search,
-                tooltip: context.s.searchTitle,
-                onTap: () => showCardSearch(context, ref),
-              ),
+              // 视图是「三选一」，不是「点一下换下一个」：放进菜单里点，
+              // 用户才知道有哪些视图可选、现在是哪一个。
+              const _ViewModeMenu(compact: true),
               if (ref.watch(syncControllerProvider.select((s) => s.syncing)))
                 const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 5),
@@ -194,16 +182,16 @@ class _BoardBody extends ConsumerWidget {
               BoardViewMode.due => DueView(board: board),
               BoardViewMode.timeline => TimelineView(board: board),
               BoardViewMode.columns => stacks.isEmpty
-                    ? EmptyHint(
-                        icon: Icons.view_column_outlined,
-                        title: context.s.noStacks,
-                        detail: context.s.noStacksHint,
-                        action: PrimaryButton(
-                          label: context.s.newStack,
-                          dense: true,
-                          onTap: () => _newStack(context, ref, board),
-                        ),
-                      )
+                  ? EmptyHint(
+                      icon: Icons.view_column_outlined,
+                      title: context.s.noStacks,
+                      detail: context.s.noStacksHint,
+                      action: PrimaryButton(
+                        label: context.s.newStack,
+                        dense: true,
+                        onTap: () => newStackFlow(context, ref, board),
+                      ),
+                    )
                   : Column(
                       children: [
                         Expanded(child: _StackRail(board: board)),
@@ -267,21 +255,11 @@ class _BoardBody extends ConsumerWidget {
                         fontSize: DeckType.caption, color: DeckPalette.warn)),
               ],
               const Spacer(),
-              IconBtn(
-                icon: _modeIcon(ref.watch(boardViewModeProvider)),
-                tooltip: _modeTooltip(context, ref.watch(boardViewModeProvider)),
-                onTap: () {
-                  final next = _nextMode(ref.read(boardViewModeProvider));
-                  ref.read(boardViewModeProvider.notifier).state = next;
-                },
-              ),
-              IconBtn(
-                icon: Icons.search,
-                tooltip: context.s.searchTitle,
-                onTap: () => showCardSearch(context, ref),
-              ),
-              // 手动强制同步：先补发离线操作，再把看板清单 + 当前看板整份拉一遍。
-              // 同步中换成转圈并挡住重复点击。
+              // 右侧这一组是看板自己的操作，整组贴右：视图 / 同步 / 看板菜单。
+              // 搜索不属于看板，它是全局的，放在侧栏顶部（⌘F 也能直接叫出来），
+              // 跟这些操作挤在一排只会让人以为「搜索只搜这块看板」。
+              const _ViewModeMenu(compact: false),
+              const SizedBox(width: 6),
               if (ref.watch(syncControllerProvider.select((s) => s.syncing)))
                 const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 5),
@@ -314,16 +292,16 @@ class _BoardBody extends ConsumerWidget {
             BoardViewMode.due => DueView(board: board),
             BoardViewMode.timeline => TimelineView(board: board),
             BoardViewMode.columns => stacks.isEmpty
-                  ? EmptyHint(
-                      icon: Icons.view_column_outlined,
-                      title: context.s.noStacks,
-                      detail: context.s.noStacksHint,
-                      action: PrimaryButton(
-                        label: context.s.newStack,
-                        dense: true,
-                        onTap: () => _newStack(context, ref, board),
-                      ),
-                    )
+                ? EmptyHint(
+                    icon: Icons.view_column_outlined,
+                    title: context.s.noStacks,
+                    detail: context.s.noStacksHint,
+                    action: PrimaryButton(
+                      label: context.s.newStack,
+                      dense: true,
+                      onTap: () => newStackFlow(context, ref, board),
+                    ),
+                  )
                 : _StackRail(board: board),
           },
         ),
@@ -514,7 +492,8 @@ class _SyncBar extends ConsumerWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(14, 5, 8, 5),
-      color: (degraded ? DeckPalette.warn : DeckPalette.sub).withValues(alpha: 0.10),
+      color: (degraded ? DeckPalette.warn : DeckPalette.sub)
+          .withValues(alpha: 0.10),
       child: Row(
         children: [
           Icon(
@@ -572,78 +551,143 @@ class _BoardMenu extends ConsumerWidget {
       tooltip: context.s.boardMenu,
       color: DeckPalette.surfaceHi,
       icon: Icon(Icons.more_horiz, size: 16, color: DeckPalette.sub),
-      onSelected: (value) async {
-        final actions = ref.read(deckActionsProvider);
-        switch (value) {
-          case 'stack':
-            await _newStack(context, ref, board);
-          case 'settings':
-            await showBoardSettings(context, ref, board);
-          case 'rename':
-            final name = await promptText(context,
-                title: context.s.renameBoard, initial: board.title);
-            if (name != null) await actions.renameBoard(board, name);
-          case 'archived':
-            await showArchivedCards(context, ref, board);
-          case 'color':
-            final color = await pickBoardColor(context, current: board.color);
-            if (color != null) await actions.setBoardColor(board, color);
-          case 'web':
-            final client = ref.read(deckClientProvider);
-            if (client == null) return;
-            await launchUrl(Uri.parse(client.boardWebUrl(board.id)),
-                mode: LaunchMode.externalApplication);
-          case 'delete':
-            final ok = await confirm(
-              context,
-              title: context.s.deleteBoardTitle(board.title),
-              detail: context.s.deleteBoardDetail,
-              danger: true,
-            );
-            if (ok) await actions.deleteBoard(board);
-        }
-      },
-      itemBuilder: (context) => [
-        PopupMenuItem(
-            value: 'stack',
-            height: 34,
-            child: Text(context.s.newStackEllipsis)),
-        PopupMenuItem(
-            value: 'settings',
-            height: 34,
-            child: Text(context.s.boardSettingsEllipsis)),
-        PopupMenuItem(
-            value: 'rename',
-            height: 34,
-            child: Text(context.s.renameBoardEllipsis)),
-        PopupMenuItem(
-            value: 'color',
-            height: 34,
-            child: Text(context.s.boardColorEllipsis)),
-        PopupMenuItem(
-            value: 'archived',
-            height: 34,
-            child: Text(context.s.archivedCards)),
-        PopupMenuItem(
-            value: 'web',
-            height: 34,
-            child: Text(context.s.openBoardInWeb)),
-        const PopupMenuDivider(),
-        PopupMenuItem(
-            value: 'delete',
-            height: 34,
-            child: Text(context.s.deleteBoardEllipsis)),
-      ],
+      onSelected: (value) =>
+          runBoardAction(context, ref, board, BoardAction.values.byName(value)),
+      itemBuilder: (context) => boardMenuEntries(context, board),
     );
   }
 }
 
-Future<void> _newStack(
-    BuildContext context, WidgetRef ref, DeckBoard board) async {
-  final name = await promptText(context,
-      title: context.s.newStack, hint: context.s.stackNameHint);
-  if (name == null) return;
-  await ref.read(deckActionsProvider).createStack(board, name);
+/// 视图切换：三选一的菜单，不是「点一下换下一个」。
+///
+/// 宽屏用分段控件（三个选项一眼看全），窄屏用菜单（标题栏放不下三段文字）。
+class _ViewModeMenu extends ConsumerWidget {
+  const _ViewModeMenu({required this.compact});
+
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final mode = ref.watch(boardViewModeProvider);
+    void pick(BoardViewMode next) {
+      if (next == mode) return;
+      ref.read(boardViewModeProvider.notifier).state = next;
+    }
+
+    if (compact) {
+      return PopupMenuButton<BoardViewMode>(
+        tooltip: context.s.viewLabel,
+        color: DeckPalette.surfaceHi,
+        padding: EdgeInsets.zero,
+        onSelected: pick,
+        icon: Icon(_modeIcon(mode), size: 18, color: DeckPalette.text),
+        itemBuilder: (context) => [
+          for (final option in BoardViewMode.values)
+            PopupMenuItem<BoardViewMode>(
+              value: option,
+              height: 36,
+              child: Row(
+                children: [
+                  Icon(_modeIcon(option),
+                      size: 15,
+                      color: option == mode
+                          ? DeckPalette.accent
+                          : DeckPalette.sub),
+                  const SizedBox(width: 10),
+                  Text(
+                    _modeLabel(context, option),
+                    style: TextStyle(
+                      fontSize: DeckType.body,
+                      color: option == mode
+                          ? DeckPalette.accent
+                          : DeckPalette.text,
+                      fontWeight:
+                          option == mode ? FontWeight.w600 : FontWeight.w400,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      );
+    }
+
+    return Tooltip(
+      message: context.s.viewLabel,
+      child: Container(
+        height: 28,
+        padding: const EdgeInsets.all(2),
+        decoration: BoxDecoration(
+          color: DeckPalette.bg,
+          borderRadius: DeckRadius.mdAll,
+          border: Border.all(color: DeckPalette.border),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final option in BoardViewMode.values)
+              _Segment(
+                label: _modeLabel(context, option),
+                icon: _modeIcon(option),
+                selected: option == mode,
+                onTap: () => pick(option),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Segment extends StatelessWidget {
+  const _Segment({
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = selected ? DeckPalette.accent : DeckPalette.sub;
+    return MouseRegion(
+      cursor: DeckCursor.click,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: DeckDuration.fast,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          decoration: BoxDecoration(
+            color: selected
+                ? DeckPalette.accent.withValues(alpha: 0.14)
+                : Colors.transparent,
+            borderRadius: DeckRadius.smAll,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 13, color: color),
+              const SizedBox(width: 5),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: DeckType.caption,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                  color: color,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _AddStackTile extends StatelessWidget {
@@ -660,7 +704,7 @@ class _AddStackTile extends StatelessWidget {
         alignment: Alignment.topCenter,
         child: Consumer(
           builder: (context, ref, _) => TextButton.icon(
-            onPressed: () => _newStack(context, ref, board),
+            onPressed: () => newStackFlow(context, ref, board),
             icon: const Icon(Icons.add, size: 15),
             label: Text(context.s.newStack,
                 style: const TextStyle(fontSize: DeckType.body)),
@@ -927,10 +971,9 @@ class _StackColumnState extends ConsumerState<_StackColumn> {
     // 负责人头像需要在每张卡上显示 uid → 显示名的映射，这里按列取一次，
     // 免得每张卡各自去订阅一遍成员列表。
     final account = ref.watch(activeAccountProvider);
-    final participants = ref
-            .watch(boardParticipantsProvider(widget.board.id))
-            .valueOrNull ??
-        const <DeckBoardParticipant>[];
+    final participants =
+        ref.watch(boardParticipantsProvider(widget.board.id)).valueOrNull ??
+            const <DeckBoardParticipant>[];
     final names = {for (final p in participants) p.uid: p.displayName};
     return Expanded(
       child: DragTarget<_DraggedCard>(
@@ -1366,9 +1409,8 @@ class _CardTile extends ConsumerWidget {
                                 if (card.commentsUnread > 0) ...[
                                   const SizedBox(width: 3),
                                   DeckTag(
-                                      label:
-                                          context.s.unreadCommentsBadge(
-                                              card.commentsUnread)),
+                                      label: context.s.unreadCommentsBadge(
+                                          card.commentsUnread)),
                                 ],
                                 const SizedBox(width: 8),
                               ],
@@ -1674,8 +1716,7 @@ class _ArchivedStacksBarState extends ConsumerState<_ArchivedStacksBar> {
                     ),
                   ),
                   Text(
-                    context.s
-                        .archivedStackCards(stack.cards.length),
+                    context.s.archivedStackCards(stack.cards.length),
                     style: TextStyle(
                         fontSize: DeckType.micro, color: DeckPalette.faint),
                   ),
@@ -1900,7 +1941,6 @@ class _SelectionBar extends ConsumerWidget {
   }
 }
 
-
 IconData _modeIcon(BoardViewMode mode) {
   switch (mode) {
     case BoardViewMode.columns:
@@ -1912,7 +1952,7 @@ IconData _modeIcon(BoardViewMode mode) {
   }
 }
 
-String _modeTooltip(BuildContext context, BoardViewMode mode) {
+String _modeLabel(BuildContext context, BoardViewMode mode) {
   switch (mode) {
     case BoardViewMode.columns:
       return context.s.viewColumns;
@@ -1920,17 +1960,5 @@ String _modeTooltip(BuildContext context, BoardViewMode mode) {
       return context.s.viewDue;
     case BoardViewMode.timeline:
       return context.s.viewTimeline;
-  }
-}
-
-/// 三种视图轮换：看板 → 到期 → 时间线 → 看板。
-BoardViewMode _nextMode(BoardViewMode mode) {
-  switch (mode) {
-    case BoardViewMode.columns:
-      return BoardViewMode.due;
-    case BoardViewMode.due:
-      return BoardViewMode.timeline;
-    case BoardViewMode.timeline:
-      return BoardViewMode.columns;
   }
 }

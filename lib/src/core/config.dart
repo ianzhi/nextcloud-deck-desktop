@@ -233,6 +233,7 @@ class DeckSettings {
     this.serverNotifications = true,
     this.badgeStyle = DeckBadgeStyle.number,
     this.appIconBadge = true,
+    this.sidebarCollapsed = false,
   });
 
   final List<DeckAccount> accounts;
@@ -263,6 +264,9 @@ class DeckSettings {
   /// 系统图标角标（macOS 是 Dock 上的数字）。默认开，但只在支持的平台生效。
   final bool appIconBadge;
 
+  /// 桌面侧栏是否收起成图标条。窗口偏好，跟账号无关，默认展开。
+  final bool sidebarCollapsed;
+
   bool get hasAccounts => accounts.isNotEmpty;
 
   @override
@@ -278,6 +282,7 @@ class DeckSettings {
           serverNotifications == other.serverNotifications &&
           badgeStyle == other.badgeStyle &&
           appIconBadge == other.appIconBadge &&
+          sidebarCollapsed == other.sidebarCollapsed &&
           _listEquals(accounts, other.accounts);
 
   @override
@@ -291,6 +296,7 @@ class DeckSettings {
       serverNotifications,
       badgeStyle,
       appIconBadge,
+      sidebarCollapsed,
       Object.hashAll(accounts));
 
   /// 当前账号；activeAccountId 失效时退回第一个，避免界面空掉。
@@ -313,6 +319,7 @@ class DeckSettings {
     bool? serverNotifications,
     DeckBadgeStyle? badgeStyle,
     bool? appIconBadge,
+    bool? sidebarCollapsed,
   }) =>
       DeckSettings(
         accounts: accounts ?? this.accounts,
@@ -325,6 +332,7 @@ class DeckSettings {
         serverNotifications: serverNotifications ?? this.serverNotifications,
         badgeStyle: badgeStyle ?? this.badgeStyle,
         appIconBadge: appIconBadge ?? this.appIconBadge,
+        sidebarCollapsed: sidebarCollapsed ?? this.sidebarCollapsed,
       );
 
   /// 同 id 则替换，否则追加。
@@ -351,6 +359,7 @@ class DeckSettings {
       serverNotifications: serverNotifications,
       badgeStyle: badgeStyle,
       appIconBadge: appIconBadge,
+      sidebarCollapsed: sidebarCollapsed,
     );
   }
 
@@ -371,6 +380,7 @@ class DeckSettings {
       serverNotifications: serverNotifications,
       badgeStyle: badgeStyle,
       appIconBadge: appIconBadge,
+      sidebarCollapsed: sidebarCollapsed,
     );
   }
 
@@ -387,6 +397,7 @@ class DeckSettings {
         'serverNotifications': serverNotifications,
         'badgeStyle': badgeStyle.id,
         'appIconBadge': appIconBadge,
+        'sidebarCollapsed': sidebarCollapsed,
       };
 
   factory DeckSettings.fromJson(Map<String, dynamic> json) {
@@ -410,6 +421,7 @@ class DeckSettings {
       serverNotifications: json['serverNotifications'] as bool? ?? true,
       badgeStyle: DeckBadgeStyle.fromId(json['badgeStyle'] as String?),
       appIconBadge: json['appIconBadge'] as bool? ?? true,
+      sidebarCollapsed: json['sidebarCollapsed'] as bool? ?? false,
     );
   }
 }

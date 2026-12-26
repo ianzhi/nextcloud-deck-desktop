@@ -304,8 +304,10 @@ class DeckShell extends ConsumerWidget {
               );
             } else {
               body = switch (view) {
-                // 设置页整块让出去（它自己带返回），其余都在侧栏右边换。
-                PanelView.settings => const SettingsView(),
+                // 设置页也一样只换右侧：侧栏一直挂着，进去不用再找「返回」，
+                // 换账号、换看板都是一步。整页顶掉侧栏会让人以为退出了应用。
+                PanelView.settings =>
+                  const _WideSplit(right: SettingsView()),
                 PanelView.myDay => const _WideSplit(right: MyDayView()),
                 PanelView.notifications =>
                   const _WideSplit(right: NotificationsView()),

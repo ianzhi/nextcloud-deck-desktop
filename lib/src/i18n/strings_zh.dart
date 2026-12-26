@@ -133,6 +133,8 @@ class ZhStrings extends DeckStrings {
   @override
   String get archivedCards => '已归档卡片';
   @override
+  String get deleteBoard => '删除看板';
+  @override
   String get archivedCardsEmpty => '这个看板里没有已归档的卡片。';
 
   @override
@@ -921,4 +923,25 @@ class ZhStrings extends DeckStrings {
   String get noLicenseText => '这个组件没有随包附带许可文本。';
   @override
   String get settingsNoAccounts => '还没有账号，先添加一个才能同步看板。';
+
+  @override
+  String get viewLabel => '视图';
+  @override
+  String get sidebarCollapse => '收起侧栏';
+  @override
+  String get sidebarExpand => '展开侧栏';
+  @override
+  String get deleteActiveAccount => '删除当前账号';
+  @override
+  String get timelineZoom => '时间轴密度';
+  @override
+  String get timelineZoomCompact => '紧凑';
+  @override
+  String get timelineZoomNormal => '标准';
+  @override
+  String get timelineZoomWide => '宽松';
+  @override
+  String daysLeft(int days) => '剩 $days 天';
+  @override
+  String daysOverdue(int days) => '超 $days 天';
 }

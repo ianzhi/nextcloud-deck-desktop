@@ -117,12 +117,13 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
       });
     }
 
-    // 手机上左右各留 16 就够，40 的留白会把内容挤成一条。
+    // 手机上左右各留 16 就够；桌面上按项目规范用 DeckSpace.page。
     final compact = isCompactWidth(context);
     return Center(
       child: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(
-            compact ? 16 : 40, compact ? 18 : 30, compact ? 16 : 40, 30),
+        padding: compact
+            ? const EdgeInsets.fromLTRB(16, 18, 16, 30)
+            : DeckSpace.page,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 620),
           child: Column(
@@ -138,17 +139,8 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                       color: DeckPalette.text,
                     ),
                   ),
-                  const Spacer(),
-                  // 窄屏靠底部标签栏回看板，这里再放一个「返回看板」是重复入口。
-                  if (!compact)
-                    DeckButton(
-                      label: context.s.backToBoard,
-                      icon: Icons.arrow_back,
-                      kind: DeckButtonKind.ghost,
-                      dense: true,
-                      onTap: () => ref.read(panelViewProvider.notifier).state =
-                          PanelView.board,
-                    ),
+                  // 宽屏侧栏一直挂着，点看板就能回去；窄屏靠底部标签栏。
+                  // 这里再放一个「返回看板」是第三个重复入口。
                 ],
               ),
               const SizedBox(height: 6),

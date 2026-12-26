@@ -41,7 +41,7 @@ void main() {
     expect(find.byIcon(Icons.menu), findsOneWidget);
   });
 
-  testWidgets('账号区不再弹菜单，点一下进「我的」并收起抽屉', (tester) async {
+  testWidgets('账号区点一下弹账号菜单，设置是另一个入口', (tester) async {
     final c = ProviderContainer(overrides: [
       settingsProvider.overrideWith(
         (ref) async => const DeckSettings(
@@ -60,11 +60,20 @@ void main() {
     ));
     await tester.pump();
 
-    await tester.tap(find.byType(AccountSwitcher));
+    // 账号那一行：点开是账号菜单（当前账号带勾、还有添加与删除）。
+    await tester.tap(find.text(_account.label));
     await tester.pumpAndSettle();
+    expect(find.byType(PopupMenuItem<String>), findsWidgets);
+    expect(find.text('添加账号'), findsOneWidget);
+    expect(find.text('删除当前账号'), findsOneWidget);
+    // 弹菜单不等于进设置页。
+    expect(c.read(panelViewProvider), PanelView.board);
 
-    // 没有 PopupMenu，直接切到设置目的地。
-    expect(find.byType(PopupMenuItem<String>), findsNothing);
+    // 关掉菜单，再点「设置」那一行才切目的地。
+    await tester.tapAt(const Offset(4, 4));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.settings_outlined));
+    await tester.pumpAndSettle();
     expect(c.read(panelViewProvider), PanelView.settings);
     expect(c.read(sidebarDrawerProvider), isFalse);
   });

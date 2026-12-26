@@ -101,6 +101,7 @@ abstract class DeckStrings {
   String get archived;
   String get archivedBoards;
   String get archivedCards;
+  String get deleteBoard;
   String get archivedCardsEmpty;
   /// 已归档列：折叠区标题，带列数。
   String archivedStacksHeader(int count);
@@ -543,4 +544,25 @@ abstract class DeckStrings {
   String get openRepo;
   String get licenseLocalHint;
   String get noLicenseText;
+
+  // ---------------------------------------------------------------- 补充 10（桌面导航）
+  /// 视图选择器的说明文字（看板 / 到期 / 时间线）。
+  String get viewLabel;
+
+  /// 侧栏展开/收起按钮的提示。
+  String get sidebarCollapse;
+  String get sidebarExpand;
+
+  /// 侧栏账号菜单里删除当前账号。
+  String get deleteActiveAccount;
+
+  /// 时间线的显示密度（列宽）。
+  String get timelineZoom;
+  String get timelineZoomCompact;
+  String get timelineZoomNormal;
+  String get timelineZoomWide;
+
+  /// 甘特条上的期限提示：还剩 / 已经拖了几天。
+  String daysLeft(int days);
+  String daysOverdue(int days);
 }

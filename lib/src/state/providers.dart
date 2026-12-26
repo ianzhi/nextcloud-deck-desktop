@@ -1223,6 +1223,13 @@ class AccountActions {
   }
 
   /// 系统图标角标开关。关掉立刻把角标清掉，别让 Dock 上留个旧数字。
+  /// 桌面侧栏收起/展开。纯窗口偏好，不触发同步、不影响账号。
+  Future<void> setSidebarCollapsed(bool collapsed) async {
+    final settings = await _load();
+    if (settings.sidebarCollapsed == collapsed) return;
+    await _save(settings.copyWith(sidebarCollapsed: collapsed));
+  }
+
   Future<void> setAppIconBadge(bool enabled) async {
     final settings = await _load();
     if (settings.appIconBadge == enabled) return;
