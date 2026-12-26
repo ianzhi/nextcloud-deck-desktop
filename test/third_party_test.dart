@@ -63,8 +63,9 @@ void main() {
       expect(names, isNot(contains(name)), reason: name);
     }
 
-    // 3.50 起 material_ui / cupertino_ui 变成直接依赖，所以是 19 个。
-    expect(thirdPartyPackages.length, 19);
+    // 3.50 起 material_ui / cupertino_ui 变成直接依赖；cupertino_icons 因为
+    // 全项目零引用已从 dependencies 删掉，所以现在是 18 个。
+    expect(thirdPartyPackages.length, 18);
   });
 
   testWidgets('第三方组件列表显示名字、版本和协议', (tester) async {

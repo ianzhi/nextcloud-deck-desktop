@@ -35,12 +35,6 @@ const List<ThirdPartyPackage> thirdPartyPackages = [
     url: 'https://github.com/dart-lang/core/tree/main/pkgs/crypto',
   ),
   ThirdPartyPackage(
-    name: 'cupertino_icons',
-    version: '1.0.9',
-    license: 'MIT',
-    url: 'https://github.com/flutter/packages/tree/main/third_party/packages/cupertino_icons',
-  ),
-  ThirdPartyPackage(
     name: 'cupertino_ui',
     version: '1.1.8',
     license: 'BSD-3-Clause',
