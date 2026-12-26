@@ -105,21 +105,11 @@ class _DangerAwareButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!danger) return DeckButton(label: label, dense: true, onTap: onTap);
-    return FilledButton(
-      onPressed: onTap,
-      style: FilledButton.styleFrom(
-        backgroundColor: DeckPalette.danger,
-        foregroundColor: Colors.white,
-        minimumSize: const Size(0, 30),
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        shape: RoundedRectangleBorder(borderRadius: DeckRadius.mdAll),
-        textStyle: const TextStyle(
-          fontSize: DeckType.caption,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-      child: Text(label),
+    return DeckButton(
+      label: label,
+      dense: true,
+      kind: danger ? DeckButtonKind.danger : DeckButtonKind.primary,
+      onTap: onTap,
     );
   }
 }

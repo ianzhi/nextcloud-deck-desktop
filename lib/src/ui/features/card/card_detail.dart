@@ -341,30 +341,17 @@ class _CardDetailDialogState extends ConsumerState<CardDetailDialog>
                             ),
                           ),
                           const SizedBox(width: 8),
-                          TextButton(
-                            onPressed: _pickDue,
-                            style: TextButton.styleFrom(
-                              minimumSize: const Size(0, 26),
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 8),
-                              foregroundColor: DeckPalette.accent,
-                              textStyle:
-                                  const TextStyle(fontSize: DeckType.body),
-                            ),
-                            child: Text(context.s.pickDate),
+                          DeckLinkButton(
+                            label: context.s.pickDate,
+                            dense: false,
+                            onTap: _pickDue,
                           ),
                           if (_due != null)
-                            TextButton(
-                              onPressed: () => setState(() => _due = null),
-                              style: TextButton.styleFrom(
-                                minimumSize: const Size(0, 26),
-                                padding:
-                                    const EdgeInsets.symmetric(horizontal: 8),
-                                foregroundColor: DeckPalette.sub,
-                                textStyle:
-                                    const TextStyle(fontSize: DeckType.body),
-                              ),
-                              child: Text(context.s.clearDate),
+                            DeckLinkButton(
+                              label: context.s.clearDate,
+                              dense: false,
+                              color: DeckPalette.sub,
+                              onTap: () => setState(() => _due = null),
                             ),
                         ],
                       ),
@@ -383,21 +370,13 @@ class _CardDetailDialogState extends ConsumerState<CardDetailDialog>
                                         color: DeckPalette.faint),
                                   ),
                             const Spacer(),
-                            TextButton(
-                              onPressed: () =>
-                                  setState(() => _isDone = !_isDone),
-                              style: TextButton.styleFrom(
-                                minimumSize: const Size(0, 26),
-                                padding:
-                                    const EdgeInsets.symmetric(horizontal: 8),
-                                foregroundColor:
-                                    _isDone ? DeckPalette.sub : DeckPalette.ok,
-                                textStyle:
-                                    const TextStyle(fontSize: DeckType.body),
-                              ),
-                              child: Text(_isDone
+                            DeckLinkButton(
+                              label: _isDone
                                   ? context.s.markUndone
-                                  : context.s.markDone),
+                                  : context.s.markDone,
+                              dense: false,
+                              color: _isDone ? DeckPalette.sub : DeckPalette.ok,
+                              onTap: () => setState(() => _isDone = !_isDone),
                             ),
                           ],
                         ),
@@ -473,18 +452,14 @@ class _CardDetailDialogState extends ConsumerState<CardDetailDialog>
                 onTap: _busy ? null : _delete,
               ),
               const Spacer(),
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(),
-                child: Text(context.s.cancel,
-                    style: TextStyle(
-                        fontSize: DeckType.body, color: DeckPalette.sub)),
+              DeckLinkButton(
+                label: context.s.cancel,
+                onTap: () => Navigator.of(context).pop(),
+                color: DeckPalette.sub,
               ),
               const SizedBox(width: 8),
               PrimaryButton(
-                  label: context.s.save,
-                  onTap: _save,
-                  busy: _busy,
-                  dense: true),
+                  label: context.s.save, onTap: _save, busy: _busy),
             ],
           ),
         ),
@@ -867,16 +842,13 @@ class _CommentsSectionState extends ConsumerState<_CommentsSection> {
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Center(
-                child: TextButton(
-                  onPressed: _loadingMore ? null : _loadMore,
-                  style: TextButton.styleFrom(
-                    foregroundColor: DeckPalette.faint,
-                    minimumSize: const Size(0, 28),
-                    textStyle: const TextStyle(fontSize: DeckType.caption),
-                  ),
-                  child: Text(_loadingMore
+                child: DeckLinkButton(
+                  label: _loadingMore
                       ? context.s.loading
-                      : context.s.commentsLoadMore),
+                      : context.s.commentsLoadMore,
+                  color: DeckPalette.faint,
+                  busy: _loadingMore,
+                  onTap: _loadingMore ? null : _loadMore,
                 ),
               ),
             ),
@@ -890,18 +862,13 @@ class _CommentsSectionState extends ConsumerState<_CommentsSection> {
                           fontSize: DeckType.caption,
                           color: DeckPalette.accent)),
                   const SizedBox(width: 6),
-                  MouseRegion(
-                    cursor: DeckCursor.click,
-                    child: GestureDetector(
-                      onTap: () => setState(() {
-                        _replyTo = 0;
-                        _replyName = null;
-                      }),
-                      child: Text(context.s.cancel,
-                          style: TextStyle(
-                              fontSize: DeckType.caption,
-                              color: DeckPalette.faint)),
-                    ),
+                  DeckLinkButton(
+                    label: context.s.cancel,
+                    color: DeckPalette.faint,
+                    onTap: () => setState(() {
+                      _replyTo = 0;
+                      _replyName = null;
+                    }),
                   ),
                 ],
               ),
@@ -915,16 +882,12 @@ class _CommentsSectionState extends ConsumerState<_CommentsSection> {
           const SizedBox(height: 6),
           Align(
             alignment: Alignment.centerRight,
-            child: TextButton(
-              onPressed: _sending ? null : _send,
-              style: TextButton.styleFrom(
-                foregroundColor: DeckPalette.accent,
-                minimumSize: const Size(0, 28),
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                textStyle: const TextStyle(fontSize: DeckType.body),
-              ),
-              child: Text(
-                  _sending ? context.s.commentSending : context.s.commentSend),
+            child: DeckButton(
+              label:
+                  _sending ? context.s.commentSending : context.s.commentSend,
+              kind: DeckButtonKind.ghost,
+              busy: _sending,
+              onTap: _sending ? null : _send,
             ),
           ),
         ],
@@ -1179,15 +1142,9 @@ class _AssigneesSection extends ConsumerWidget {
             ),
             const Spacer(),
             if (unassigned.isNotEmpty)
-              TextButton(
-                onPressed: () => _pick(context, ref, unassigned),
-                style: TextButton.styleFrom(
-                  minimumSize: const Size(0, 24),
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  foregroundColor: DeckPalette.accent,
-                  textStyle: const TextStyle(fontSize: DeckType.caption),
-                ),
-                child: Text('+ ${context.s.addAssignee}'),
+              DeckLinkButton(
+                label: '+ ${context.s.addAssignee}',
+                onTap: () => _pick(context, ref, unassigned),
               ),
           ],
         ),

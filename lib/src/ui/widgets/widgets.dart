@@ -271,6 +271,7 @@ class PrimaryButton extends StatelessWidget {
     this.icon,
     this.busy = false,
     this.dense = false,
+    this.expand = false,
   });
 
   final String label;
@@ -278,6 +279,10 @@ class PrimaryButton extends StatelessWidget {
   final IconData? icon;
   final bool busy;
   final bool dense;
+
+  /// 撑满父容器宽度（表单、卡片底部的主操作）。宽度只由容器决定，
+  /// 调用方不要在外面套 SizedBox(width: …) 写死。
+  final bool expand;
 
   @override
   Widget build(BuildContext context) {
@@ -287,6 +292,7 @@ class PrimaryButton extends StatelessWidget {
       icon: icon,
       busy: busy,
       dense: dense,
+      expand: expand,
     );
   }
 }

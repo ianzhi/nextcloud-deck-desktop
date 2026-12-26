@@ -176,15 +176,9 @@ class _FilesPickerState extends State<_FilesPicker> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                TextButton(
-                  onPressed: () => _open(_path),
-                  style: TextButton.styleFrom(
-                    minimumSize: const Size(0, 26),
-                    padding: EdgeInsets.zero,
-                    foregroundColor: DeckPalette.accent,
-                    textStyle: const TextStyle(fontSize: DeckType.caption),
-                  ),
-                  child: Text(context.s.retry),
+                DeckLinkButton(
+                  label: context.s.retry,
+                  onTap: () => _open(_path),
                 ),
               ],
             ),

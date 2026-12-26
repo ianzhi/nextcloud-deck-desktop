@@ -232,7 +232,8 @@ DeckPageWidth(maxWidth: 760)   ← 只夹宽度、居中，不碰高度
 | 设置页分组 | `DeckGroup`（组名 + 一句灰字说明 + 一张卡片，组内行间一条 hairline） |
 | 设置页行 | `DeckRow`（图标 → 标题(+可选一行小字) → 右侧摘要 → 可选箭头；整行可点） |
 | 输入框 | `DeckField` |
-| 按钮 | `DeckButton`（`primary` 实底 accent / `secondary` 浅底+描边 / `ghost` 纯文字；`dense` 28 高、常规 36 高，圆角 8） |
+| 按钮 | `DeckButton`（`primary` / `secondary` / `ghost` / `danger` 四种，两档高度，见 4.1） |
+| 行内文字操作 | `DeckLinkButton`（「清空」「重试」「展开」「加载更多」这类链接式动作，见 4.1） |
 | 文本标签/计数 | `DeckTag` |
 | 分隔线 | `DeckHairline`（横/竖/缩进；线宽 `DeckStroke.hairline`，颜色 `DeckPalette.divider`）、分区间距用 `DeckDivider` |
 | 切换卡（分段） | `DeckSegmented<T>`（`DeckSegSize.mini/compact/regular` × `DeckSegTone.raised/accent` × `fill`） |
@@ -243,6 +244,29 @@ DeckPageWidth(maxWidth: 760)   ← 只夹宽度、居中，不碰高度
 | 错误条 | `ErrorBanner` |
 
 视图里**不再手写** `BoxDecoration(color: surface, border: …, borderRadius: …)`、`InputDecoration(…)`、裸 `ElevatedButton`。找不到合适组件时先补组件，再写页面。
+
+## 4.1 按钮体系
+
+只有两个组件、两档高度、四种语气。**所有可点按钮都从这里出**，页面里不允许再出现裸 `FilledButton` / `OutlinedButton` / `TextButton`，也不允许在按钮外面套 `SizedBox(width:/height:)` 或塞 `padding`。
+
+| 组件 | 档位 | 高度 | 水平内距 | 字号 | 用在哪 |
+| --- | --- | --- | --- | --- | --- |
+| `DeckButton` | 默认 | `DeckSize.button` = 38 | 16（ghost 10） | `DeckType.label` 13 / w600 | 表单提交、弹窗底部、空态主行动、卡片底部 |
+| `DeckButton` | `dense` | `DeckSize.buttonDense` = 32（与 `listRow` 齐平） | 12（ghost 8） | 12（caption+0.5） | 行内、工具栏、列表项右侧 |
+| `DeckLinkButton` | 默认 | `DeckSize.link` = 30 | 0（靠间距排） | `DeckType.body` 12.5 | 行尾链接式操作：选择 / 清空 / 标记完成 / 取消 |
+| `DeckLinkButton` | `dense` | `DeckSize.linkDense` = 26 | 0 | 11.5 | 更紧的行尾：加载更多、重试、展开 |
+
+四种语气：`primary` 实底 accent（一个区域只留一个）、`secondary` 浅底+描边（并列的次要动作）、`ghost` 纯文字+accent（弱化但仍算按钮）、`danger` 实底 danger（删除/清空这类不可逆）。
+
+约定：
+
+- 高度和内距由组件定，**使用处禁止写死** `width` / `height` / `padding`。要撑满父宽用 `expand: true`（表单主按钮、弹窗主按钮），不要写 `SizedBox(width: 264)`。
+- 文字行高钉 1.15，禁用态走 `surfaceHi` 底 + `faint` 字，不要自己配灰色。
+- hover / 按下有叠层反馈（实心白色 10%/18%，浅底 accent 8%/14%），鼠标指针是手型；桌面端 `tapTargetSize.shrinkWrap`，触屏 `padded`。
+- `dense` 只用于行内与工具栏；**卡片底部、弹窗底部、表单提交、空态主行动一律默认档**。
+- 同一屏里的同类动作必须同一档位。典型反例：「我的一天 / 通知 / 回收站」页头的刷新按钮，宽屏走 `IconBtn`、窄屏走 `TitleBarAction`，不能一个 28 一个 24。
+- 例外只有一种：整块区域本身就是可点形状（如看板末尾「＋ 添加卡片」占满一列的虚线槽位），它属于区域占位而不是按钮，可以自绘，但字号/颜色仍取令牌。
+
 
 ## 5. 列表行（cell）规范
 

@@ -126,9 +126,15 @@ class DeckSize {
   static const double segCompact = 26;
   static const double segRegular = 32;
 
-  /// 按钮两档高度：紧凑（行尾、工具栏）/ 常规（表单主按钮）。
-  static const double buttonDense = 28;
-  static const double button = 36;
+  /// 按钮两档高度：紧凑（行尾、工具栏，与列表行 32 齐平）/ 常规（表单主
+  /// 按钮、弹窗底部）。高度是按钮的几何高度，内距由 [DeckButton] 按字号算，
+  /// 不要在使用处再写死 width / height / padding。
+  static const double buttonDense = 32;
+  static const double button = 38;
+
+  /// 行内文字操作（链接式按钮）两档高度：带内边距的小热区，不做成方块。
+  static const double linkDense = 26;
+  static const double link = 30;
 
   /// 图标按钮的内边距：桌面 5（热区 26–28），触屏 8。
   static const double iconBtnPadDesktop = 5;

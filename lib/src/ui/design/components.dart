@@ -224,9 +224,16 @@ class DeckField extends StatelessWidget {
   }
 }
 
-enum DeckButtonKind { primary, secondary, ghost }
+enum DeckButtonKind { primary, secondary, ghost, danger }
 
-/// 三种按钮：实心主操作、描边次要操作、纯文字弱操作。
+/// 全局按钮：实心主操作、浅底描边次要操作、纯文字弱操作、危险操作。
+///
+/// 规则（见 `docs/DESIGN.md` 2.1）：
+/// - 高度只走 [DeckSize.button] / [DeckSize.buttonDense] 两档，内距由字号算，
+///   **使用处不要再写死 width / height / padding**。要撑满父宽用 [expand]。
+/// - 文字行高钉死 1.15：换字号、换平台字体都不会把按钮算高算矮。
+/// - 桌面端点按热区就是按钮本身（shrinkWrap），触屏平台保留系统的 48 热区。
+/// - 只有这里能出现实心/描边按钮；句子里的小操作走 [DeckLinkButton]。
 class DeckButton extends StatelessWidget {
   const DeckButton({
     super.key,
@@ -249,22 +256,69 @@ class DeckButton extends StatelessWidget {
   /// 撑满父宽度（表单里的主按钮）。
   final bool expand;
 
+  /// 桌面端不要隐形点击热区，触屏保留（手指需要更大的可点范围）。
+  static MaterialTapTargetSize _tapTarget(BuildContext context) {
+    final platform = Theme.of(context).platform;
+    final touch = platform == TargetPlatform.android ||
+        platform == TargetPlatform.iOS ||
+        platform == TargetPlatform.fuchsia;
+    return touch
+        ? MaterialTapTargetSize.padded
+        : MaterialTapTargetSize.shrinkWrap;
+  }
+
+  static WidgetStateProperty<MouseCursor> _cursor(bool enabled) =>
+      WidgetStatePropertyAll(
+        enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
+      );
+
+  /// hover / 按下时叠在底色上的一层：实心按钮提亮，浅底按钮吃 accent。
+  WidgetStateProperty<Color?> _overlay() {
+    final solid =
+        kind == DeckButtonKind.primary || kind == DeckButtonKind.danger;
+    return WidgetStateProperty.resolveWith((states) {
+      if (states.contains(WidgetState.disabled)) return null;
+      if (solid) {
+        if (states.contains(WidgetState.pressed)) {
+          return Colors.white.withValues(alpha: 0.18);
+        }
+        if (states.contains(WidgetState.hovered)) {
+          return Colors.white.withValues(alpha: 0.10);
+        }
+        return null;
+      }
+      if (states.contains(WidgetState.pressed)) {
+        return DeckPalette.accent.withValues(alpha: 0.14);
+      }
+      if (states.contains(WidgetState.hovered)) {
+        return DeckPalette.accent.withValues(alpha: 0.08);
+      }
+      return null;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final enabled = onTap != null && !busy;
-    final fontSize = dense ? DeckType.caption : DeckType.label;
-    final padding = dense
-        ? const EdgeInsets.symmetric(horizontal: DeckSpace.lg, vertical: 0)
-        : const EdgeInsets.symmetric(horizontal: DeckSpace.xxl, vertical: 10);
-    final minSize = Size(
-      expand ? double.infinity : 0,
-      dense ? DeckSize.buttonDense : DeckSize.button,
-    );
+    final height = dense ? DeckSize.buttonDense : DeckSize.button;
+    // dense 12 号、常规 13 号：跟 caption / label 对齐，dense 比 caption 多半号
+    // 是因为 11.5 在高 DPI 屏上偏小。
+    final fontSize = dense ? DeckType.caption + 0.5 : DeckType.label;
+    final iconSize = dense ? 14.0 : 15.0;
+    final hPad = dense ? DeckSpace.lg : DeckSpace.xxl;
+    final vPad = dense ? 8.0 : 10.0;
+    // ghost 没有底色，水平内距比有形状的按钮收一档。
+    final ghostHPad = dense ? DeckSpace.md : DeckSpace.lg;
+
+    final minSize = Size(expand ? double.infinity : 0, height);
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(DeckRadius.button),
     );
-    final textStyle =
-        TextStyle(fontSize: fontSize, fontWeight: FontWeight.w600);
+    final textStyle = TextStyle(
+      fontSize: fontSize,
+      fontWeight: FontWeight.w600,
+      height: 1.15,
+    );
 
     final child = busy
         ? SizedBox(
@@ -272,7 +326,8 @@ class DeckButton extends StatelessWidget {
             height: 13,
             child: CircularProgressIndicator(
               strokeWidth: 1.8,
-              color: kind == DeckButtonKind.primary
+              color: kind == DeckButtonKind.primary ||
+                      kind == DeckButtonKind.danger
                   ? Colors.white
                   : DeckPalette.sub,
             ),
@@ -283,8 +338,8 @@ class DeckButton extends StatelessWidget {
                 expand ? MainAxisAlignment.center : MainAxisAlignment.start,
             children: [
               if (icon != null) ...[
-                Icon(icon, size: dense ? 13 : 15),
-                const SizedBox(width: 5),
+                Icon(icon, size: iconSize),
+                const SizedBox(width: DeckSpace.sm),
               ],
               Text(label),
             ],
@@ -298,10 +353,34 @@ class DeckButton extends StatelessWidget {
             foregroundColor: Colors.white,
             disabledBackgroundColor: DeckPalette.surfaceHi,
             disabledForegroundColor: DeckPalette.faint,
-            padding: padding,
+            padding: EdgeInsets.symmetric(horizontal: hPad, vertical: vPad),
             minimumSize: minSize,
             shape: shape,
             textStyle: textStyle,
+            tapTargetSize: _tapTarget(context),
+            visualDensity: VisualDensity.standard,
+          ).copyWith(
+            overlayColor: _overlay(),
+            mouseCursor: _cursor(enabled),
+          ),
+          child: child,
+        ),
+      DeckButtonKind.danger => FilledButton(
+          onPressed: enabled ? onTap : null,
+          style: FilledButton.styleFrom(
+            backgroundColor: DeckPalette.danger,
+            foregroundColor: Colors.white,
+            disabledBackgroundColor: DeckPalette.surfaceHi,
+            disabledForegroundColor: DeckPalette.faint,
+            padding: EdgeInsets.symmetric(horizontal: hPad, vertical: vPad),
+            minimumSize: minSize,
+            shape: shape,
+            textStyle: textStyle,
+            tapTargetSize: _tapTarget(context),
+            visualDensity: VisualDensity.standard,
+          ).copyWith(
+            overlayColor: _overlay(),
+            mouseCursor: _cursor(enabled),
           ),
           child: child,
         ),
@@ -309,14 +388,18 @@ class DeckButton extends StatelessWidget {
           onPressed: enabled ? onTap : null,
           style: OutlinedButton.styleFrom(
             foregroundColor: DeckPalette.text,
-            // 次要操作用「浅底 + 描边」，跟 design 里的 .btn 一致；
-            // 只描边不填底时，压在卡片上会看不出是可点的按钮。
+            // 次要操作用「浅底 + 描边」：只描边不填底时，压在卡片上看不出可点。
             backgroundColor: DeckPalette.surfaceHi,
             side: BorderSide(color: DeckPalette.border),
-            padding: padding,
+            padding: EdgeInsets.symmetric(horizontal: hPad, vertical: vPad),
             minimumSize: minSize,
             shape: shape,
             textStyle: textStyle,
+            tapTargetSize: _tapTarget(context),
+            visualDensity: VisualDensity.standard,
+          ).copyWith(
+            overlayColor: _overlay(),
+            mouseCursor: _cursor(enabled),
           ),
           child: child,
         ),
@@ -324,17 +407,102 @@ class DeckButton extends StatelessWidget {
           onPressed: enabled ? onTap : null,
           style: TextButton.styleFrom(
             foregroundColor: DeckPalette.accent,
+            padding:
+                EdgeInsets.symmetric(horizontal: ghostHPad, vertical: vPad),
             minimumSize: minSize,
-            padding: dense
-                ? const EdgeInsets.symmetric(horizontal: 4)
-                : const EdgeInsets.symmetric(horizontal: 8),
             shape: shape,
             textStyle: textStyle,
+            tapTargetSize: _tapTarget(context),
+            visualDensity: VisualDensity.standard,
+          ).copyWith(
+            overlayColor: _overlay(),
+            mouseCursor: _cursor(enabled),
           ),
           child: child,
         ),
     };
-    // 桌面上可点的东西都要换成手型指针，Material 按钮默认是箭头。
+    return MouseRegion(cursor: DeckCursor.click, child: button);
+  }
+}
+
+/// 行内文字操作：「选日期」「清空」「加载更多」「+ 添加负责人」这类。
+///
+/// 和 [DeckButton] 的分工：**有形状的是按钮，长在句子里/行尾的是链接式操作**。
+/// 以前这些地方各写一份 `TextButton.styleFrom(...)`，字号、内距、颜色有七八种，
+/// 现在统一到这里：字号跟 [dense] 两档走，颜色默认 accent，禁用自动变 faint。
+class DeckLinkButton extends StatelessWidget {
+  const DeckLinkButton({
+    super.key,
+    required this.label,
+    required this.onTap,
+    this.color,
+    this.icon,
+    this.dense = true,
+    this.busy = false,
+  });
+
+  final String label;
+  final VoidCallback? onTap;
+
+  /// 语义色（如 danger / ok）；不传就用 accent。
+  final Color? color;
+  final IconData? icon;
+  final bool dense;
+  final bool busy;
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = onTap != null && !busy;
+    final fontSize = dense ? DeckType.caption : DeckType.body;
+    final iconSize = dense ? 12.0 : 13.0;
+    final tint = enabled ? (color ?? DeckPalette.accent) : DeckPalette.faint;
+    final child = busy
+        ? SizedBox(
+            width: 12,
+            height: 12,
+            child: CircularProgressIndicator(strokeWidth: 1.6, color: tint),
+          )
+        : Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon != null) ...[
+                Icon(icon, size: iconSize),
+                const SizedBox(width: DeckSpace.xs),
+              ],
+              Text(label),
+            ],
+          );
+    final button = TextButton(
+      onPressed: enabled ? onTap : null,
+      style: TextButton.styleFrom(
+        foregroundColor: tint,
+        padding: EdgeInsets.symmetric(
+          horizontal: dense ? DeckSpace.md : DeckSpace.lg,
+          vertical: DeckSpace.xs,
+        ),
+        minimumSize: Size(0, dense ? DeckSize.linkDense : DeckSize.link),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        visualDensity: VisualDensity.standard,
+        textStyle: TextStyle(fontSize: fontSize, fontWeight: FontWeight.w600),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(DeckRadius.sm),
+        ),
+      ).copyWith(
+        overlayColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.pressed)) {
+            return tint.withValues(alpha: 0.14);
+          }
+          if (states.contains(WidgetState.hovered)) {
+            return tint.withValues(alpha: 0.08);
+          }
+          return null;
+        }),
+        mouseCursor: WidgetStatePropertyAll(
+          enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
+        ),
+      ),
+      child: child,
+    );
     return MouseRegion(cursor: DeckCursor.click, child: button);
   }
 }

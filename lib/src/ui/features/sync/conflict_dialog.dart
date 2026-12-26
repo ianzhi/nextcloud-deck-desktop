@@ -157,12 +157,12 @@ class _ConflictsDialog extends ConsumerWidget {
                   padding: const EdgeInsets.only(top: 8),
                   child: Align(
                     alignment: Alignment.centerRight,
-                    child: TextButton(
-                      onPressed: () async {
+                    child: DeckLinkButton(
+                      label: context.s.unsyncedDiscardAll,
+                      onTap: () async {
                         await actions.discardAllConflicts();
                         if (context.mounted) Navigator.of(context).pop();
                       },
-                      child: Text(context.s.unsyncedDiscardAll),
                     ),
                   ),
                 ),
@@ -218,20 +218,15 @@ class _ConflictRow extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
-              TextButton(
-                onPressed: onDiscard,
-                child: Text(
-                  context.s.unsyncedDiscard,
-                  style: TextStyle(color: DeckPalette.sub),
-                ),
+              DeckLinkButton(
+                label: context.s.unsyncedDiscard,
+                onTap: onDiscard,
+                color: DeckPalette.sub,
               ),
               const SizedBox(width: 4),
-              TextButton(
-                onPressed: onRetry,
-                child: Text(
-                  context.s.unsyncedRetry,
-                  style: TextStyle(color: DeckPalette.accent),
-                ),
+              DeckLinkButton(
+                label: context.s.unsyncedRetry,
+                onTap: onRetry,
               ),
             ],
           ),

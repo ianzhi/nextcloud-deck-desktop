@@ -7,6 +7,7 @@ import 'dart:typed_data';
 import 'package:flutter_nc_deck/src/core/models.dart';
 import 'package:flutter_nc_deck/src/i18n/strings_scope.dart';
 import 'package:flutter_nc_deck/src/providers/providers.dart';
+import 'package:flutter_nc_deck/src/ui/design/components.dart';
 import 'package:flutter_nc_deck/src/ui/design/theme.dart';
 import 'package:flutter_nc_deck/src/ui/design/tokens.dart';
 import 'package:flutter_nc_deck/src/ui/util/responsive.dart';
@@ -203,10 +204,11 @@ class _AttachmentPreviewPageState extends State<_AttachmentPreviewPage> {
                       fontSize: DeckType.body, color: DeckPalette.sub),
                 ),
                 const SizedBox(height: 16),
-                FilledButton.icon(
-                  onPressed: _saving ? null : () => _save(bytes),
-                  icon: const Icon(Icons.download_outlined, size: 16),
-                  label: Text(context.s.save),
+                DeckButton(
+                  label: context.s.save,
+                  icon: Icons.download_outlined,
+                  busy: _saving,
+                  onTap: _saving ? null : () => _save(bytes),
                 ),
               ],
             ),
@@ -261,10 +263,12 @@ class _AttachmentPreviewPageState extends State<_AttachmentPreviewPage> {
             builder: (context, snapshot) => snapshot.hasData
                 ? Padding(
                     padding: const EdgeInsets.only(bottom: 8),
-                    child: TextButton.icon(
-                      onPressed: _saving ? null : () => _save(snapshot.data!),
-                      icon: const Icon(Icons.download_outlined, size: 16),
-                      label: Text(context.s.save),
+                    child: DeckButton(
+                      label: context.s.save,
+                      icon: Icons.download_outlined,
+                      dense: true,
+                      busy: _saving,
+                      onTap: _saving ? null : () => _save(snapshot.data!),
                     ),
                   )
                 : const SizedBox.shrink(),

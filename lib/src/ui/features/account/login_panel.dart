@@ -144,26 +144,15 @@ class _WaitingForBrowser extends StatelessWidget {
           ),
           Row(
             children: [
-              TextButton(
-                onPressed: onReopen,
-                style: TextButton.styleFrom(
-                  minimumSize: const Size(0, 30),
-                  padding: EdgeInsets.zero,
-                  foregroundColor: DeckPalette.accent,
-                  textStyle: const TextStyle(fontSize: DeckType.caption),
-                ),
-                child: Text(context.s.loginReopen),
+              DeckLinkButton(
+                label: context.s.loginReopen,
+                onTap: onReopen,
               ),
               const Spacer(),
-              TextButton(
-                onPressed: onCancel,
-                style: TextButton.styleFrom(
-                  minimumSize: const Size(0, 30),
-                  padding: EdgeInsets.zero,
-                  foregroundColor: DeckPalette.sub,
-                  textStyle: const TextStyle(fontSize: DeckType.caption),
-                ),
-                child: Text(context.s.cancel),
+              DeckLinkButton(
+                label: context.s.cancel,
+                onTap: onCancel,
+                color: DeckPalette.sub,
               ),
             ],
           ),
@@ -183,15 +172,10 @@ class _ManualFallback extends StatelessWidget {
   Widget build(BuildContext context) {
     if (!login.manual) {
       return Center(
-        child: TextButton(
-          onPressed: login.toggleManual,
-          style: TextButton.styleFrom(
-            foregroundColor: DeckPalette.sub,
-            minimumSize: const Size(0, 28),
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            textStyle: const TextStyle(fontSize: DeckType.caption),
-          ),
-          child: Text(context.s.loginManualToggle),
+        child: DeckLinkButton(
+          label: context.s.loginManualToggle,
+          onTap: login.toggleManual,
+          color: DeckPalette.sub,
         ),
       );
     }
@@ -206,15 +190,10 @@ class _ManualFallback extends StatelessWidget {
                   TextStyle(fontSize: DeckType.caption, color: DeckPalette.faint),
             ),
             const Spacer(),
-            TextButton(
-              onPressed: login.toggleManual,
-              style: TextButton.styleFrom(
-                minimumSize: const Size(0, 26),
-                padding: EdgeInsets.zero,
-                foregroundColor: DeckPalette.sub,
-                textStyle: const TextStyle(fontSize: DeckType.caption),
-              ),
-              child: Text(context.s.collapse),
+            DeckLinkButton(
+              label: context.s.collapse,
+              onTap: login.toggleManual,
+              color: DeckPalette.sub,
             ),
           ],
         ),

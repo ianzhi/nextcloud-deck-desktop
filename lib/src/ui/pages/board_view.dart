@@ -505,16 +505,11 @@ class _SyncBar extends ConsumerWidget {
               ),
             )
           else
-            TextButton(
-              onPressed: () =>
+            DeckLinkButton(
+              label: DeckStrings.current.syncNow,
+              color: DeckPalette.sub,
+              onTap: () =>
                   ref.read(syncControllerProvider.notifier).syncNow(),
-              style: TextButton.styleFrom(
-                foregroundColor: DeckPalette.sub,
-                minimumSize: const Size(0, 24),
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-              ),
-              child: Text(DeckStrings.current.syncNow,
-                  style: const TextStyle(fontSize: DeckType.caption)),
             ),
         ],
       ),
@@ -1745,8 +1740,10 @@ class _ArchivedStacksBarState extends ConsumerState<_ArchivedStacksBar> {
                         fontSize: DeckType.micro, color: DeckPalette.faint),
                   ),
                   const SizedBox(width: 6),
-                  TextButton(
-                    onPressed: _busy == stack.id
+                  DeckLinkButton(
+                    label: context.s.restore,
+                    busy: _busy == stack.id,
+                    onTap: _busy == stack.id
                         ? null
                         : () async {
                             setState(() => _busy = stack.id);
@@ -1756,13 +1753,6 @@ class _ArchivedStacksBarState extends ConsumerState<_ArchivedStacksBar> {
                             if (!mounted) return;
                             setState(() => _busy = null);
                           },
-                    style: TextButton.styleFrom(
-                      foregroundColor: DeckPalette.accent,
-                      minimumSize: const Size(0, 28),
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      textStyle: const TextStyle(fontSize: DeckType.caption),
-                    ),
-                    child: Text(context.s.restore),
                   ),
                 ],
               ),
@@ -1844,14 +1834,14 @@ class _ArchivedCardsDialog extends ConsumerWidget {
                                 ),
                               ),
                             ),
-                            TextButton(
-                              onPressed: board == null
+                            DeckLinkButton(
+                              label: context.s.restore,
+                              onTap: board == null
                                   ? null
                                   : () => ref
                                       .read(deckActionsProvider)
                                       .archiveCard(board, card,
                                           archived: false),
-                              child: Text(context.s.restore),
                             ),
                           ],
                         ),
@@ -1913,8 +1903,11 @@ class _SelectionBar extends ConsumerWidget {
                 TextStyle(fontSize: DeckType.caption, color: DeckPalette.sub),
           ),
           const Spacer(),
-          TextButton(
-            onPressed: () async {
+          DeckLinkButton(
+            label: context.s.archiveSelected,
+            dense: false,
+            color: DeckPalette.text,
+            onTap: () async {
               // 一张一张发：批量接口 Deck 没有，逐条走同一套本地应用 + 排队逻辑
               // 反而不会因为中间失败整批回滚。
               for (final card in cards) {
@@ -1922,16 +1915,12 @@ class _SelectionBar extends ConsumerWidget {
               }
               ref.read(selectedCardsProvider.notifier).state = const {};
             },
-            style: TextButton.styleFrom(
-              minimumSize: const Size(0, 30),
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              foregroundColor: DeckPalette.text,
-              textStyle: const TextStyle(fontSize: DeckType.body),
-            ),
-            child: Text(context.s.archiveSelected),
           ),
-          TextButton(
-            onPressed: () async {
+          DeckLinkButton(
+            label: context.s.deleteSelected,
+            dense: false,
+            color: DeckPalette.danger,
+            onTap: () async {
               final ok = await confirm(
                 context,
                 title: context.s.selectedCount(cards.length),
@@ -1944,13 +1933,6 @@ class _SelectionBar extends ConsumerWidget {
               }
               ref.read(selectedCardsProvider.notifier).state = const {};
             },
-            style: TextButton.styleFrom(
-              minimumSize: const Size(0, 30),
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              foregroundColor: DeckPalette.danger,
-              textStyle: const TextStyle(fontSize: DeckType.body),
-            ),
-            child: Text(context.s.deleteSelected),
           ),
           const SizedBox(width: 2),
           IconBtn(
