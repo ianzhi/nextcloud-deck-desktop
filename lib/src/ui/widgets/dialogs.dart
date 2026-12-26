@@ -6,27 +6,86 @@ import 'package:flutter_nc_deck/src/ui/design/components.dart';
 import 'package:flutter_nc_deck/src/ui/design/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// 让用户输入一段文本（重命名看板/列、新建列、编辑评论等）。
+/// 弹窗统一外壳的 `showDialog` 入口：所有弹窗都从这两个函数里出。
+///
+/// 直接把 `DeckDialog` 塞进 `showDialog` 也行，但这里统一了三点：透明底
+/// （外框自己画）、可点遮罩关闭、路由名固定，方便测试与调试时认栈。
+Future<T?> showDeckDialog<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+  bool barrierDismissible = true,
+}) {
+  return showDialog<T>(
+    context: context,
+    barrierDismissible: barrierDismissible,
+    barrierColor: Colors.black.withValues(alpha: 0.42),
+    builder: builder,
+  );
+}
+
+/// 二次确认：标题 + 一句说明 + 「取消 / 确定（危险红）」。
+///
+/// 弹窗正文只放一句说明；要列清单（删某些东西会连带什么）就自己用
+/// `DeckDialog` 写，别把一大段文字塞进 [detail]。
+Future<bool> confirm(
+  BuildContext context, {
+  required String title,
+  String? detail,
+  bool danger = false,
+  String? confirmLabel,
+  IconData? icon,
+}) async {
+  final result = await showDeckDialog<bool>(
+    context: context,
+    builder: (context) => DeckDialog(
+      title: title,
+      icon: icon ?? (danger ? Icons.warning_amber_rounded : null),
+      iconTone: danger ? DeckDialogTone.danger : DeckDialogTone.accent,
+      onClose: () => Navigator.of(context).pop(false),
+      child: detail == null
+          ? null
+          : Text(detail, style: DeckText.body(color: DeckPalette.sub)),
+      actions: [
+        DeckButton(
+          label: context.s.cancel,
+          kind: DeckButtonKind.ghost,
+          dense: true,
+          onTap: () => Navigator.of(context).pop(false),
+        ),
+        DeckButton(
+          label: confirmLabel ?? (danger ? context.s.delete : context.s.ok),
+          kind: danger ? DeckButtonKind.danger : DeckButtonKind.primary,
+          dense: true,
+          onTap: () => Navigator.of(context).pop(true),
+        ),
+      ],
+    ),
+  );
+  return result ?? false;
+}
+
+/// 文本输入：重命名看板/列、新建列、编辑评论等。
 ///
 /// 默认单行回车即提交；多行场景（评论）传 `maxLines` 并把 [confirmLabel]
 /// 换成「保存」，回车不直接提交，避免把换行吃掉。
 Future<String?> promptText(
   BuildContext context, {
   required String title,
+  String? subtitle,
   String initial = '',
   String? hint,
   int maxLines = 1,
   String? confirmLabel,
 }) async {
   final controller = TextEditingController(text: initial);
-  final result = await showDialog<String>(
+  final result = await showDeckDialog<String>(
     context: context,
-    builder: (context) => AlertDialog(
-      backgroundColor: DeckPalette.surface,
-      title: Text(title,
-          style:
-              DeckText.label(color: DeckPalette.text, weight: FontWeight.w600)),
-      content: DeckField(
+    builder: (context) => DeckDialog(
+      title: title,
+      subtitle: subtitle,
+      width: DeckDialogWidth.sm,
+      onClose: () => Navigator.of(context).pop(),
+      child: DeckField(
         controller: controller,
         autofocus: true,
         hint: hint,
@@ -56,62 +115,61 @@ Future<String?> promptText(
   return result;
 }
 
-/// 二次确认。危险操作用红色主按钮。
-Future<bool> confirm(
-  BuildContext context, {
+/// 单选列表：点一行即生效并关闭，底部只留「取消」。
+///
+/// [values] 是待选项，[labelOf] 给出行文字，[detailOf] 可在行右侧挂一句说明
+/// （「默认」「服务器时区」）。选中的那一行加底色 + 勾。
+Future<T?> showDeckChoice<T>({
+  required BuildContext context,
   required String title,
-  String? detail,
-  bool danger = false,
+  String? subtitle,
+  required List<T> values,
+  required T? value,
+  required String Function(T value) labelOf,
+  String Function(T value)? hintOf,
+  String Function(T value)? detailOf,
+  IconData? icon,
+  DeckDialogWidth width = DeckDialogWidth.md,
 }) async {
-  final result = await showDialog<bool>(
+  return showDeckDialog<T>(
     context: context,
-    builder: (context) => AlertDialog(
-      backgroundColor: DeckPalette.surface,
-      title: Text(title,
-          style:
-              DeckText.label(color: DeckPalette.text, weight: FontWeight.w600)),
-      content: detail == null
-          ? null
-          : Text(detail, style: DeckText.body(color: DeckPalette.sub)),
+    builder: (context) => DeckDialog(
+      title: title,
+      subtitle: subtitle,
+      icon: icon,
+      width: width,
+      onClose: () => Navigator.of(context).pop(),
+      flushContent: true,
+      contentPadding: const EdgeInsets.fromLTRB(
+          DeckSpace.sm, DeckSpace.md, DeckSpace.sm, DeckSpace.md),
+      child: Flexible(
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final item in values)
+                DeckDialogOption(
+                  label: labelOf(item),
+                  hint: hintOf?.call(item),
+                  detail: detailOf?.call(item),
+                  selected: item == value,
+                  onTap: () => Navigator.of(context).pop(item),
+                ),
+            ],
+          ),
+        ),
+      ),
       actions: [
         DeckButton(
           label: context.s.cancel,
           kind: DeckButtonKind.ghost,
           dense: true,
-          onTap: () => Navigator.of(context).pop(false),
-        ),
-        _DangerAwareButton(
-          label: danger ? context.s.delete : context.s.ok,
-          danger: danger,
-          onTap: () => Navigator.of(context).pop(true),
+          onTap: () => Navigator.of(context).pop(),
         ),
       ],
     ),
   );
-  return result ?? false;
-}
-
-/// 危险操作时把主按钮染红，其余跟 DeckButton 一致。
-class _DangerAwareButton extends StatelessWidget {
-  const _DangerAwareButton({
-    required this.label,
-    required this.danger,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool danger;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return DeckButton(
-      label: label,
-      dense: true,
-      kind: danger ? DeckButtonKind.danger : DeckButtonKind.primary,
-      onTap: onTap,
-    );
-  }
 }
 
 /// Deck 网页端给看板用的那套颜色，顺序也照它。
@@ -133,17 +191,14 @@ Future<String?> pickBoardColor(
 }) async {
   final initial = current.replaceAll('#', '').toLowerCase();
   var selected = deckBoardColors.contains(initial) ? initial : null;
-  return showDialog<String>(
+  return showDeckDialog<String>(
     context: context,
     builder: (context) => StatefulBuilder(
-      builder: (context, setState) => AlertDialog(
-        backgroundColor: DeckPalette.surface,
-        title: Text(
-          context.s.boardColor,
-          style:
-              DeckText.label(color: DeckPalette.text, weight: FontWeight.w600),
-        ),
-        content: Wrap(
+      builder: (context, setState) => DeckDialog(
+        title: context.s.boardColor,
+        width: DeckDialogWidth.sm,
+        onClose: () => Navigator.of(context).pop(),
+        child: Wrap(
           spacing: 12,
           runSpacing: 12,
           children: [

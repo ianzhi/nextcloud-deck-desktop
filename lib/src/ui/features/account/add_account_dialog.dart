@@ -5,8 +5,8 @@ import 'package:flutter_nc_deck/src/i18n/strings_scope.dart';
 import 'package:flutter_nc_deck/src/state/login_controller.dart';
 import 'package:flutter_nc_deck/src/providers/providers.dart';
 import 'package:flutter_nc_deck/src/ui/design/components.dart';
-import 'package:flutter_nc_deck/src/ui/design/theme.dart';
 import 'package:flutter_nc_deck/src/ui/features/account/login_panel.dart';
+import 'package:flutter_nc_deck/src/ui/widgets/dialogs.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -17,9 +17,8 @@ import 'package:material_ui/material_ui.dart';
 /// 桌面端就用这个弹窗：宽 380 的卡片、标题 + 一行说明 + [LoginPanel]（和首次
 /// 启动的登录页、窄屏账号页共用同一份表单）。
 Future<void> showAddAccountDialog(BuildContext context) {
-  return showDialog<void>(
+  return showDeckDialog<void>(
     context: context,
-    barrierColor: Colors.black.withValues(alpha: 0.45),
     builder: (_) => const _AddAccountDialog(),
   );
 }
@@ -70,45 +69,24 @@ class _AddAccountDialogState extends ConsumerState<_AddAccountDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return Dialog(
-      backgroundColor: Colors.transparent,
-      elevation: 0,
-      insetPadding: const EdgeInsets.all(DeckSpace.section),
-      child: DeckSurface(
-        width: 380,
-        radius: DeckRadius.lg,
-        padding: const EdgeInsets.fromLTRB(
-            DeckSpace.xl, DeckSpace.xl, DeckSpace.xl, DeckSpace.lg),
-        shadow: [
-          BoxShadow(
-              color: DeckPalette.tileShadow,
-              blurRadius: 28,
-              offset: Offset(0, 12)),
-        ],
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(context.s.addAccount,
-                style: DeckText.title(color: DeckPalette.text)),
-            const SizedBox(height: DeckSpace.xs),
-            Text(context.s.addAccountDetail,
-                style: DeckText.caption(color: DeckPalette.faint)),
-            const SizedBox(height: DeckSpace.xl),
-            LoginPanel(login: _login, dense: true),
-            const SizedBox(height: DeckSpace.lg),
-            Align(
-              alignment: Alignment.centerRight,
-              child: DeckButton(
-                label: context.s.cancel,
-                kind: DeckButtonKind.ghost,
-                dense: true,
-                onTap: () => Navigator.of(context).pop(),
-              ),
-            ),
-          ],
-        ),
+    return DeckDialog(
+      title: context.s.addAccount,
+      subtitle: context.s.addAccountDetail,
+      icon: Icons.person_add_alt,
+      width: DeckDialogWidth.sm,
+      onClose: () => Navigator.of(context).pop(),
+      maxHeightFactor: 0.9,
+      child: SingleChildScrollView(
+        child: LoginPanel(login: _login, dense: true),
       ),
+      actions: [
+        DeckButton(
+          label: context.s.close,
+          kind: DeckButtonKind.ghost,
+          dense: true,
+          onTap: () => Navigator.of(context).pop(),
+        ),
+      ],
     );
   }
 }

@@ -5,6 +5,7 @@ import 'package:flutter_nc_deck/src/i18n/strings_scope.dart';
 import 'package:flutter_nc_deck/src/ui/design/components.dart';
 import 'package:flutter_nc_deck/src/ui/design/theme.dart';
 import 'package:flutter_nc_deck/src/ui/util/responsive.dart';
+import 'package:flutter_nc_deck/src/ui/widgets/dialogs.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// 附件从哪儿来。
@@ -18,28 +19,30 @@ enum AttachmentSource {
 
 /// 点「添加附件」后的来源选择。
 ///
-/// 手机上一律用底部面板（离拇指近、也不用挤进小弹窗）；桌面上还是居中
-/// 对话框。两条路都在应用内完成，不再把用户丢去网页端挑文件。
+/// 手机上一律用底部面板（离拇指近、也不用挤进小弹窗）；桌面上走统一弹窗
+/// `DeckDialog`。两条路用同一份 `DeckDialogOption` 行，视觉上不会一边一个样。
+/// 都在应用内完成，不再把用户丢去网页端挑文件。
 Future<AttachmentSource?> showAttachmentSourcePicker(BuildContext context) {
-  final narrow = isCompactWidth(context);
-  if (narrow) {
+  if (isCompactWidth(context)) {
     return showModalBottomSheet<AttachmentSource>(
       context: context,
-      backgroundColor: DeckPalette.surface,
+      backgroundColor: DeckPalette.surfaceHi,
       showDragHandle: true,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(DeckRadius.lg)),
       ),
       builder: (context) => SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+          padding: const EdgeInsets.fromLTRB(
+              DeckSpace.md, 0, DeckSpace.md, DeckSpace.lg),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(6, 0, 6, 8),
+                padding: const EdgeInsets.fromLTRB(
+                    DeckSpace.md, 0, DeckSpace.md, DeckSpace.md),
                 child: Text(
                   context.s.addAttachmentTitle,
                   style: DeckText.label(
@@ -54,98 +57,38 @@ Future<AttachmentSource?> showAttachmentSourcePicker(BuildContext context) {
     );
   }
 
-  return showDialog<AttachmentSource>(
+  return showDeckDialog<AttachmentSource>(
     context: context,
-    builder: (context) => Dialog(
-      backgroundColor: DeckPalette.surface,
-      shape: RoundedRectangleBorder(borderRadius: DeckRadius.lgAll),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 380),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 16, 14, 12),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(6, 0, 6, 10),
-                child: Text(
-                  context.s.addAttachmentTitle,
-                  style: DeckText.label(
-                      color: DeckPalette.text, weight: FontWeight.w600),
-                ),
-              ),
-              ..._choices(context),
-            ],
-          ),
-        ),
+    builder: (context) => DeckDialog(
+      title: context.s.addAttachmentTitle,
+      icon: Icons.attach_file,
+      width: DeckDialogWidth.sm,
+      onClose: () => Navigator.of(context).pop(),
+      flushContent: true,
+      contentPadding: const EdgeInsets.fromLTRB(
+          DeckSpace.sm, DeckSpace.sm, DeckSpace.sm, DeckSpace.sm),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: _choices(context),
       ),
     ),
   );
 }
 
+/// 两个来源行。图标替代勾选圈（这里不是「选一个状态」，是「走哪条路」）。
 List<Widget> _choices(BuildContext context) => [
-      _SourceTile(
-        icon: Icons.upload_file,
-        title: context.s.uploadFromDevice,
-        detail: context.s.uploadFromDeviceHint,
+      DeckDialogOption(
+        leading: Icon(Icons.upload_file, size: 16, color: DeckPalette.sub),
+        label: context.s.uploadFromDevice,
+        hint: context.s.uploadFromDeviceHint,
         onTap: () => Navigator.of(context).pop(AttachmentSource.device),
       ),
-      const SizedBox(height: 6),
-      _SourceTile(
-        icon: Icons.folder_open_outlined,
-        title: context.s.uploadFromCloud,
-        detail: context.s.uploadFromCloudHint,
+      DeckDialogOption(
+        leading: Icon(Icons.folder_open_outlined,
+            size: 16, color: DeckPalette.sub),
+        label: context.s.uploadFromCloud,
+        hint: context.s.uploadFromCloudHint,
         onTap: () => Navigator.of(context).pop(AttachmentSource.cloud),
       ),
     ];
-
-class _SourceTile extends StatelessWidget {
-  const _SourceTile({
-    required this.icon,
-    required this.title,
-    required this.detail,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String title;
-  final String detail;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return DeckSurface(
-      radius: DeckRadius.md,
-      color: DeckPalette.surfaceHi.withValues(alpha: 0.7),
-      padding: const EdgeInsets.fromLTRB(12, 11, 10, 11),
-      onTap: onTap,
-      child: Row(
-        children: [
-          Icon(icon, size: 18, color: DeckPalette.sub),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                      fontSize: DeckType.body, color: DeckPalette.text),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  detail,
-                  style: TextStyle(
-                      fontSize: DeckType.micro, color: DeckPalette.faint),
-                ),
-              ],
-            ),
-          ),
-          Icon(Icons.chevron_right, size: 16, color: DeckPalette.faint),
-        ],
-      ),
-    );
-  }
-}

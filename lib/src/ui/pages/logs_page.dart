@@ -12,6 +12,7 @@ import 'package:flutter_nc_deck/src/i18n/strings_scope.dart';
 import 'package:flutter_nc_deck/src/providers/providers.dart';
 import 'package:flutter_nc_deck/src/ui/design/components.dart';
 import 'package:flutter_nc_deck/src/ui/design/theme.dart';
+import 'package:flutter_nc_deck/src/ui/widgets/dialogs.dart';
 import 'package:flutter_nc_deck/src/ui/widgets/mobile_title_bar.dart';
 import 'package:flutter_nc_deck/src/ui/widgets/widgets.dart';
 
@@ -146,36 +147,14 @@ class _LogsBodyState extends ConsumerState<_LogsBody> {
   }
 
   Future<void> _clear() async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: DeckPalette.surface,
-        title: Text(
-          context.s.logClearTitle,
-          style:
-              DeckText.label(color: DeckPalette.text, weight: FontWeight.w600),
-        ),
-        content: Text(
-          context.s.logClearConfirm,
-          style: TextStyle(fontSize: DeckType.body, color: DeckPalette.sub),
-        ),
-        actions: [
-          DeckButton(
-            label: context.s.cancel,
-            kind: DeckButtonKind.ghost,
-            dense: true,
-            onTap: () => Navigator.of(context).pop(false),
-          ),
-          DeckButton(
-            label: context.s.logClearAction,
-            kind: DeckButtonKind.danger,
-            dense: true,
-            onTap: () => Navigator.of(context).pop(true),
-          ),
-        ],
-      ),
+    final ok = await confirm(
+      context,
+      title: context.s.logClearTitle,
+      detail: context.s.logClearConfirm,
+      danger: true,
+      confirmLabel: context.s.logClearAction,
     );
-    if (ok != true || !mounted) return;
+    if (!ok || !mounted) return;
     await ref.read(logServiceProvider).clear();
     if (!mounted) return;
     ref.read(logRevisionProvider.notifier).state++;

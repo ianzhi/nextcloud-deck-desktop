@@ -9,7 +9,7 @@ import 'package:flutter_nc_deck/src/providers/providers.dart';
 import 'package:flutter_nc_deck/src/ui/design/components.dart';
 import 'package:flutter_nc_deck/src/ui/design/theme.dart';
 import 'package:flutter_nc_deck/src/ui/features/card/card_detail.dart';
-import 'package:flutter_nc_deck/src/ui/widgets/widgets.dart';
+import 'package:flutter_nc_deck/src/ui/widgets/dialogs.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -18,7 +18,7 @@ import 'package:material_ui/material_ui.dart';
 /// 搜索走本地缓存库（[DeckActions.searchLocal]），断网也能用，代价是只覆盖
 /// 已经同步过的看板 —— 这一点写在面板底部，别让用户以为搜全了。
 Future<void> showCardSearch(BuildContext context, WidgetRef ref) async {
-  final hit = await showDialog<CardHit>(
+  final hit = await showDeckDialog<CardHit>(
     context: context,
     builder: (context) => const _SearchDialog(),
   );
@@ -85,65 +85,36 @@ class _SearchDialogState extends ConsumerState<_SearchDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final compact = MediaQuery.sizeOf(context).width < 560;
     final groups = <String, List<CardHit>>{};
     for (final hit in _hits) {
       groups.putIfAbsent(hit.boardTitle, () => []).add(hit);
     }
 
-    return Dialog(
-      backgroundColor: DeckPalette.surface,
-      insetPadding: EdgeInsets.symmetric(
-        horizontal: compact ? 12 : 40,
-        vertical: 60,
-      ),
-      shape: RoundedRectangleBorder(borderRadius: DeckRadius.lgAll),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 560, maxHeight: 560),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-              DeckSpace.xl, DeckSpace.xl, DeckSpace.xl, DeckSpace.lg),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: DeckField(
-                      controller: _controller,
-                      autofocus: true,
-                      dense: true,
-                      hint: context.s.searchHint,
-                      prefixIcon: Icons.search,
-                      onChanged: _onChanged,
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  IconBtn(
-                    icon: Icons.close,
-                    tooltip: context.s.close,
-                    onTap: () => Navigator.of(context).pop(),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              Flexible(
-                child: _body(context, groups),
-              ),
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Text(
-                  context.s.searchHintDetail,
-                  style: TextStyle(
-                    fontSize: DeckType.caption,
-                    color: DeckPalette.faint,
-                  ),
-                ),
-              ),
-            ],
+    return DeckDialog(
+      title: context.s.searchTitle,
+      subtitle: context.s.searchHintDetail,
+      icon: Icons.search,
+      iconTone: DeckDialogTone.neutral,
+      width: DeckDialogWidth.lg,
+      maxHeightFactor: 0.8,
+      onClose: () => Navigator.of(context).pop(),
+      contentPadding: const EdgeInsets.fromLTRB(
+          DeckSpace.xl, DeckSpace.xl, DeckSpace.xl, DeckSpace.xl),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          DeckField(
+            controller: _controller,
+            autofocus: true,
+            dense: true,
+            hint: context.s.searchHint,
+            prefixIcon: Icons.search,
+            onChanged: _onChanged,
           ),
-        ),
+          const SizedBox(height: DeckSpace.sm),
+          Flexible(child: _body(context, groups)),
+        ],
       ),
     );
   }

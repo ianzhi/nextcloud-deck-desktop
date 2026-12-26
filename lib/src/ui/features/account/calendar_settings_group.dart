@@ -9,6 +9,7 @@ import 'package:flutter_nc_deck/src/i18n/strings_scope.dart';
 import 'package:flutter_nc_deck/src/providers/providers.dart';
 import 'package:flutter_nc_deck/src/ui/design/components.dart';
 import 'package:flutter_nc_deck/src/ui/design/theme.dart';
+import 'package:flutter_nc_deck/src/ui/widgets/dialogs.dart';
 
 /// 设置页里的「日历」组：卡片到期日单向写进系统日历。
 ///
@@ -78,12 +79,14 @@ class _CalendarSettingsGroupState extends ConsumerState<CalendarSettingsGroup> {
       );
       return;
     }
-    final picked = await showDialog<String>(
+    final picked = await showDeckChoice<String>(
       context: context,
-      builder: (context) => _CalendarPickerDialog(
-        calendars: calendars,
-        current: current,
-      ),
+      title: context.s.calendarPickTitle,
+      icon: Icons.event_outlined,
+      value: current,
+      values: [for (final c in calendars) c.id],
+      labelOf: (id) => calendars.firstWhere((c) => c.id == id).title,
+      hintOf: (id) => calendars.firstWhere((c) => c.id == id).source,
     );
     if (picked == null || picked == current) return;
     await ref.read(accountActionsProvider).setCalendarTarget(picked);
@@ -175,110 +178,6 @@ class _CalendarSettingsGroupState extends ConsumerState<CalendarSettingsGroup> {
     setState(() => _syncing = false);
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(
       SnackBar(content: Text(context.s.calendarSynced)),
-    );
-  }
-}
-
-/// 单选一个目标日历。跟设计稿 08 帧的单选弹窗同一套结构：一行一个选项，
-/// 选中行前面打勾，底部只有一个「取消」。
-class _CalendarPickerDialog extends StatelessWidget {
-  const _CalendarPickerDialog({required this.calendars, this.current});
-
-  final List<SystemCalendarTarget> calendars;
-  final String? current;
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      backgroundColor: DeckPalette.surface,
-      title: Text(
-        context.s.calendarPickTitle,
-        style: DeckText.label(color: DeckPalette.text, weight: FontWeight.w600),
-      ),
-      content: SizedBox(
-        width: 320,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final c in calendars)
-              _PickerRow(
-                title: c.title,
-                source: c.source,
-                selected: c.id == current,
-                onTap: () => Navigator.of(context).pop(c.id),
-              ),
-          ],
-        ),
-      ),
-      actions: [
-        DeckButton(
-          label: context.s.cancel,
-          kind: DeckButtonKind.ghost,
-          dense: true,
-          onTap: () => Navigator.of(context).pop(),
-        ),
-      ],
-    );
-  }
-}
-
-class _PickerRow extends StatelessWidget {
-  const _PickerRow({
-    required this.title,
-    required this.source,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String title;
-  final String source;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      child: GestureDetector(
-        onTap: onTap,
-        behavior: HitTestBehavior.opaque,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: DeckSpace.md),
-          child: Row(
-            children: [
-              Icon(
-                selected ? Icons.check_circle : Icons.circle_outlined,
-                size: 16,
-                color: selected ? DeckPalette.accent : DeckPalette.faint,
-              ),
-              const SizedBox(width: DeckSpace.lg),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: DeckText.body(color: DeckPalette.text),
-                    ),
-                    if (source.isNotEmpty)
-                      Text(
-                        source,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: DeckType.micro,
-                          color: DeckPalette.faint,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }

@@ -1769,7 +1769,7 @@ Future<void> showArchivedCards(
   WidgetRef ref,
   DeckBoard board,
 ) async {
-  await showDialog<void>(
+  await showDeckDialog<void>(
     context: context,
     builder: (context) => _ArchivedCardsDialog(boardId: board.id),
   );
@@ -1790,15 +1790,14 @@ class _ArchivedCardsDialog extends ConsumerWidget {
           stack: stack.cards.where((c) => c.archived).toList(),
     };
 
-    return AlertDialog(
-      backgroundColor: DeckPalette.surface,
-      title: Text(
-        context.s.archivedCards,
-        style: DeckText.label(color: DeckPalette.text, weight: FontWeight.w600),
-      ),
-      content: SizedBox(
-        width: 460,
-        child: groups.isEmpty
+    return DeckDialog(
+      title: context.s.archivedCards,
+      icon: Icons.inventory_2_outlined,
+      width: DeckDialogWidth.md,
+      onClose: () => Navigator.of(context).pop(),
+      flushContent: true,
+      contentPadding: const EdgeInsets.symmetric(vertical: DeckSpace.md),
+      child: groups.isEmpty
             ? Text(
                 context.s.archivedCardsEmpty,
                 style:
@@ -1849,7 +1848,6 @@ class _ArchivedCardsDialog extends ConsumerWidget {
                   ],
                 ),
               ),
-      ),
       actions: [
         DeckButton(
           label: context.s.close,

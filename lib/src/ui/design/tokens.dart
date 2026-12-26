@@ -132,6 +132,9 @@ class DeckSize {
   static const double buttonDense = 32;
   static const double button = 38;
 
+  /// 弹窗里的选项行：40 高，比列表行松一点（弹窗里点击目标要更好按）。
+  static const double dialogOption = 40;
+
   /// 行内文字操作（链接式按钮）两档高度：带内边距的小热区，不做成方块。
   static const double linkDense = 26;
   static const double link = 30;

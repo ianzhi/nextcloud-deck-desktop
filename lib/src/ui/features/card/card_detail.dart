@@ -33,7 +33,7 @@ Future<void> showCardDetail(
       builder: (_) => CardDetailPage(board: board, card: card),
     ));
   }
-  return showDialog<void>(
+  return showDeckDialog<void>(
     context: context,
     builder: (context) => CardDetailDialog(board: board, card: card),
   );
@@ -226,11 +226,9 @@ class _CardDetailDialogState extends ConsumerState<CardDetailDialog>
               children: [
                 Text(
                   context.s.cardSheetTitle,
-                  style: TextStyle(
-                    fontSize: DeckType.body,
-                    fontWeight: FontWeight.w600,
-                    color: DeckPalette.faint,
-                  ),
+                  style: DeckText.label(
+                      color: DeckPalette.text,
+                      weight: FontWeight.w600),
                 ),
                 const Spacer(),
                 IconBtn(
@@ -470,15 +468,9 @@ class _CardDetailDialogState extends ConsumerState<CardDetailDialog>
       // 页面已经由 [CardDetailPage] 提供了 Scaffold 和安全区。
       return sheet;
     }
-    return Dialog(
-      backgroundColor: DeckPalette.surface,
-      insetPadding: const EdgeInsets.all(40),
-      shape: RoundedRectangleBorder(borderRadius: DeckRadius.lgAll),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 620, maxHeight: 680),
-        child: sheet,
-      ),
-    );
+    // 卡片详情内部自带页头与页签，所以只借统一外壳（`DeckDialogShell`）的
+    // 外框、圆角、描边和阴影，不再自己写一套 Dialog 尺寸。
+    return DeckDialogShell(child: sheet);
   }
 }
 
@@ -1190,7 +1182,7 @@ class _AssigneesSection extends ConsumerWidget {
     WidgetRef ref,
     List<DeckBoardParticipant> participants,
   ) async {
-    final chosen = await showDialog<DeckBoardParticipant>(
+    final chosen = await showDeckDialog<DeckBoardParticipant>(
       context: context,
       builder: (context) => _ParticipantPicker(participants: participants),
     );
@@ -1299,56 +1291,28 @@ class _ParticipantPicker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Dialog(
-      backgroundColor: DeckPalette.surface,
-      shape: RoundedRectangleBorder(borderRadius: DeckRadius.lgAll),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 380, maxHeight: 420),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                context.s.assigneesField,
-                style: TextStyle(
-                  fontSize: DeckType.title,
-                  fontWeight: FontWeight.w600,
-                  color: DeckPalette.text,
-                ),
+    return DeckDialog(
+      title: context.s.assigneesField,
+      icon: Icons.person_outline,
+      iconTone: DeckDialogTone.neutral,
+      width: DeckDialogWidth.sm,
+      flushContent: true,
+      onClose: () => Navigator.of(context).pop(),
+      child: Flexible(
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.symmetric(
+              horizontal: DeckSpace.sm, vertical: DeckSpace.sm),
+          children: [
+            for (final p in participants)
+              DeckDialogOption(
+                leading: Icon(Icons.person_outline,
+                    size: 16, color: DeckPalette.sub),
+                label: p.displayName,
+                detail: p.displayName == p.uid ? null : p.uid,
+                onTap: () => Navigator.of(context).pop(p),
               ),
-              const SizedBox(height: 8),
-              Flexible(
-                child: ListView(
-                  shrinkWrap: true,
-                  children: [
-                    for (final p in participants)
-                      ListTile(
-                        dense: true,
-                        contentPadding: EdgeInsets.zero,
-                        leading: Icon(Icons.person_outline,
-                            size: 18, color: DeckPalette.sub),
-                        title: Text(
-                          p.displayName,
-                          style: TextStyle(
-                              fontSize: DeckType.body, color: DeckPalette.text),
-                        ),
-                        subtitle: p.displayName == p.uid
-                            ? null
-                            : Text(
-                                p.uid,
-                                style: TextStyle(
-                                    fontSize: DeckType.micro,
-                                    color: DeckPalette.faint),
-                              ),
-                        onTap: () => Navigator.of(context).pop(p),
-                      ),
-                  ],
-                ),
-              ),
-            ],
-          ),
+          ],
         ),
       ),
     );

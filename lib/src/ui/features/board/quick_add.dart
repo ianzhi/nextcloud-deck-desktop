@@ -4,8 +4,7 @@
 import 'package:flutter_nc_deck/src/i18n/strings_scope.dart';
 import 'package:flutter_nc_deck/src/providers/providers.dart';
 import 'package:flutter_nc_deck/src/ui/design/components.dart';
-import 'package:flutter_nc_deck/src/ui/design/theme.dart';
-import 'package:flutter_nc_deck/src/ui/widgets/widgets.dart';
+import 'package:flutter_nc_deck/src/ui/widgets/dialogs.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -21,7 +20,7 @@ Future<void> showQuickAddCard(BuildContext context, WidgetRef ref) async {
   if (stacks.isEmpty) return;
   final stack = stacks.first;
 
-  final title = await showDialog<String>(
+  final title = await showDeckDialog<String>(
     context: context,
     builder: (context) => _QuickAddDialog(stackTitle: stack.title),
   );
@@ -58,65 +57,31 @@ class _QuickAddDialogState extends State<_QuickAddDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return Dialog(
-      backgroundColor: DeckPalette.surface,
-      shape: RoundedRectangleBorder(borderRadius: DeckRadius.lgAll),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 420),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-              DeckSpace.xl, DeckSpace.xl, DeckSpace.xl, DeckSpace.lg),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      context.s.addCard,
-                      style: TextStyle(
-                        fontSize: DeckType.title,
-                        fontWeight: FontWeight.w600,
-                        color: DeckPalette.text,
-                      ),
-                    ),
-                  ),
-                  IconBtn(
-                    icon: Icons.close,
-                    tooltip: context.s.close,
-                    onTap: () => Navigator.of(context).pop(),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              DeckField(
-                controller: _controller,
-                autofocus: true,
-                hint: context.s.addCardHint,
-                onSubmitted: (_) => _submit(),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                widget.stackTitle,
-                style: TextStyle(
-                  fontSize: DeckType.caption,
-                  color: DeckPalette.faint,
-                ),
-              ),
-              const SizedBox(height: 10),
-              Align(
-                alignment: Alignment.centerRight,
-                child: PrimaryButton(
-                  label: context.s.addCard,
-                  dense: true,
-                  onTap: _submit,
-                ),
-              ),
-            ],
-          ),
-        ),
+    return DeckDialog(
+      title: context.s.addCard,
+      subtitle: widget.stackTitle,
+      icon: Icons.add_task,
+      width: DeckDialogWidth.sm,
+      onClose: () => Navigator.of(context).pop(),
+      child: DeckField(
+        controller: _controller,
+        autofocus: true,
+        hint: context.s.addCardHint,
+        onSubmitted: (_) => _submit(),
       ),
+      actions: [
+        DeckButton(
+          label: context.s.cancel,
+          kind: DeckButtonKind.ghost,
+          dense: true,
+          onTap: () => Navigator.of(context).pop(),
+        ),
+        DeckButton(
+          label: context.s.addCard,
+          dense: true,
+          onTap: _submit,
+        ),
+      ],
     );
   }
 }

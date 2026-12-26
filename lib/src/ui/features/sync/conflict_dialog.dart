@@ -7,6 +7,7 @@ import 'package:flutter_nc_deck/src/state/conflicts.dart';
 import 'package:flutter_nc_deck/src/providers/providers.dart';
 import 'package:flutter_nc_deck/src/ui/design/components.dart';
 import 'package:flutter_nc_deck/src/ui/design/theme.dart';
+import 'package:flutter_nc_deck/src/ui/widgets/dialogs.dart';
 import 'package:flutter_nc_deck/src/ui/widgets/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -74,7 +75,7 @@ class UnsyncedBar extends StatelessWidget {
 /// 「N 条改动没能同步」的详情面板：逐条给出重试（用我的版本）
 /// 或丢弃（用服务器版本）。
 Future<void> showSyncConflicts(BuildContext context, WidgetRef ref) {
-  return showDialog<void>(
+  return showDeckDialog<void>(
     context: context,
     builder: (context) => const _ConflictsDialog(),
   );
@@ -88,47 +89,20 @@ class _ConflictsDialog extends ConsumerWidget {
     final conflicts = ref.watch(conflictsProvider);
     final actions = ref.read(deckActionsProvider);
 
-    return Dialog(
-      backgroundColor: DeckPalette.surface,
-      shape: RoundedRectangleBorder(borderRadius: DeckRadius.lgAll),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 520, maxHeight: 520),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-              DeckSpace.xl, DeckSpace.xl, DeckSpace.xl, DeckSpace.lg),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      context.s.unsyncedCount(conflicts.length),
-                      style: TextStyle(
-                        fontSize: DeckType.title,
-                        fontWeight: FontWeight.w600,
-                        color: DeckPalette.text,
-                      ),
-                    ),
-                  ),
-                  IconBtn(
-                    icon: Icons.close,
-                    tooltip: context.s.close,
-                    onTap: () => Navigator.of(context).pop(),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 4),
-              Text(
-                context.s.unsyncedHint,
-                style: TextStyle(
-                  fontSize: DeckType.caption,
-                  height: 1.5,
-                  color: DeckPalette.sub,
-                ),
-              ),
-              const SizedBox(height: 8),
+    return DeckDialog(
+      title: context.s.unsyncedCount(conflicts.length),
+      subtitle: context.s.unsyncedHint,
+      icon: Icons.sync_problem,
+      iconTone: DeckDialogTone.danger,
+      width: DeckDialogWidth.lg,
+      maxHeightFactor: 0.8,
+      onClose: () => Navigator.of(context).pop(),
+      contentPadding: const EdgeInsets.fromLTRB(
+          DeckSpace.xl, DeckSpace.xl, DeckSpace.xl, DeckSpace.xl),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
               Flexible(
                 child: conflicts.isEmpty
                     ? Padding(
@@ -152,23 +126,21 @@ class _ConflictsDialog extends ConsumerWidget {
                         },
                       ),
               ),
-              if (conflicts.length > 1)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Align(
-                    alignment: Alignment.centerRight,
-                    child: DeckLinkButton(
-                      label: context.s.unsyncedDiscardAll,
-                      onTap: () async {
-                        await actions.discardAllConflicts();
-                        if (context.mounted) Navigator.of(context).pop();
-                      },
-                    ),
-                  ),
+          if (conflicts.length > 1)
+            Padding(
+              padding: const EdgeInsets.only(top: DeckSpace.md),
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: DeckLinkButton(
+                  label: context.s.unsyncedDiscardAll,
+                  onTap: () async {
+                    await actions.discardAllConflicts();
+                    if (context.mounted) Navigator.of(context).pop();
+                  },
                 ),
-            ],
-          ),
-        ),
+              ),
+            ),
+        ],
       ),
     );
   }

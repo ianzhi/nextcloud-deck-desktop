@@ -8,8 +8,8 @@ import 'package:flutter_nc_deck/src/providers/providers.dart';
 import 'package:flutter_nc_deck/src/ui/design/components.dart';
 import 'package:flutter_nc_deck/src/ui/design/theme.dart';
 import 'package:flutter_nc_deck/src/ui/util/responsive.dart';
+import 'package:flutter_nc_deck/src/ui/widgets/dialogs.dart';
 import 'package:flutter_nc_deck/src/ui/widgets/mobile_title_bar.dart';
-import 'package:flutter_nc_deck/src/ui/widgets/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -170,42 +170,14 @@ class _FeedbackFormState extends ConsumerState<FeedbackForm> {
 /// 窄屏整页 / 宽屏居中弹窗。
 Future<void> showFeedback(BuildContext context) async {
   if (!isCompactWidth(context)) {
-    await showDialog<void>(
+    await showDeckDialog<void>(
       context: context,
-      builder: (dialogContext) => Dialog(
-        backgroundColor: DeckPalette.surface,
-        shape: RoundedRectangleBorder(borderRadius: DeckRadius.lgAll),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 460),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-                DeckSpace.xxl, DeckSpace.xxl, DeckSpace.xxl, DeckSpace.xxl),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        context.s.feedbackSection,
-                        style: DeckText.label(
-                            color: DeckPalette.text, weight: FontWeight.w600),
-                      ),
-                    ),
-                    IconBtn(
-                      icon: Icons.close,
-                      tooltip: context.s.close,
-                      onTap: () => Navigator.of(dialogContext).pop(),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: DeckSpace.lg),
-                FeedbackForm(onDone: () => Navigator.of(dialogContext).pop()),
-              ],
-            ),
-          ),
-        ),
+      builder: (dialogContext) => DeckDialog(
+        title: context.s.feedbackSection,
+        icon: Icons.forum_outlined,
+        width: DeckDialogWidth.md,
+        onClose: () => Navigator.of(dialogContext).pop(),
+        child: FeedbackForm(onDone: () => Navigator.of(dialogContext).pop()),
       ),
     );
     return;

@@ -104,7 +104,36 @@ DeckPageWidth(maxWidth: 760)   ← 只夹宽度、居中，不碰高度
 
 自查现有页面：添加账号 → 弹窗；许可协议 / 第三方组件 → 面板；设置页 → 跳页；卡片详情（4 个标签）→ 跳页；赞赏 → 弹窗。
 
-弹窗本身沿用同一套外壳（见 1.97 的 `add_account_dialog.dart`）：`Dialog` 透明 + `DeckSurface` + `DeckPalette.tileShadow` 28/12 + 遮罩 `black 45%`，Esc / 点遮罩关闭，右上不额外加 ×。
+弹窗本身只允许一种外壳：`DeckDialog`（设计稿 11 帧）。**禁止再写 `AlertDialog` 或自绘 `Dialog`**，也不要每次挑不同的宽度和按钮位置。
+
+## 1.991 弹窗规范（`DeckDialog`）
+
+结构自上而下四段，缺哪段就整段省掉：
+
+| 段 | 内容 | 规格 |
+| --- | --- | --- |
+| 头部 | 可选 26 圆角图标（危险操作红底）+ 标题 + 一行说明 | 标题 13/600 `text`，说明 11 `faint`；右侧统一关闭 ×；头部下一条 hairline（`border`） |
+| 内容 | 表单 / 列表 / 预览 / 纯文字 | 内边距 14/16；纯确认弹窗整段省略；列表型传 `flushContent` 让行自己带内边距 |
+| 底栏 | 左侧一句灰色注解 + 右侧按钮 | 注解 11 `faint`（「不可撤销」「点一行即生效」）；按钮只用 `DeckButton(dense: true)`：**取消 ghost 在左、主动作 primary 在右、危险动作用 `DeckButtonKind.danger` 红实心** |
+| 外框 | — | 圆角 10、`surfaceHi` 底、1px `border`、`DeckShadow.floating`、遮罩 `black 42%` |
+
+宽度只有三档（`DeckDialogWidth`），不要再自己挑数字：
+
+- `sm` 380：确认、危险确认、单行输入、来源选择；
+- `md` 460：单选/多选列表、表单、成员与文件选择器、赞赏；
+- `lg` 720：内容型——附件预览、卡片详情、搜索、同步冲突。
+
+窄屏一律取「屏宽 − 48」，下限 280。内容最高占屏 82%（`maxHeightFactor` 可调），超了内容自己滚，绝不把按钮行挤出屏幕。
+
+调用入口固定三个：
+
+- `showDeckDialog<T>(context: …, builder: …)`：所有弹窗的 `showDialog` 入口（统一遮罩、可点遮罩关闭）；
+- `confirm(context, title:, detail:, danger:)`：二次确认；
+- `promptText(context, title:, hint:)` / `showDeckChoice(context, values:, labelOf:)`：单行输入 / 单选列表。
+
+行内选项统一用 `DeckDialogOption`（行高 ≥ 40、14 的圈/方勾、可挂第二行小字 + 右侧说明）。只有「内部自带页头和页签」的复杂弹窗（目前只有卡片详情）用 `DeckDialogShell` 只借外壳，其余一律 `DeckDialog`。
+
+手机端的底部面板（附件来源选择）不属于弹窗体系，仍用 `showModalBottomSheet`，但行复用 `DeckDialogOption`，视觉和桌面弹窗一致。
 
 ## 1.98 赞赏（请我喝咖啡）
 

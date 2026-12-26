@@ -20,7 +20,7 @@ Future<void> showBoardSettings(
   WidgetRef ref,
   DeckBoard board,
 ) async {
-  await showDialog<void>(
+  await showDeckDialog<void>(
     context: context,
     builder: (_) => _BoardSettingsDialog(board: board),
   );
@@ -43,55 +43,39 @@ class _BoardSettingsDialog extends ConsumerWidget {
     final live = ref.watch(boardProvider).valueOrNull;
     final current = live != null && live.id == board.id ? live : board;
 
-    return AlertDialog(
-      backgroundColor: DeckPalette.surface,
-      titlePadding: const EdgeInsets.fromLTRB(
-          DeckSpace.xxl, DeckSpace.xxl, DeckSpace.md, 0),
-      title: Row(
-        children: [
-          Expanded(
-            child: Text(
-              context.s.boardSettings,
-              style: DeckText.label(
-                  color: DeckPalette.text, weight: FontWeight.w600),
-            ),
-          ),
-          IconBtn(
-            icon: Icons.close,
-            tooltip: context.s.cancel,
-            onTap: () => Navigator.of(context).pop(),
-          ),
-        ],
-      ),
-      content: SizedBox(
-        width: 420,
-        child: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // 没有管理权就整段不显示：服务端也会 403，也没有可看的操作。
-              if (current.canManage)
-                _MembersSection(
-                  board: current,
-                  onChanged: () => _afterChange(ref),
-                ),
-              _LabelsSection(
+    return DeckDialog(
+      title: context.s.boardSettings,
+      subtitle: current.title,
+      icon: Icons.tune,
+      width: DeckDialogWidth.md,
+      onClose: () => Navigator.of(context).pop(),
+      maxHeightFactor: 0.88,
+      contentPadding: const EdgeInsets.fromLTRB(
+          DeckSpace.xl, DeckSpace.md, DeckSpace.xl, DeckSpace.xxl),
+      child: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // 没有管理权就整段不显示：服务端也会 403，也没有可看的操作。
+            if (current.canManage)
+              _MembersSection(
                 board: current,
                 onChanged: () => _afterChange(ref),
               ),
-              // 改板设置要管理权限，服务端对普通成员也是 403。
-              if (current.canManage)
-                _ReminderSection(
-                  board: current,
-                  onChanged: () => _afterChange(ref),
-                ),
-            ],
-          ),
+            _LabelsSection(
+              board: current,
+              onChanged: () => _afterChange(ref),
+            ),
+            // 改板设置要管理权限，服务端对普通成员也是 403。
+            if (current.canManage)
+              _ReminderSection(
+                board: current,
+                onChanged: () => _afterChange(ref),
+              ),
+          ],
         ),
       ),
-      actionsPadding:
-          const EdgeInsets.fromLTRB(0, 0, DeckSpace.md, DeckSpace.md),
       actions: [
         DeckButton(
           label: context.s.close,
@@ -207,15 +191,14 @@ Future<(String, String)?> _showLabelEditor(
   final titleController = TextEditingController(text: label?.title ?? '');
   final colorController =
       TextEditingController(text: label?.color.replaceAll('#', '') ?? '');
-  final result = await showDialog<(String, String)>(
+  final result = await showDeckDialog<(String, String)>(
     context: context,
-    builder: (context) => AlertDialog(
-      backgroundColor: DeckPalette.surface,
-      title: Text(
-        label == null ? context.s.newLabel : context.s.editLabel,
-        style: DeckText.label(color: DeckPalette.text, weight: FontWeight.w600),
-      ),
-      content: Column(
+    builder: (context) => DeckDialog(
+      title: label == null ? context.s.newLabel : context.s.editLabel,
+      icon: Icons.label_outline,
+      width: DeckDialogWidth.sm,
+      onClose: () => Navigator.of(context).pop(),
+      child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           DeckField(
@@ -564,7 +547,7 @@ class _PermissionSwitch extends StatelessWidget {
 
 /// 选人对话框：输入即搜，点一条就加成成员。
 Future<DeckSharee?> _showMemberSearch(BuildContext context, WidgetRef ref) {
-  return showDialog<DeckSharee>(
+  return showDeckDialog<DeckSharee>(
     context: context,
     builder: (_) => const _MemberSearchDialog(),
   );
@@ -607,14 +590,13 @@ class _MemberSearchDialogState extends ConsumerState<_MemberSearchDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      backgroundColor: DeckPalette.surface,
-      title: Text(
-        context.s.addMember,
-        style: DeckText.label(color: DeckPalette.text, weight: FontWeight.w600),
-      ),
-      content: SizedBox(
-        width: 380,
+    return DeckDialog(
+      title: context.s.addMember,
+      icon: Icons.person_search_outlined,
+      width: DeckDialogWidth.md,
+      onClose: () => Navigator.of(context).pop(),
+      child: SizedBox(
+        width: double.infinity,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,

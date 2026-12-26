@@ -11,7 +11,7 @@ import 'package:flutter_nc_deck/src/ui/design/components.dart';
 import 'package:flutter_nc_deck/src/ui/design/theme.dart';
 import 'package:flutter_nc_deck/src/ui/design/tokens.dart';
 import 'package:flutter_nc_deck/src/ui/util/responsive.dart';
-import 'package:flutter_nc_deck/src/ui/widgets/widgets.dart';
+import 'package:flutter_nc_deck/src/ui/widgets/dialogs.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
@@ -52,12 +52,18 @@ Future<void> showAttachmentPreview(
       ),
     ));
   }
-  return showDialog<void>(
+  return showDeckDialog<void>(
     context: context,
-    builder: (_) => Dialog(
-      backgroundColor: DeckPalette.surface,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 720, maxHeight: 640),
+    builder: (context) => DeckDialog(
+      title: title,
+      icon: Icons.insert_drive_file_outlined,
+      iconTone: DeckDialogTone.neutral,
+      width: DeckDialogWidth.lg,
+      maxHeightFactor: 0.86,
+      flushContent: true,
+      onClose: () => Navigator.of(context).pop(),
+      child: SizedBox(
+        height: 520,
         child: _AttachmentPreviewPage(
           title: title,
           attachment: attachment,
@@ -219,42 +225,6 @@ class _AttachmentPreviewPageState extends State<_AttachmentPreviewPage> {
 
     final content = Column(
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 10, 8, 8),
-          child: Row(
-            children: [
-              if (widget.embedded) ...[
-                Expanded(
-                  child: Text(
-                    widget.title,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: DeckType.label,
-                      fontWeight: FontWeight.w600,
-                      color: DeckPalette.text,
-                    ),
-                  ),
-                ),
-                IconBtn(
-                  icon: Icons.close,
-                  tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
-                  onTap: () => Navigator.of(context).pop(),
-                ),
-              ] else
-                Expanded(
-                  child: Text(
-                    widget.title,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: DeckType.label,
-                      fontWeight: FontWeight.w600,
-                      color: DeckPalette.text,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
         Expanded(child: body),
         // 图片和文本页面上给一个保存入口；不支持预览的类型在正文里已经有按钮。
         if (_isImage || _isText)

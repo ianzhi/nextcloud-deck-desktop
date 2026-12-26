@@ -6,6 +6,7 @@ import 'package:flutter_nc_deck/src/i18n/strings_scope.dart';
 import 'package:flutter_nc_deck/src/providers/providers.dart';
 import 'package:flutter_nc_deck/src/ui/design/components.dart';
 import 'package:flutter_nc_deck/src/ui/design/theme.dart';
+import 'package:flutter_nc_deck/src/ui/widgets/dialogs.dart';
 import 'package:flutter_nc_deck/src/ui/widgets/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -20,7 +21,7 @@ Future<NcEntry?> showNextcloudFilePicker(
 ) async {
   final files = ref.read(filesBrowserProvider);
   if (files == null) return null;
-  return showDialog<NcEntry>(
+  return showDeckDialog<NcEntry>(
     context: context,
     builder: (context) => _FilesPicker(files: files),
   );
@@ -61,18 +62,23 @@ class _FilesPickerState extends State<_FilesPicker> {
   @override
   Widget build(BuildContext context) {
     final crumbs = _path.isEmpty ? const <String>[] : _path.split('/');
-    return Dialog(
-      backgroundColor: DeckPalette.surface,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 32),
-      shape: RoundedRectangleBorder(borderRadius: DeckRadius.lgAll),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 460, maxHeight: 520),
+    return DeckDialog(
+      title: context.s.filesPickTitle,
+      subtitle: context.s.filesShareHint,
+      icon: Icons.folder_open_outlined,
+      iconTone: DeckDialogTone.neutral,
+      width: DeckDialogWidth.md,
+      maxHeightFactor: 0.86,
+      flushContent: true,
+      onClose: () => Navigator.of(context).pop(),
+      child: SizedBox(
+        height: 420,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(6, 6, 6, 0),
+              padding: const EdgeInsets.fromLTRB(6, 2, 6, 4),
               child: Row(
                 children: [
                   if (_path.isNotEmpty)
@@ -84,61 +90,33 @@ class _FilesPickerState extends State<_FilesPicker> {
                     ),
                   const SizedBox(width: 4),
                   Expanded(
-                    child: Text(
-                      context.s.filesPickTitle,
-                      style: TextStyle(
-                        fontSize: DeckType.title,
-                        fontWeight: FontWeight.w600,
-                        color: DeckPalette.text,
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          _Crumb(
+                            label: context.s.filesRoot,
+                            onTap: () => _open(''),
+                          ),
+                          for (final (i, name) in crumbs.indexed) ...[
+                            Icon(Icons.chevron_right,
+                                size: 13, color: DeckPalette.faint),
+                            _Crumb(
+                              label: name,
+                              onTap: i == crumbs.length - 1
+                                  ? null
+                                  : () => _open(crumbs.take(i + 1).join('/')),
+                            ),
+                          ],
+                        ],
                       ),
                     ),
-                  ),
-                  IconBtn(
-                    icon: Icons.close,
-                    tooltip: context.s.close,
-                    size: 15,
-                    onTap: () => Navigator.of(context).pop(),
                   ),
                 ],
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 2, 14, 6),
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    _Crumb(
-                      label: context.s.filesRoot,
-                      onTap: () => _open(''),
-                    ),
-                    for (final (i, name) in crumbs.indexed) ...[
-                      Icon(Icons.chevron_right,
-                          size: 13, color: DeckPalette.faint),
-                      _Crumb(
-                        label: name,
-                        onTap: i == crumbs.length - 1
-                            ? null
-                            : () => _open(crumbs.take(i + 1).join('/')),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ),
             const DeckHairline(),
             Expanded(child: _body(context)),
-            const DeckHairline(),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 8, 14, 10),
-              child: Text(
-                context.s.filesShareHint,
-                style: TextStyle(
-                  fontSize: DeckType.micro,
-                  color: DeckPalette.faint,
-                ),
-              ),
-            ),
           ],
         ),
       ),
