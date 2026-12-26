@@ -16,6 +16,10 @@ const int deckCommentMaxLength = 1000;
 /// 评论分页大小。服务端默认 50，翻页时偏移也按这个步长走。
 const int deckCommentPageSize = 50;
 
+/// 活动流的每一页条数。Deck 的活动接口只认 `since` / `limit`，没有 offset，
+/// 所以"更早"只能靠放大 `limit` 重拉（见 `_ActivitySection`）。
+const int deckActivityPageSize = 60;
+
 /// 304：服务器说本地那份还有效。
 ///
 /// 不是错误，但走的是「异常」这条路——调用方手里已经有缓存，拿它继续用即可。
@@ -387,6 +391,26 @@ class DeckClient {
       ),
       path: '/notifications/$id',
       method: 'DELETE',
+      ocs: true,
+    );
+  }
+
+  /// 执行通知上的一个动作（接受 / 拒绝 / 打开）。
+  ///
+  /// Nextcloud 的动作就是「对 `link` 发一次 `type` 请求」，不带请求体：服务端
+  /// 收到后自己处理（加共享、回日程邀请），并把这条通知撤掉。所以成功后调用方
+  /// 直接把本地这条删掉即可，不必再拉一遍列表。
+  /// [link] 可能是相对路径，按当前服务器地址补齐。
+  Future<void> executeNotificationAction(NotificationAction action) async {
+    final raw = action.link.trim();
+    final url = raw.startsWith('http')
+        ? raw
+        : '$baseUrl${raw.startsWith('/') ? '' : '/'}$raw';
+    final verb = action.type.toUpperCase();
+    await _guard(
+      () => _dio.request<dynamic>(url, options: Options(method: verb)),
+      path: '/notifications/action',
+      method: verb,
       ocs: true,
     );
   }

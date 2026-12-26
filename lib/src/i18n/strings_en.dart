@@ -193,6 +193,19 @@ class EnStrings extends DeckStrings {
   String get notificationsOffHint =>
       'Server notifications are off in Me → Notifications. Turn them on to start syncing.';
   @override
+  String get notificationProcessing => 'Working…';
+  @override
+  String notificationActionFailed(String error) => 'Action failed: $error';
+  @override
+  String notificationPending(int count) =>
+      count == 1 ? '1 item waits on you' : '$count items wait on you';
+  @override
+  String get notificationOpenInBrowser => 'Open in browser';
+  @override
+  String get activityLoadMore => 'Load earlier activity';
+  @override
+  String get activityAllLoaded => 'That is the earliest activity';
+  @override
   String get notificationToday => 'Today';
   @override
   String get notificationYesterday => 'Yesterday';

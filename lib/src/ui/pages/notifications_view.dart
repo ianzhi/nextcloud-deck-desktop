@@ -84,6 +84,9 @@ class NotificationsView extends ConsumerWidget {
       );
     } else {
       final groups = groupByDay(inbox.entries);
+      // 「等你处理」和已读是两回事：看过不代表处理了，动作没点之前一直算待办。
+      final pending =
+          inbox.entries.where((e) => e.note.hasActions).length;
       body = RefreshIndicator(
         onRefresh: () async {
           await ref.read(serverNotificationServiceProvider).refreshNow();
@@ -92,11 +95,18 @@ class NotificationsView extends ConsumerWidget {
           child: ListView.builder(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: DeckSpace.listPage,
-            itemCount: groups.length,
-            itemBuilder: (context, index) => _DayGroup(
-              group: groups[index],
-              onOpen: (entry) => _open(context, ref, entry),
-            ),
+            // 第 0 项是页面级摘要（有询问式通知时才加）：询问式条目混在时间流
+            // 里很容易被划过去，顶部点一下就当定位提示。
+            itemCount: groups.length + (pending > 0 ? 1 : 0),
+            itemBuilder: (context, index) {
+              if (pending > 0 && index == 0) {
+                return _PendingHint(count: pending);
+              }
+              return _DayGroup(
+                group: groups[index - (pending > 0 ? 1 : 0)],
+                onOpen: (entry) => _open(context, ref, entry),
+              );
+            },
           ),
         ),
       );
@@ -237,6 +247,127 @@ class _DayGroup extends StatelessWidget {
   }
 }
 
+/// 列表顶部那行「有 N 条在等你处理」。
+class _PendingHint extends StatelessWidget {
+  const _PendingHint({required this.count});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: DeckSpace.xs, bottom: DeckSpace.xs),
+      child: Row(
+        children: [
+          Icon(Icons.pending_actions, size: 14, color: DeckPalette.accent),
+          const SizedBox(width: DeckSpace.sm),
+          Expanded(
+            child: Text(
+              context.s.notificationPending(count),
+              style: TextStyle(
+                fontSize: DeckType.caption,
+                color: DeckPalette.sub,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 一条通知上的动作行（接受 / 拒绝 / 在浏览器打开）。
+///
+/// 只有服务端给了 `actions` 才有这一行。在应用内能直接发的（GET/POST/DELETE
+/// 指向通知接口）就地发；需要浏览器或带参数的交给系统浏览器。成功后服务端已经
+/// 把这条通知撤了，本地跟着删掉即可。
+class _NotificationActions extends ConsumerStatefulWidget {
+  const _NotificationActions({required this.entry, required this.onDone});
+
+  final InboxEntry entry;
+
+  /// 动作执行成功：把整条从列表里拿掉。
+  final Future<void> Function() onDone;
+
+  @override
+  ConsumerState<_NotificationActions> createState() =>
+      _NotificationActionsState();
+}
+
+class _NotificationActionsState extends ConsumerState<_NotificationActions> {
+  String? _busy;
+
+  bool get _working => _busy != null;
+
+  Future<void> _run(NotificationAction action) async {
+    if (_working) return;
+    if (action.needsBrowser) {
+      final client = ref.read(deckClientProvider);
+      final raw = action.link.trim();
+      final url = raw.startsWith('http')
+          ? raw
+          : '${client?.baseUrl ?? ''}${raw.startsWith('/') ? '' : '/'}$raw';
+      if (url.isNotEmpty) {
+        await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+      }
+      return;
+    }
+    final client = ref.read(deckClientProvider);
+    if (client == null) return;
+    setState(() => _busy = action.label);
+    try {
+      await client.executeNotificationAction(action);
+      if (!mounted) return;
+      await widget.onDone();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = null);
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(content: Text(context.s.notificationActionFailed('$e'))),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final actions = widget.entry.note.actions;
+    if (actions.isEmpty) return const SizedBox.shrink();
+    return Container(
+      padding: const EdgeInsets.only(top: DeckSpace.md),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: DeckPalette.border)),
+      ),
+      child: Row(
+        children: [
+          for (final action in actions) ...[
+            DeckButton(
+              label: action.label,
+              kind: action.primary
+                  ? DeckButtonKind.primary
+                  : action.type == 'DELETE'
+                      ? DeckButtonKind.secondary
+                      : DeckButtonKind.ghost,
+              tint: action.type == 'DELETE' ? DeckPalette.danger : null,
+              dense: true,
+              busy: _busy == action.label,
+              onTap: _working ? null : () => _run(action),
+            ),
+            const SizedBox(width: DeckSpace.md),
+          ],
+          if (_working)
+            Text(
+              context.s.notificationProcessing,
+              style: TextStyle(
+                fontSize: DeckType.micro,
+                color: DeckPalette.faint,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 class _NotificationRow extends ConsumerWidget {
   const _NotificationRow({required this.entry, required this.onOpen});
 
@@ -337,6 +468,11 @@ class _NotificationRow extends ConsumerWidget {
                         ],
                       ],
                     ),
+                    if (note.hasActions)
+                      _NotificationActions(
+                        entry: entry,
+                        onDone: () => _dismiss(ref, note.id),
+                      ),
                   ],
                 ),
               ),

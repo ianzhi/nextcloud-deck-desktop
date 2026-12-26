@@ -131,6 +131,18 @@ abstract class DeckStrings {
   String get remindersDenied;
   String get remindersUnsupported;
   String get notificationSettings;
+  /// 通知上的动作正在执行。
+  String get notificationProcessing;
+  /// 动作执行失败。
+  String notificationActionFailed(String error);
+  /// 列表顶部「有 N 条在等你处理」。
+  String notificationPending(int count);
+  /// 动作只能交给浏览器时用的按钮/提示。
+  String get notificationOpenInBrowser;
+  /// 活动流继续往前翻。
+  String get activityLoadMore;
+  /// 活动流已经到底。
+  String get activityAllLoaded;
   /// 卡片上的未读评论角标。
   String unreadCommentsBadge(int count);
   String get unreadCommentsTitle;

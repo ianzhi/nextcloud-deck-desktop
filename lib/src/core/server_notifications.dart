@@ -9,6 +9,56 @@
 /// 内容始终从 OCS 接口读，推送只当"该去拉一次"的信号。
 library;
 
+/// 通知上的一个可点动作（Nextcloud v2 item 的 `actions` 数组）。
+///
+/// 服务端把「接受 / 拒绝 / 在浏览器打开」这类交互塞在这里：看板共享邀请、
+/// 日程邀请、Talk 来电都是这条路。只有 `type` 是 GET / POST / DELETE 且
+/// 链接指向通知自己的 ocs 接口时，我们才能在应用内直接执行；其余（要带
+/// 参数的、指向别的应用的）交给浏览器，别猜参数。
+class NotificationAction {
+  const NotificationAction({
+    required this.label,
+    required this.link,
+    required this.type,
+    this.primary = false,
+  });
+
+  /// 按钮文案，服务端已按语言渲染。
+  final String label;
+
+  /// 相对（`/ocs/...`）或绝对地址。
+  final String link;
+
+  /// GET / POST / DELETE，大写。
+  final String type;
+
+  /// 服务端指定这个是不是主要动作（画成实心按钮）。
+  final bool primary;
+
+  /// 该走浏览器而不是在应用内直接发请求：动词不认识，或者链接不是绝对/相对
+  /// 的普通路径（比如带 query 参数的动作、指向外部站点）。
+  bool get needsBrowser {
+    final verb = type.toUpperCase();
+    if (verb != 'GET' && verb != 'POST' && verb != 'DELETE') return true;
+    return link.trim().isEmpty;
+  }
+
+  factory NotificationAction.fromJson(Map<String, dynamic> json) =>
+      NotificationAction(
+        label: (json['label'] ?? '').toString(),
+        link: (json['link'] ?? '').toString(),
+        type: (json['type'] ?? 'GET').toString().toUpperCase(),
+        primary: json['primary'] == true || json['primary'] == 1,
+      );
+
+  Map<String, Object?> toJson() => {
+        'label': label,
+        'link': link,
+        'type': type,
+        'primary': primary,
+      };
+}
+
 /// 一条服务端通知。
 class ServerNotification {
   const ServerNotification({
@@ -20,6 +70,7 @@ class ServerNotification {
     this.link,
     this.objectType,
     this.objectId,
+    this.actions = const [],
   });
 
   /// 通知 id（服务端自增，越大越新）。
@@ -40,6 +91,12 @@ class ServerNotification {
   final String? objectType;
   final String? objectId;
 
+  /// 询问式通知的按钮。老服务端/普通通知这里是空的。
+  final List<NotificationAction> actions;
+
+  /// 有没有需要用户点头的动作——列表顶部那行「有 N 条等你处理」靠它算。
+  bool get hasActions => actions.any((a) => a.label.trim().isNotEmpty);
+
   factory ServerNotification.fromJson(Map<String, dynamic> json) {
     final raw = json['datetime'];
     return ServerNotification(
@@ -53,6 +110,14 @@ class ServerNotification {
           : null,
       objectType: json['object_type']?.toString(),
       objectId: json['object_id']?.toString(),
+      actions: (json['actions'] is List)
+          ? (json['actions'] as List)
+              .whereType<Map>()
+              .map((raw) =>
+                  NotificationAction.fromJson(Map<String, dynamic>.from(raw)))
+              .where((a) => a.label.trim().isNotEmpty)
+              .toList()
+          : const [],
     );
   }
 }

@@ -244,6 +244,7 @@ class DeckButton extends StatelessWidget {
     this.busy = false,
     this.dense = false,
     this.expand = false,
+    this.tint,
   });
 
   final String label;
@@ -252,6 +253,10 @@ class DeckButton extends StatelessWidget {
   final DeckButtonKind kind;
   final bool busy;
   final bool dense;
+
+  /// 只对 `secondary` / `ghost` 生效：换文字（和描边）的颜色，用来表达危险等
+  /// 语义。实心两种（primary / danger）底色已经说明了态度，忽略此参数。
+  final Color? tint;
 
   /// 撑满父宽度（表单里的主按钮）。
   final bool expand;
@@ -387,10 +392,13 @@ class DeckButton extends StatelessWidget {
       DeckButtonKind.secondary => OutlinedButton(
           onPressed: enabled ? onTap : null,
           style: OutlinedButton.styleFrom(
-            foregroundColor: DeckPalette.text,
+            foregroundColor: tint ?? DeckPalette.text,
             // 次要操作用「浅底 + 描边」：只描边不填底时，压在卡片上看不出可点。
             backgroundColor: DeckPalette.surfaceHi,
-            side: BorderSide(color: DeckPalette.border),
+            side: BorderSide(
+                color: tint == null
+                    ? DeckPalette.border
+                    : tint!.withValues(alpha: 0.42)),
             padding: EdgeInsets.symmetric(horizontal: hPad, vertical: vPad),
             minimumSize: minSize,
             shape: shape,
@@ -406,7 +414,7 @@ class DeckButton extends StatelessWidget {
       DeckButtonKind.ghost => TextButton(
           onPressed: enabled ? onTap : null,
           style: TextButton.styleFrom(
-            foregroundColor: DeckPalette.accent,
+            foregroundColor: tint ?? DeckPalette.accent,
             padding:
                 EdgeInsets.symmetric(horizontal: ghostHPad, vertical: vPad),
             minimumSize: minSize,

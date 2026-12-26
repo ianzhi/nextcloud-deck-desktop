@@ -310,11 +310,17 @@ final boardParticipantsProvider =
   }
 });
 
-final activityProvider = FutureProvider<List<DeckActivity>>((ref) async {
+/// 活动流，按 [limit] 取一份。
+///
+/// Deck 的活动接口没有 offset/游标，拿不到「更老的一页」，所以翻页的做法是
+/// 放大 limit 重取一份（60 → 120 → 180…）。用 family 按 limit 缓存，翻过的那几
+/// 页不会因为重建又请求一遍。
+final activityProvider =
+    FutureProvider.family<List<DeckActivity>, int>((ref, limit) async {
   final client = ref.watch(deckClientProvider);
   if (client == null) return const [];
   try {
-    final items = await client.fetchActivity(limit: 60);
+    final items = await client.fetchActivity(limit: limit);
     ref.read(syncControllerProvider.notifier).markOnline();
     return items;
   } on DeckOfflineException {

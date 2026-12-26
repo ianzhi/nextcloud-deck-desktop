@@ -167,7 +167,7 @@ class DeckShell extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final settingsAsync = ref.watch(settingsProvider);
-    final view = ref.watch(panelViewProvider);
+    final view = PanelView.board;
     final drawerOpen = ref.watch(sidebarDrawerProvider);
     final error = ref.watch(panelErrorProvider);
     final notice = ref.watch(dataNoticeProvider);

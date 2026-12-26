@@ -34,6 +34,8 @@ class InboxEntry {
         if (note.link != null) 'link': note.link,
         if (note.objectType != null) 'object_type': note.objectType,
         if (note.objectId != null) 'object_id': note.objectId,
+        if (note.actions.isNotEmpty)
+          'actions': [for (final a in note.actions) a.toJson()],
         'read': read,
       };
 
@@ -47,6 +49,7 @@ class InboxEntry {
       'link': json['link'],
       'object_type': json['object_type'],
       'object_id': json['object_id'],
+      'actions': json['actions'],
     });
     // 没有 id 的记录没法去重、也没法再被服务器更新，直接扔掉。
     if (note.id <= 0) return null;

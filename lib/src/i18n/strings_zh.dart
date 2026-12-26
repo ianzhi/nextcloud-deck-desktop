@@ -175,6 +175,18 @@ class ZhStrings extends DeckStrings {
   @override
   String get notificationsOffHint => '「服务器通知」在「我的 → 通知」里是关着的，打开后才会同步新通知。';
   @override
+  String get notificationProcessing => '处理中…';
+  @override
+  String notificationActionFailed(String error) => '处理失败：$error';
+  @override
+  String notificationPending(int count) => '有 $count 条在等你处理';
+  @override
+  String get notificationOpenInBrowser => '在浏览器打开';
+  @override
+  String get activityLoadMore => '加载更早的活动';
+  @override
+  String get activityAllLoaded => '已经是最早的活动了';
+  @override
   String get notificationToday => '今天';
   @override
   String get notificationYesterday => '昨天';
