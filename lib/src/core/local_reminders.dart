@@ -2,13 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'dart:io';
-
-import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:flutter_nc_deck/src/core/reminders.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
-
-import 'reminders.dart';
 
 /// 点通知要去的卡片。
 class NotificationTarget {

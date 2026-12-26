@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'dart:convert';
-
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// 一个已登录的 Nextcloud 账号。
@@ -169,6 +168,26 @@ enum DeckAccent {
       );
 }
 
+/// 列表页（通知、回收站、我的一天、到期……）的内容宽度。
+///
+/// 定宽是老行为：行被夹到 760 居中，眼睛不用从最左扫到最右。但有人就是在
+/// 大屏上看一长串标题，硬夹住反而浪费横向空间，所以交给用户自己选，默认
+/// 仍是定宽（对多数人更好读）。
+enum DeckContentWidth {
+  fixed('fixed'),
+  full('full');
+
+  const DeckContentWidth(this.id);
+
+  final String id;
+
+  static DeckContentWidth fromId(String? id) =>
+      DeckContentWidth.values.firstWhere(
+        (w) => w.id == id,
+        orElse: () => DeckContentWidth.fixed,
+      );
+}
+
 /// 未读提示的样式：数字角标 / 只有红点 / 不提示。
 ///
 /// 红点指应用里的未读标记（侧栏、标题栏那一类），和系统图标的角标分开设置。
@@ -209,6 +228,17 @@ enum DeckTextSize {
         (t) => t.id == id,
         orElse: () => DeckTextSize.system,
       );
+
+  /// 在「系统到底会不会给应用一个字号」的前提下，这一档真正生效的值。
+  ///
+  /// 只有 Android / iOS 有系统字号（fontScale / Dynamic Type）；macOS、Windows、
+  /// Linux 都没有：Flutter 桌面端的 textScaler 恒为 1，「跟随系统」选了也不会有
+  /// 任何变化。所以在桌面端把它落到「标准」，界面上也不再提供这个选项——一个
+  /// 选了没有反应的选项比没有这个选项更糟。
+  DeckTextSize resolved({required bool systemScalesText}) =>
+      (!systemScalesText && this == DeckTextSize.system)
+          ? DeckTextSize.standard
+          : this;
 }
 
 bool _listEquals<T>(List<T> a, List<T> b) {
@@ -234,6 +264,7 @@ class DeckSettings {
     this.badgeStyle = DeckBadgeStyle.number,
     this.appIconBadge = true,
     this.sidebarCollapsed = false,
+    this.contentWidth = DeckContentWidth.fixed,
   });
 
   final List<DeckAccount> accounts;
@@ -267,6 +298,9 @@ class DeckSettings {
   /// 桌面侧栏是否收起成图标条。窗口偏好，跟账号无关，默认展开。
   final bool sidebarCollapsed;
 
+  /// 列表页内容宽度：定宽（760 居中）/ 全宽。窗口偏好，跟账号无关。
+  final DeckContentWidth contentWidth;
+
   bool get hasAccounts => accounts.isNotEmpty;
 
   @override
@@ -283,6 +317,7 @@ class DeckSettings {
           badgeStyle == other.badgeStyle &&
           appIconBadge == other.appIconBadge &&
           sidebarCollapsed == other.sidebarCollapsed &&
+          contentWidth == other.contentWidth &&
           _listEquals(accounts, other.accounts);
 
   @override
@@ -297,6 +332,7 @@ class DeckSettings {
       badgeStyle,
       appIconBadge,
       sidebarCollapsed,
+      contentWidth,
       Object.hashAll(accounts));
 
   /// 当前账号；activeAccountId 失效时退回第一个，避免界面空掉。
@@ -320,6 +356,7 @@ class DeckSettings {
     DeckBadgeStyle? badgeStyle,
     bool? appIconBadge,
     bool? sidebarCollapsed,
+    DeckContentWidth? contentWidth,
   }) =>
       DeckSettings(
         accounts: accounts ?? this.accounts,
@@ -333,6 +370,7 @@ class DeckSettings {
         badgeStyle: badgeStyle ?? this.badgeStyle,
         appIconBadge: appIconBadge ?? this.appIconBadge,
         sidebarCollapsed: sidebarCollapsed ?? this.sidebarCollapsed,
+        contentWidth: contentWidth ?? this.contentWidth,
       );
 
   /// 同 id 则替换，否则追加。
@@ -360,6 +398,7 @@ class DeckSettings {
       badgeStyle: badgeStyle,
       appIconBadge: appIconBadge,
       sidebarCollapsed: sidebarCollapsed,
+      contentWidth: contentWidth,
     );
   }
 
@@ -381,6 +420,7 @@ class DeckSettings {
       badgeStyle: badgeStyle,
       appIconBadge: appIconBadge,
       sidebarCollapsed: sidebarCollapsed,
+      contentWidth: contentWidth,
     );
   }
 
@@ -398,6 +438,7 @@ class DeckSettings {
         'badgeStyle': badgeStyle.id,
         'appIconBadge': appIconBadge,
         'sidebarCollapsed': sidebarCollapsed,
+        'contentWidth': contentWidth.id,
       };
 
   factory DeckSettings.fromJson(Map<String, dynamic> json) {
@@ -422,6 +463,7 @@ class DeckSettings {
       badgeStyle: DeckBadgeStyle.fromId(json['badgeStyle'] as String?),
       appIconBadge: json['appIconBadge'] as bool? ?? true,
       sidebarCollapsed: json['sidebarCollapsed'] as bool? ?? false,
+      contentWidth: DeckContentWidth.fromId(json['contentWidth'] as String?),
     );
   }
 }

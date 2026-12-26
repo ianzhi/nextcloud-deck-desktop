@@ -2,11 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'package:dio/dio.dart';
-
-import '../i18n/deck_strings.dart';
-
-import 'app_identity.dart';
-import 'deck_client.dart';
+import 'package:flutter_nc_deck/src/core/app_identity.dart';
+import 'package:flutter_nc_deck/src/core/deck_client.dart';
+import 'package:flutter_nc_deck/src/i18n/deck_strings.dart';
 
 /// 一次登录流程的会话。
 class LoginFlowSession {

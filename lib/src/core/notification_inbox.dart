@@ -9,8 +9,7 @@
 library;
 
 import 'dart:convert';
-
-import 'server_notifications.dart';
+import 'package:flutter_nc_deck/src/core/server_notifications.dart';
 
 /// 列表最多留多少条。够翻几天，也不至于把配置撑大。
 const int inboxLimit = 100;

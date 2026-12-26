@@ -1,15 +1,15 @@
 // SPDX-FileCopyrightText: 2026 Ian Zhi
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_nc_deck/src/core/models.dart';
 import 'package:flutter_nc_deck/src/state/providers.dart';
-import 'package:flutter_nc_deck/src/ui/board_view.dart';
-import 'package:flutter_nc_deck/src/ui/card_detail.dart';
 import 'package:flutter_nc_deck/src/ui/design/components.dart';
-import 'package:flutter_nc_deck/src/ui/mobile_title_bar.dart';
+import 'package:flutter_nc_deck/src/ui/features/card/card_detail.dart';
+import 'package:flutter_nc_deck/src/ui/pages/board_view.dart';
+import 'package:flutter_nc_deck/src/ui/widgets/mobile_title_bar.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 窄屏（手机）上的布局契约：列宽跟着屏宽走、卡片详情整页打开。
 void main() {

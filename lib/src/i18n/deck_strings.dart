@@ -2,9 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'dart:ui';
-
-import 'strings_en.dart';
-import 'strings_zh.dart';
+import 'package:flutter_nc_deck/src/i18n/strings_en.dart';
+import 'package:flutter_nc_deck/src/i18n/strings_zh.dart';
 
 /// 应用文案。中英两套实现，界面与 core 层共用同一份。
 ///
@@ -154,9 +153,35 @@ abstract class DeckStrings {
   String get viewColumns;
   String get viewDue;
   String get viewTimeline;
+  /// 头部漏斗按钮上的字。
+  String get filter;
   String get filterLabels;
   String get filterAssignees;
   String get filterClear;
+  /// 筛选面板（看板头部漏斗按钮打开的那一块）。
+  String get filterTitle;
+  String get filterClearAll;
+  String get filterDue;
+  String get filterDueAny;
+  String get filterDueOverdue;
+  String get filterDueToday;
+  String get filterDueThisWeek;
+  String get filterDueNone;
+  String get filterAssigneeMe;
+  String get filterAssigneeNone;
+  String get filterAssigneeOthers;
+  String get filterOther;
+  String get filterHideCompleted;
+  String get filterUnreadOnly;
+  String get filterCollapse;
+  String get filterEmptyColumn;
+
+  /// 「匹配 2 / 12 张卡片」。
+  String filterMatch(int hit, int total);
+
+  /// 筛选条右侧的「显示 2 / 12 张」。
+  String filterShowing(int hit, int total);
+
   String get dueOverdue;
   String get dueToday;
   String get dueTomorrow;
@@ -311,6 +336,9 @@ abstract class DeckStrings {
   String get backToBoard;
   String get back;
   String get addAccount;
+
+  /// 添加账号弹窗里的一行说明。
+  String get addAccountDetail;
   String get newAccount;
   String get saveAndConnect;
   String get authorizeInBrowser;
@@ -345,6 +373,26 @@ abstract class DeckStrings {
   String get textSizeLarge;
   String get textSizeXLarge;
   String get textSizeHint;
+
+  /// 列表页内容宽度：定宽居中 / 全宽拉满。
+  String get contentWidthSection;
+
+  /// 设置页每个分组标题右边的一句灰字说明（设计稿 04 帧）。
+  String get settingsGroupAppearance;
+  String get settingsGroupLanguage;
+  String get settingsGroupSync;
+  String get settingsGroupFeedback;
+  String get settingsGroupNotifications;
+
+  /// 设置页里的行标题：分组叫「外观」，行叫「主题」；分组叫「语言」，行叫「界面语言」。
+  String get settingsRowTheme;
+  String get settingsRowLanguage;
+
+  /// 「内容宽度」行下面那行小字，设计稿用的是短句，不是整段说明。
+  String get settingsContentWidthRowHint;
+  String get contentWidthHint;
+  String get contentWidthFixed;
+  String get contentWidthFull;
   String removeAccountTitle(String label);
   String get removeAccountDetail;
   String get keychainUnavailable;
@@ -530,7 +578,6 @@ abstract class DeckStrings {
   String get languageChinese;
 
   // ---------------------------------------------------------------- 补充 8
-  String get settingsNoAccounts;
 
   // ---------------------------------------------------------------- 补充 9（我的）
   String get versionLabel;

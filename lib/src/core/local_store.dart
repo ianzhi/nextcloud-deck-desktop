@@ -3,13 +3,11 @@
 
 import 'dart:convert';
 import 'dart:io';
-
+import 'package:flutter_nc_deck/src/core/models.dart';
+import 'package:flutter_nc_deck/src/i18n/deck_strings.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:sqflite/sqflite.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart' as ffi;
-
-import '../i18n/deck_strings.dart';
-import 'models.dart';
+import 'package:sqflite/sqflite.dart';
 
 /// 缓存里的一个看板 + 它是什么时候从服务器拉下来的。
 class CachedBoard {

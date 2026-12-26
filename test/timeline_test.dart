@@ -1,12 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Ian Zhi
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_nc_deck/src/core/models.dart';
 import 'package:flutter_nc_deck/src/core/timeline.dart';
-import 'package:flutter_nc_deck/src/ui/timeline_view.dart';
+import 'package:flutter_nc_deck/src/ui/features/board/timeline_view.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 DeckCard card(int id, {DateTime? due, bool done = false, int order = 0}) =>
     DeckCard(

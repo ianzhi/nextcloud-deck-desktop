@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'dart:io';
-
 import 'package:flutter_nc_deck/src/core/deck_client.dart';
 import 'package:flutter_nc_deck/src/core/local_store.dart';
 import 'package:flutter_nc_deck/src/core/models.dart';

@@ -1,13 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Ian Zhi
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import 'package:flutter_nc_deck/src/core/deck_client.dart';
-import 'package:flutter_nc_deck/src/core/models.dart';
 import 'package:dio/dio.dart';
-import 'package:flutter_test/flutter_test.dart';
-
 import 'package:flutter_nc_deck/src/core/app_identity.dart';
+import 'package:flutter_nc_deck/src/core/deck_client.dart';
 import 'package:flutter_nc_deck/src/core/login_flow.dart';
+import 'package:flutter_nc_deck/src/core/models.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('normalizeBaseUrl', () {

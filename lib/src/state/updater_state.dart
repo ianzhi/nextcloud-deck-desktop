@@ -3,13 +3,11 @@
 
 import 'dart:async';
 import 'dart:io';
-
 import 'package:dio/dio.dart';
+import 'package:flutter_nc_deck/src/core/app_identity.dart';
+import 'package:flutter_nc_deck/src/core/updater.dart';
+import 'package:flutter_nc_deck/src/i18n/deck_strings.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-
-import '../core/app_identity.dart';
-import '../core/updater.dart';
-import '../i18n/deck_strings.dart';
 
 enum UpdateStage {
   /// 还没查过，或查完没结果。

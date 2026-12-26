@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Ian Zhi
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import '../core/app_identity.dart';
-import 'deck_strings.dart';
+import 'package:flutter_nc_deck/src/core/app_identity.dart';
+import 'package:flutter_nc_deck/src/i18n/deck_strings.dart';
 
 /// 中文文案。
 class ZhStrings extends DeckStrings {
@@ -237,11 +237,49 @@ class ZhStrings extends DeckStrings {
   @override
   String get viewTimeline => '时间线';
   @override
+  String get filter => '筛选';
   String get filterLabels => '标签';
   @override
   String get filterAssignees => '负责人';
   @override
   String get filterClear => '清除筛选';
+  @override
+  String get filterTitle => '筛选卡片';
+  @override
+  String get filterClearAll => '清除全部';
+  @override
+  String get filterDue => '到期';
+  @override
+  String get filterDueAny => '任意';
+  @override
+  String get filterDueOverdue => '已逾期';
+  @override
+  String get filterDueToday => '今天';
+  @override
+  String get filterDueThisWeek => '本周内';
+  @override
+  String get filterDueNone => '无到期';
+  @override
+  String get filterAssigneeMe => '我';
+  @override
+  String get filterAssigneeNone => '未指派';
+  @override
+  String get filterAssigneeOthers => '其他人';
+  @override
+  String get filterOther => '其他';
+  @override
+  String get filterHideCompleted => '隐藏已完成';
+  @override
+  String get filterUnreadOnly => '只看有未读评论';
+  @override
+  String get filterCollapse => '收起';
+  @override
+  String get filterEmptyColumn => '筛选中已隐藏这一列的卡片';
+  @override
+  String filterMatch(int hit, int total) => '匹配 $hit / $total 张卡片';
+  @override
+  String filterShowing(int hit, int total) => '显示 $hit / $total 张';
+
   @override
   String get dueOverdue => '已逾期';
   @override
@@ -503,6 +541,7 @@ class ZhStrings extends DeckStrings {
   String get back => '返回';
   @override
   String get addAccount => '添加账号';
+  String get addAccountDetail => '连另一台 Nextcloud，加完后可以在侧栏账号菜单里随时切换。';
   @override
   String get newAccount => '新账号';
   @override
@@ -554,6 +593,41 @@ class ZhStrings extends DeckStrings {
   String get textSizeXLarge => '特大';
   @override
   String get textSizeHint => '默认跟随系统字号；想更大或更小可以在这里单独调。';
+  @override
+  String get contentWidthSection => '内容宽度';
+
+  @override
+  String get settingsGroupAppearance => '主题与配色';
+
+  @override
+  String get settingsGroupLanguage => '界面语言';
+
+  @override
+
+  @override
+  String get settingsGroupSync => '本地优先，联网再同步';
+
+  @override
+  String get settingsGroupFeedback => '直接提到开发者那里';
+
+  @override
+  String get settingsGroupNotifications => '到期提醒与推送';
+
+  @override
+  String get settingsRowTheme => '主题';
+
+  @override
+  String get settingsContentWidthRowHint => '列表页（通知、回收站、我的这一天）的行宽';
+
+  @override
+  String get settingsRowLanguage => '界面语言';
+  @override
+  String get contentWidthHint =>
+      '通知、回收站、我的一天这类列表页的行宽。定宽居中更好读，全宽能多放几列信息。';
+  @override
+  String get contentWidthFixed => '定宽';
+  @override
+  String get contentWidthFull => '全宽';
   @override
   String removeAccountTitle(String label) => '移除账号 $label？';
   @override
@@ -922,7 +996,6 @@ class ZhStrings extends DeckStrings {
   @override
   String get noLicenseText => '这个组件没有随包附带许可文本。';
   @override
-  String get settingsNoAccounts => '还没有账号，先添加一个才能同步看板。';
 
   @override
   String get viewLabel => '视图';

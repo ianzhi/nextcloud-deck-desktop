@@ -3,13 +3,11 @@
 
 import 'dart:convert';
 import 'dart:io' show HttpDate;
-
 import 'package:dio/dio.dart';
+import 'package:flutter_nc_deck/src/core/app_identity.dart';
+import 'package:flutter_nc_deck/src/core/deck_client.dart';
+import 'package:flutter_nc_deck/src/i18n/deck_strings.dart';
 import 'package:xml/xml.dart';
-
-import '../i18n/deck_strings.dart';
-import 'app_identity.dart';
-import 'deck_client.dart';
 
 /// 网盘里的一个条目（文件夹或文件）。
 ///

@@ -2,12 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'dart:convert';
-
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_nc_deck/src/core/config.dart';
-import 'package:flutter_nc_deck/src/ui/me_view.dart';
+import 'package:flutter_nc_deck/src/ui/pages/me_view.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// 「我的」里的箭头只表示"会进下一级"。弹窗类的格子不该有箭头。

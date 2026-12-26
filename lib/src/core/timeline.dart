@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Ian Zhi
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import 'models.dart';
+import 'package:flutter_nc_deck/src/core/models.dart';
 
 /// 时间线（甘特）里的一条：卡片 + 它所在的列 + 画在哪儿。
 class TimelineBar {

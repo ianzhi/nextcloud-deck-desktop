@@ -2,13 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'dart:convert';
-
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_nc_deck/src/core/config.dart';
 import 'package:flutter_nc_deck/src/i18n/deck_strings.dart';
 import 'package:flutter_nc_deck/src/i18n/strings_scope.dart';
-import 'package:flutter_nc_deck/src/ui/settings_view.dart';
+import 'package:flutter_nc_deck/src/ui/pages/settings_view.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   test('文字大小默认跟随系统，写进配置后能读回来', () {

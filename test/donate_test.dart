@@ -1,10 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Ian Zhi
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import 'package:material_ui/material_ui.dart';
-import 'package:flutter_nc_deck/src/ui/me_view.dart';
+import 'package:flutter_nc_deck/src/ui/pages/me_view.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 赞赏页：一张收款码加上说明，不夹带别的东西。
 void main() {

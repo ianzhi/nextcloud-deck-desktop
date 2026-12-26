@@ -1,16 +1,16 @@
 // SPDX-FileCopyrightText: 2026 Ian Zhi
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_nc_deck/src/core/config.dart';
 import 'package:flutter_nc_deck/src/core/models.dart';
 import 'package:flutter_nc_deck/src/state/providers.dart';
-import 'package:flutter_nc_deck/src/ui/board_menu.dart';
-import 'package:flutter_nc_deck/src/ui/board_view.dart';
-import 'package:flutter_nc_deck/src/ui/sidebar.dart';
-import 'package:flutter_nc_deck/src/ui/timeline_view.dart';
+import 'package:flutter_nc_deck/src/ui/features/board/board_menu.dart';
+import 'package:flutter_nc_deck/src/ui/features/board/sidebar.dart';
+import 'package:flutter_nc_deck/src/ui/features/board/timeline_view.dart';
+import 'package:flutter_nc_deck/src/ui/pages/board_view.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 const _account = DeckAccount(
   id: 'https://a.example.com|bob',
@@ -162,7 +162,6 @@ void main() {
     // 展开态里能看到看板名字。
     expect(find.text('发布计划'), findsOneWidget);
   });
-
 
   testWidgets('侧栏底部的账号与设置在同一行', (tester) async {
     final c = await _container(tester: tester);

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Ian Zhi
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import 'models.dart';
+import 'package:flutter_nc_deck/src/core/models.dart';
 
 /// 评论分页合并：第 1 页（provider 给的，最新的）+ 之后翻出来的更早几页。
 ///

@@ -2,14 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'dart:io';
-
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_nc_deck/src/core/local_store.dart';
 import 'package:flutter_nc_deck/src/state/conflicts.dart';
 import 'package:flutter_nc_deck/src/state/providers.dart';
-import 'package:flutter_nc_deck/src/ui/conflict_dialog.dart';
+import 'package:flutter_nc_deck/src/ui/features/sync/conflict_dialog.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 PendingOp _op() => PendingOp(

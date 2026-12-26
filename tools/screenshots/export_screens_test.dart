@@ -11,13 +11,9 @@
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
-
 import 'package:cupertino_ui/cupertino_ui.dart' show GlobalCupertinoLocalizations;
 import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
-import 'package:material_ui/material_ui.dart';
-import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart' show FontLoader;
 import 'package:flutter_nc_deck/src/core/config.dart';
 import 'package:flutter_nc_deck/src/core/models.dart';
 import 'package:flutter_nc_deck/src/core/my_day.dart';
@@ -27,17 +23,20 @@ import 'package:flutter_nc_deck/src/i18n/deck_strings.dart';
 import 'package:flutter_nc_deck/src/i18n/strings_scope.dart';
 import 'package:flutter_nc_deck/src/state/notification_inbox_state.dart';
 import 'package:flutter_nc_deck/src/state/providers.dart';
-import 'package:flutter_nc_deck/src/ui/board_view.dart';
-import 'package:flutter_nc_deck/src/ui/card_detail.dart';
-import 'package:flutter_nc_deck/src/ui/due_view.dart';
-import 'package:flutter_nc_deck/src/ui/me_view.dart';
-import 'package:flutter_nc_deck/src/ui/mobile_tabs.dart';
-import 'package:flutter_nc_deck/src/ui/my_day_view.dart';
-import 'package:flutter_nc_deck/src/ui/notifications_view.dart';
-import 'package:flutter_nc_deck/src/ui/theme.dart';
-import 'package:flutter_nc_deck/src/ui/timeline_view.dart';
+import 'package:flutter_nc_deck/src/ui/design/theme.dart';
+import 'package:flutter_nc_deck/src/ui/features/board/due_view.dart';
+import 'package:flutter_nc_deck/src/ui/features/board/timeline_view.dart';
+import 'package:flutter_nc_deck/src/ui/features/card/card_detail.dart';
+import 'package:flutter_nc_deck/src/ui/pages/board_view.dart';
+import 'package:flutter_nc_deck/src/ui/pages/me_view.dart';
+import 'package:flutter_nc_deck/src/ui/pages/my_day_view.dart';
+import 'package:flutter_nc_deck/src/ui/pages/notifications_view.dart';
+import 'package:flutter_nc_deck/src/ui/widgets/mobile_tabs.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart' show FontLoader;
+import 'package:material_ui/material_ui.dart';
 
 /// 预置一批通知：`state` 只有子类能碰，所以在这里继承一下，别在容器外面硬塞。
 class _SeededInbox extends NotificationInbox {

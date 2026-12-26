@@ -2,16 +2,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'dart:typed_data';
-
 import 'package:dio/dio.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_nc_deck/src/core/nextcloud_files.dart';
-import 'package:flutter_nc_deck/src/i18n/strings_zh.dart';
 import 'package:flutter_nc_deck/src/i18n/strings_scope.dart';
+import 'package:flutter_nc_deck/src/i18n/strings_zh.dart';
 import 'package:flutter_nc_deck/src/state/providers.dart';
-import 'package:flutter_nc_deck/src/ui/files_picker.dart';
+import 'package:flutter_nc_deck/src/ui/features/card/files_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 服务器真实返回的 multistatus 长这样（带 d: 前缀、目录排在前面、自己也在里面）。
 const _propfind = '''<?xml version="1.0"?>

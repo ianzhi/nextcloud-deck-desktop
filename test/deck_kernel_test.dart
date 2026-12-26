@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'package:app_kernel/app_kernel.dart';
-import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_nc_deck/src/core/config.dart';
 import 'package:flutter_nc_deck/src/core/local_store.dart';
 import 'package:flutter_nc_deck/src/core/secret_store.dart';
 import 'package:flutter_nc_deck/src/di/deck_kernel.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// 应用内核接线：core 层的服务都能从容器拿到，并且可以按类型替换。

@@ -3,8 +3,7 @@
 
 import 'dart:convert';
 import 'dart:io';
-
-import '../i18n/deck_strings.dart';
+import 'package:flutter_nc_deck/src/i18n/deck_strings.dart';
 
 /// 从「沙盒版」搬到「非沙盒版」的一次性数据搬迁。
 ///

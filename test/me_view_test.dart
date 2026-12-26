@@ -1,13 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Ian Zhi
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_nc_deck/src/core/config.dart';
 import 'package:flutter_nc_deck/src/state/providers.dart';
-import 'package:flutter_nc_deck/src/ui/feedback_page.dart';
-import 'package:flutter_nc_deck/src/ui/me_view.dart';
+import 'package:flutter_nc_deck/src/ui/pages/feedback_page.dart';
+import 'package:flutter_nc_deck/src/ui/pages/me_view.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// 「我的」是入口列表：每一项点进去是单独一页。
@@ -46,7 +46,6 @@ void main() {
     expect(find.text('关于'), findsOneWidget);
   });
 
-
   testWidgets('通知属于设置：排在同步之后、外观之前', (tester) async {
     await pumpMe(tester);
 
@@ -77,7 +76,6 @@ void main() {
 
     expect(find.byType(MeAccountsPage), findsOneWidget);
   });
-
 
   testWidgets('外观页有主题色，点一个圆点就写进设置', (tester) async {
     final container = await pumpMe(tester);

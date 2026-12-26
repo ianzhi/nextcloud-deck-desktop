@@ -1,15 +1,14 @@
 // SPDX-FileCopyrightText: 2026 Ian Zhi
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import 'package:flutter/foundation.dart'
-    show LicenseEntry, LicenseEntryWithLineBreaks;
-import 'package:material_ui/material_ui.dart';
-import 'package:flutter_test/flutter_test.dart';
-
 import 'package:flutter_nc_deck/src/core/third_party.dart';
 import 'package:flutter_nc_deck/src/i18n/deck_strings.dart';
 import 'package:flutter_nc_deck/src/i18n/strings_scope.dart';
-import 'package:flutter_nc_deck/src/ui/third_party_page.dart';
+import 'package:flutter_nc_deck/src/ui/pages/third_party_page.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/foundation.dart'
+    show LicenseEntry, LicenseEntryWithLineBreaks;
+import 'package:material_ui/material_ui.dart';
 
 LicenseEntry _entry(List<String> packages, String text) => LicenseEntryWithLineBreaks(packages, text);
 

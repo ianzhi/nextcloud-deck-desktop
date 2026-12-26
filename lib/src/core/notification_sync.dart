@@ -2,12 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'dart:async';
-
+import 'package:flutter_nc_deck/src/core/deck_client.dart';
+import 'package:flutter_nc_deck/src/core/push_socket.dart';
+import 'package:flutter_nc_deck/src/core/server_notifications.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
-
-import 'deck_client.dart';
-import 'push_socket.dart';
-import 'server_notifications.dart';
 
 /// 推送"该去拉一次"的两种来源：长连接，或到点轮询。
 enum NotificationSource { socket, poll }

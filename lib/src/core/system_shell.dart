@@ -2,12 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'dart:io';
-
+import 'package:flutter_nc_deck/src/core/platform.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
-
-import 'platform.dart';
 
 /// 和「系统」打交道的那点事情：应用图标角标、跳到系统的通知设置。
 ///

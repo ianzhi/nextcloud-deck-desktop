@@ -1,14 +1,14 @@
 // SPDX-FileCopyrightText: 2026 Ian Zhi
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_nc_deck/src/core/models.dart';
 import 'package:flutter_nc_deck/src/core/my_day.dart';
 import 'package:flutter_nc_deck/src/state/providers.dart';
 import 'package:flutter_nc_deck/src/ui/design/components.dart';
-import 'package:flutter_nc_deck/src/ui/my_day_view.dart';
+import 'package:flutter_nc_deck/src/ui/pages/my_day_view.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 「我的一天」的卡片标题：手机上要整段换行，不截成一行。
 void main() {

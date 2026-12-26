@@ -1,12 +1,11 @@
 // SPDX-FileCopyrightText: 2026 Ian Zhi
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import 'package:flutter/widgets.dart';
+import 'package:flutter_nc_deck/src/core/config.dart';
+import 'package:flutter_nc_deck/src/i18n/deck_strings.dart';
+import 'package:flutter_nc_deck/src/state/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-
-import '../core/config.dart';
-import '../state/providers.dart';
-import 'deck_strings.dart';
+import 'package:flutter/widgets.dart';
 
 /// 当前界面语言：设置里的偏好优先，没设过或设成「跟随系统」时看系统语言。
 ///

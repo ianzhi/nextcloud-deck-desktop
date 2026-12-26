@@ -13,7 +13,6 @@
 // 数据全部来自本地：pubspec.lock 定版本、pub 缓存里的 pubspec.yaml 提供
 // 仓库地址、LICENSE 文件用来认协议。不联网，所以谁都能跑、结果可复现。
 import 'dart:io';
-
 import 'package:yaml/yaml.dart';
 
 void main(List<String> args) {

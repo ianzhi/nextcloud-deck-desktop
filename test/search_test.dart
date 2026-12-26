@@ -2,15 +2,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'dart:io';
-
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_nc_deck/src/core/local_store.dart';
 import 'package:flutter_nc_deck/src/core/models.dart';
 import 'package:flutter_nc_deck/src/state/providers.dart';
-import 'package:flutter_nc_deck/src/ui/search_sheet.dart';
-import 'package:flutter_nc_deck/src/ui/sidebar.dart';
+import 'package:flutter_nc_deck/src/ui/features/board/sidebar.dart';
+import 'package:flutter_nc_deck/src/ui/features/search/search_sheet.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 const _board = DeckBoard(
   id: 2,

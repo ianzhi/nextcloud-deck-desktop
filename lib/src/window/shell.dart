@@ -4,17 +4,15 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter_nc_deck/src/core/app_identity.dart';
+import 'package:flutter_nc_deck/src/core/platform.dart';
+import 'package:flutter_nc_deck/src/i18n/deck_strings.dart';
+import 'package:flutter_nc_deck/src/state/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tray_manager/tray_manager.dart';
 import 'package:window_manager/window_manager.dart';
-
-import '../core/app_identity.dart';
-import '../core/platform.dart';
-import '../i18n/deck_strings.dart';
-import '../state/providers.dart';
 
 /// 首次打开时的默认窗口尺寸；之后以用户自己拖出来的为准。
 const Size kWindowSize = Size(1180, 760);
@@ -44,6 +42,8 @@ class ShellController {
 
   bool _ready = false;
   bool _quitting = false;
+  /// 上次给原生窗口刷过的亮暗，用来避免每帧都去写一遍。
+  bool? _appliedDark;
   Timer? _boundsTimer;
 
   Future<void> setup() async {
@@ -118,7 +118,6 @@ class ShellController {
     window.isResizable = true;
     window.isMovable = true;
     window.hasShadow = true;
-    window.backgroundColor = const Color(0xFF17171B).toNative();
     if (saved != null) {
       window.bounds = saved.toNative();
     } else {
@@ -128,6 +127,26 @@ class ShellController {
     window.show();
     window.focus();
     _ready = true;
+  }
+
+  /// 原生窗口底色 / 标题栏颜色跟着应用主题走。
+  ///
+  /// 不跟的话浅色主题下窗口还是深色底，切换主题、拖动缩放边缘时都会闪一下
+  /// 黑边。主题（含跟随系统亮暗）变化后要再调一次。
+  void applyTheme({required bool dark, required Color background}) {
+    if (!isDesktopPlatform) return;
+    final window = _window;
+    if (window == null || _appliedDark == dark) return;
+    _appliedDark = dark;
+    window.backgroundColor = background.toNative();
+    if (Platform.isWindows) {
+      // Windows 11 的标题栏是自绘的，默认跟系统主题走；用户把应用强制成
+      // 亮/暗时这里跟内容保持一致，不然会出现白标题栏配黑内容。
+      window.setTitleBarColors(
+        background.toNative(),
+        (dark ? const Color(0xFFEDEDF2) : const Color(0xFF1B1B1F)).toNative(),
+      );
+    }
   }
 
   Future<void> _setupTray() async {

@@ -9,8 +9,7 @@
 library;
 
 import 'dart:io';
-
-import '../i18n/deck_strings.dart';
+import 'package:flutter_nc_deck/src/i18n/deck_strings.dart';
 
 /// 产品名。macOS 的 CFBundleName / CFBundleDisplayName 也是这个。
 const String appName = 'Deck Desktop';

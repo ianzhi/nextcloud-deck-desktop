@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Ian Zhi
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import '../core/app_identity.dart';
-import 'deck_strings.dart';
+import 'package:flutter_nc_deck/src/core/app_identity.dart';
+import 'package:flutter_nc_deck/src/i18n/deck_strings.dart';
 
 /// English copy. Missing things fall back to English by convention,
 /// so this file is the reference implementation.
@@ -260,11 +260,49 @@ class EnStrings extends DeckStrings {
   @override
   String get viewTimeline => 'Timeline';
   @override
+  String get filter => 'Filter';
   String get filterLabels => 'Labels';
   @override
   String get filterAssignees => 'Assignees';
   @override
   String get filterClear => 'Clear filters';
+  @override
+  String get filterTitle => 'Filter cards';
+  @override
+  String get filterClearAll => 'Clear all';
+  @override
+  String get filterDue => 'Due';
+  @override
+  String get filterDueAny => 'Any';
+  @override
+  String get filterDueOverdue => 'Overdue';
+  @override
+  String get filterDueToday => 'Today';
+  @override
+  String get filterDueThisWeek => 'This week';
+  @override
+  String get filterDueNone => 'No date';
+  @override
+  String get filterAssigneeMe => 'Me';
+  @override
+  String get filterAssigneeNone => 'Unassigned';
+  @override
+  String get filterAssigneeOthers => 'Others';
+  @override
+  String get filterOther => 'Other';
+  @override
+  String get filterHideCompleted => 'Hide completed';
+  @override
+  String get filterUnreadOnly => 'Only unread comments';
+  @override
+  String get filterCollapse => 'Done';
+  @override
+  String get filterEmptyColumn => 'Filtered out of this column';
+  @override
+  String filterMatch(int hit, int total) => 'Matching $hit / $total cards';
+  @override
+  String filterShowing(int hit, int total) => 'Showing $hit / $total';
+
   @override
   String get dueOverdue => 'Overdue';
   @override
@@ -566,6 +604,8 @@ class EnStrings extends DeckStrings {
   String get back => 'Back';
   @override
   String get addAccount => 'Add account';
+  String get addAccountDetail =>
+      'Connect another Nextcloud server. Switch between accounts from the sidebar account menu.';
   @override
   String get newAccount => 'New account';
   @override
@@ -621,6 +661,41 @@ class EnStrings extends DeckStrings {
   @override
   String get textSizeHint =>
       'Follows the system text size by default; pick a step here to override it.';
+  @override
+  String get contentWidthSection => 'Content width';
+
+  @override
+  String get settingsGroupAppearance => 'Theme and color';
+
+  @override
+  String get settingsGroupLanguage => 'Interface language';
+
+  @override
+
+  @override
+  String get settingsGroupSync => 'Local first, sync when online';
+
+  @override
+  String get settingsGroupFeedback => 'Straight to the developer';
+
+  @override
+  String get settingsGroupNotifications => 'Reminders and push';
+
+  @override
+  String get settingsRowTheme => 'Theme';
+
+  @override
+  String get settingsContentWidthRowHint => 'Row width of list pages (notifications, trash, my day)';
+
+  @override
+  String get settingsRowLanguage => 'Language';
+  @override
+  String get contentWidthHint =>
+      'How wide list pages (notifications, board trash, my day) lay out. A fixed width is easier to read; full width fits more per row.';
+  @override
+  String get contentWidthFixed => 'Fixed';
+  @override
+  String get contentWidthFull => 'Full';
   @override
   String removeAccountTitle(String label) => 'Remove account $label?';
   @override
@@ -1025,7 +1100,6 @@ class EnStrings extends DeckStrings {
   @override
   String get noLicenseText => 'This package ships no license text.';
   @override
-  String get settingsNoAccounts => 'No account yet — add one to start syncing.';
 
   @override
   String get viewLabel => 'View';

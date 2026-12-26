@@ -4,14 +4,11 @@
 import 'dart:convert';
 import 'dart:ffi' show Abi;
 import 'dart:io';
-
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
-
-import '../i18n/deck_strings.dart';
+import 'package:flutter_nc_deck/src/core/app_identity.dart';
+import 'package:flutter_nc_deck/src/i18n/deck_strings.dart';
 import 'package:path_provider/path_provider.dart';
-
-import 'app_identity.dart';
 
 /// 自动更新：读 GitHub Release → 下载 dmg → 校验 → 换包 → 重启。
 ///

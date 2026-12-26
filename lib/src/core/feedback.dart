@@ -10,8 +10,7 @@
 library;
 
 import 'dart:io';
-
-import 'app_identity.dart';
+import 'package:flutter_nc_deck/src/core/app_identity.dart';
 
 /// 已有反馈列表：按 label 过滤，用户提之前可以先看看有没有重复。
 Uri feedbackIssuesUri() => Uri.https(

@@ -1,10 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Ian Zhi
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'package:flutter_nc_deck/src/core/config.dart';
+import 'package:flutter_nc_deck/src/i18n/strings_scope.dart';
+import 'package:flutter_nc_deck/src/state/providers.dart';
+import 'package:flutter_nc_deck/src/ui/design/theme.dart';
+import 'package:flutter_nc_deck/src/ui/design/tokens.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-
-import '../theme.dart';
-import 'tokens.dart';
 
 export 'tokens.dart';
 
@@ -13,6 +16,50 @@ export 'tokens.dart';
 /// 视图里不再直接写 `BoxDecoration(surface + border + radius)` 和
 /// `InputDecoration(...)`——这类组合以前在 5 个文件里重复了 20 多次，
 /// 想统一改一处边际就得全改。现在都收敛到这里。
+
+/// 宽屏限宽容器：可用宽度超过上限时把内容夹到上限并居中。
+///
+/// 桌面上窗口可能 1400 宽，列表行被拉成一整条会非常难读（眼睛从左边扫到
+/// 最右边才找到尾部的日期）。所以列表页和它的页头统一套这层限宽，超出的
+/// 宽度变成左右留白；手机上宽度本来就不足上限，原样返回。
+///
+/// 上限来自设置里的「内容宽度」：定宽 = [defaultMax] 居中，全宽 = 不夹。
+/// 这样列表页自己不用关心设置项存在与否，改设置后所有列表页一起重排。
+///
+/// 注意：这里用父级给的约束（也就是主区实际可用宽度），不要用
+/// `MediaQuery.sizeOf`——那个是整窗宽度，含侧栏，会让居中的位置整体偏右。
+class DeckPageWidth extends ConsumerWidget {
+  const DeckPageWidth({super.key, required this.child, this.maxWidth});
+
+  /// 定宽模式下正文的最大宽度。行再宽，目光横跳距离就受不了了。
+  static const double defaultMax = 760;
+
+  final Widget child;
+
+  /// 显式指定上限（不受设置影响）；null 表示按设置走。
+  final double? maxWidth;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final limit = maxWidth ??
+        (ref.watch(settingsProvider).valueOrNull?.contentWidth ==
+                DeckContentWidth.full
+            ? null
+            : defaultMax);
+    if (limit == null) return child;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth <= limit) return child;
+        // 只夹宽度，不碰高度：页头（Row）要按自身高度排版，
+        // 列表则从父级拿到有界高度、自己撑满。
+        return Align(
+          alignment: Alignment.topCenter,
+          child: SizedBox(width: limit, child: child),
+        );
+      },
+    );
+  }
+}
 
 /// 一块表面：卡片、面板、设置项容器。
 class DeckSurface extends StatelessWidget {
@@ -53,7 +100,9 @@ class DeckSurface extends StatelessWidget {
             ? DeckPalette.accent.withValues(alpha: 0.10)
             : DeckPalette.surface);
     final stroke = borderColor ??
-        (highlight ? DeckPalette.accent.withValues(alpha: 0.45) : DeckPalette.border);
+        (highlight
+            ? DeckPalette.accent.withValues(alpha: 0.45)
+            : DeckPalette.border);
     final content = Container(
       width: width,
       margin: margin,
@@ -163,7 +212,8 @@ class DeckField extends StatelessWidget {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: DeckRadius.mdAll,
-          borderSide: BorderSide(color: DeckPalette.accent.withValues(alpha: 0.6)),
+          borderSide:
+              BorderSide(color: DeckPalette.accent.withValues(alpha: 0.6)),
         ),
         disabledBorder: OutlineInputBorder(
           borderRadius: DeckRadius.mdAll,
@@ -204,11 +254,14 @@ class DeckButton extends StatelessWidget {
     final enabled = onTap != null && !busy;
     final fontSize = dense ? DeckType.caption : DeckType.label;
     final padding = dense
-        ? const EdgeInsets.symmetric(horizontal: 12, vertical: 0)
-        : const EdgeInsets.symmetric(horizontal: 16, vertical: 12);
-    final minSize = Size(expand ? double.infinity : 0, dense ? 30 : 40);
+        ? const EdgeInsets.symmetric(horizontal: DeckSpace.lg, vertical: 0)
+        : const EdgeInsets.symmetric(horizontal: DeckSpace.xxl, vertical: 10);
+    final minSize = Size(
+      expand ? double.infinity : 0,
+      dense ? DeckSize.buttonDense : DeckSize.button,
+    );
     final shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(DeckType.buttonRadius),
+      borderRadius: BorderRadius.circular(DeckRadius.button),
     );
     final textStyle =
         TextStyle(fontSize: fontSize, fontWeight: FontWeight.w600);
@@ -237,7 +290,7 @@ class DeckButton extends StatelessWidget {
             ],
           );
 
-    return switch (kind) {
+    final button = switch (kind) {
       DeckButtonKind.primary => FilledButton(
           onPressed: enabled ? onTap : null,
           style: FilledButton.styleFrom(
@@ -256,6 +309,9 @@ class DeckButton extends StatelessWidget {
           onPressed: enabled ? onTap : null,
           style: OutlinedButton.styleFrom(
             foregroundColor: DeckPalette.text,
+            // 次要操作用「浅底 + 描边」，跟 design 里的 .btn 一致；
+            // 只描边不填底时，压在卡片上会看不出是可点的按钮。
+            backgroundColor: DeckPalette.surfaceHi,
             side: BorderSide(color: DeckPalette.border),
             padding: padding,
             minimumSize: minSize,
@@ -278,6 +334,8 @@ class DeckButton extends StatelessWidget {
           child: child,
         ),
     };
+    // 桌面上可点的东西都要换成手型指针，Material 按钮默认是箭头。
+    return MouseRegion(cursor: DeckCursor.click, child: button);
   }
 }
 
@@ -438,9 +496,658 @@ class DeckDivider extends StatelessWidget {
     return Column(
       children: [
         SizedBox(height: gap / 2),
-        Divider(color: DeckPalette.border, height: 1),
+        const DeckHairline(),
         SizedBox(height: gap / 2),
       ],
+    );
+  }
+}
+
+/// 设置页的一组：组名 + 一句灰色说明（同行右边），下面一张卡片装若干行。
+///
+/// 这是设计稿 04 帧的结构：分组说明只占一行，不再单开一段描述——
+/// 原来「组名 → 两行说明 → 控件」的写法，一屏只能放三组。
+class DeckGroup extends StatelessWidget {
+  const DeckGroup({
+    super.key,
+    required this.label,
+    this.hint,
+    this.trailing,
+    this.children = const [],
+    this.top = 20,
+  });
+
+  final String label;
+
+  /// 组名右边的一句说明，用来说明这一组管什么，不是每个选项的解释。
+  final String? hint;
+  final Widget? trailing;
+  final List<Widget> children;
+  final double top;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: EdgeInsets.only(top: top, bottom: DeckSpace.sm),
+          child: Row(
+            children: [
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: DeckType.title,
+                  fontWeight: FontWeight.w700,
+                  color: DeckPalette.text,
+                ),
+              ),
+              if (hint != null) ...[
+                const SizedBox(width: DeckSpace.sm),
+                Expanded(
+                  child: Text(
+                    hint!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: DeckType.caption,
+                      color: DeckPalette.faint,
+                    ),
+                  ),
+                ),
+              ] else
+                const Spacer(),
+              if (trailing != null) trailing!,
+            ],
+          ),
+        ),
+        Container(
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            color: DeckPalette.surface,
+            borderRadius: DeckRadius.lgAll,
+            border: Border.all(color: DeckPalette.border),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var i = 0; i < children.length; i++) ...[
+                if (i > 0) const DeckHairline(),
+                children[i],
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// 设置页的一行：图标 → 标题（可带一行小字）→ 右侧摘要 → 箭头。
+///
+/// 整行可点（右侧摘要跟着一起点），比只让小箭头可点宽得多。
+class DeckRow extends StatelessWidget {
+  const DeckRow({
+    super.key,
+    this.icon,
+    required this.title,
+    this.hint,
+    this.trailing,
+    this.chevron = false,
+    this.onTap,
+    this.minHeight = 48,
+    this.padding = const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+  });
+
+  final IconData? icon;
+  final String title;
+  final String? hint;
+  final Widget? trailing;
+  final bool chevron;
+  final VoidCallback? onTap;
+  final double minHeight;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final content = Container(
+      constraints: BoxConstraints(minHeight: minHeight),
+      padding: padding,
+      child: Row(
+        children: [
+          if (icon != null) ...[
+            SizedBox(
+              width: 18,
+              child: Center(
+                child: Icon(icon, size: 16, color: DeckPalette.sub),
+              ),
+            ),
+            const SizedBox(width: DeckSpace.md),
+          ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: DeckType.label,
+                    fontWeight: FontWeight.w500,
+                    color: DeckPalette.text,
+                  ),
+                ),
+                if (hint != null)
+                  Text(
+                    hint!,
+                    style: TextStyle(
+                      fontSize: DeckType.caption,
+                      color: DeckPalette.faint,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          if (trailing != null) ...[
+            const SizedBox(width: DeckSpace.sm),
+            trailing!,
+          ],
+          if (chevron) ...[
+            const SizedBox(width: DeckSpace.xs),
+            Icon(Icons.chevron_right, size: 16, color: DeckPalette.faint),
+          ],
+        ],
+      ),
+    );
+    if (onTap == null) return content;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: content,
+      ),
+    );
+  }
+}
+
+/// 一条分割线（横线 / 竖线）。
+///
+/// 全站只允许用这一个东西画分隔线：线宽是 [DeckStroke.hairline]，颜色是
+/// [DeckPalette.divider]。以前 `Container(height: 1, color: ...)` 里
+/// 颜色一会儿 border、一会儿 border 加 0.55 透明度，同一屏能出现三种深浅。
+class DeckHairline extends StatelessWidget {
+  const DeckHairline({
+    super.key,
+    this.indent = 0,
+    this.vertical = false,
+    this.extent,
+    this.color,
+  });
+
+  /// 横线的左缩进 / 竖线的上下缩进。
+  final double indent;
+
+  /// true 画竖线（工具栏里分组用）。
+  final bool vertical;
+
+  /// 竖线高度，默认 [DeckStroke.vlineHeight]。
+  final double? extent;
+
+  /// 线的颜色，默认 [DeckPalette.divider]。页头的底边用 `border`，
+  /// 那条线要把「页头」和「内容」切成两块，比行间分割线实一档。
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    if (vertical) {
+      return Container(
+        width: DeckStroke.hairline,
+        height: extent ?? DeckStroke.vlineHeight,
+        margin: EdgeInsets.symmetric(horizontal: indent),
+        color: color ?? DeckPalette.divider,
+      );
+    }
+    return Container(
+      height: DeckStroke.hairline,
+      margin: EdgeInsets.only(left: indent),
+      color: color ?? DeckPalette.divider,
+    );
+  }
+}
+
+/// 分段控件的三档尺码。
+enum DeckSegSize {
+  /// 行内：设置页某一行右侧、通知角标样式。
+  mini,
+
+  /// 紧凑：工具栏（视图切换）、筛选面板。
+  compact,
+
+  /// 常规：表单里独占一行的整宽分段。
+  regular,
+}
+
+/// 选中态两种画法。
+enum DeckSegTone {
+  /// 浮起：选中格是 surface 底 + 一像素阴影，像 macOS 的分段控件。工具栏用。
+  raised,
+
+  /// 强调：选中格是 accent 淡底 + accent 描边。表单里的选择用。
+  accent,
+}
+
+/// 分段控件（切换卡）：一组互斥选项，轨道上只有一格亮。
+///
+/// 之前全站有五套手写的：视图切换、筛选面板的到期、设置页行内、通知角标、
+/// 我的页整宽分段——高度 20/22/24/26/28 五种，选中态有的 accent 淡底、
+/// 有的 surface 浮起，相邻两页看着像两个产品。现在只有这一个实现，
+/// 尺码与色调由 [DeckSegSize] / [DeckSegTone] 决定。
+class DeckSegmented<T> extends StatelessWidget {
+  const DeckSegmented({
+    super.key,
+    required this.values,
+    required this.value,
+    required this.labelOf,
+    required this.onChanged,
+    this.iconOf,
+    this.size = DeckSegSize.mini,
+    this.tone = DeckSegTone.raised,
+    this.fill = false,
+  });
+
+  final List<T> values;
+  final T value;
+  final String Function(BuildContext, T) labelOf;
+  final ValueChanged<T> onChanged;
+
+  /// 每格前面要不要图标。
+  final IconData? Function(T)? iconOf;
+
+  final DeckSegSize size;
+  final DeckSegTone tone;
+
+  /// 平分整行宽度（表单里的整宽分段）；false 时按内容收窄。
+  final bool fill;
+
+  @override
+  Widget build(BuildContext context) {
+    final height = switch (size) {
+      DeckSegSize.mini => DeckSize.segMini,
+      DeckSegSize.compact => DeckSize.segCompact,
+      DeckSegSize.regular => DeckSize.segRegular,
+    };
+    final fontSize =
+        size == DeckSegSize.regular ? DeckType.body : DeckType.caption;
+    final padH = switch (size) {
+      DeckSegSize.mini => 9.0,
+      DeckSegSize.compact => 10.0,
+      DeckSegSize.regular => 12.0,
+    };
+    final trackRadius =
+        size == DeckSegSize.mini ? DeckRadius.smAll : DeckRadius.mdAll;
+    final itemRadius =
+        size == DeckSegSize.mini ? DeckRadius.xsAll : DeckRadius.smAll;
+
+    Widget cell(T option) {
+      final selected = option == value;
+      final fg = selected ? DeckPalette.text : DeckPalette.sub;
+      final icon = iconOf?.call(option);
+      final box = AnimatedContainer(
+        duration: DeckDuration.fast,
+        height: height,
+        padding: EdgeInsets.symmetric(horizontal: padH),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: !selected
+              ? Colors.transparent
+              : tone == DeckSegTone.raised
+                  ? DeckPalette.surface
+                  : DeckPalette.accent.withValues(alpha: 0.14),
+          borderRadius: itemRadius,
+          border: Border.all(
+            color: selected && tone == DeckSegTone.accent
+                ? DeckPalette.accent.withValues(alpha: 0.42)
+                : Colors.transparent,
+          ),
+          boxShadow: selected && tone == DeckSegTone.raised
+              ? [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.10),
+                    blurRadius: 2,
+                    offset: const Offset(0, 1),
+                  ),
+                ]
+              : null,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            if (icon != null) ...[
+              Icon(
+                icon,
+                size: size == DeckSegSize.mini ? 12 : 13,
+                color: selected && tone == DeckSegTone.accent
+                    ? DeckPalette.accent
+                    : fg,
+              ),
+              const SizedBox(width: 5),
+            ],
+            Text(
+              labelOf(context, option),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: fontSize,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                color: fg,
+              ),
+            ),
+          ],
+        ),
+      );
+      return MouseRegion(
+        cursor: DeckCursor.click,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => onChanged(option),
+          child: box,
+        ),
+      );
+    }
+
+    final cells = <Widget>[
+      for (var i = 0; i < values.length; i++) ...[
+        if (i > 0) const SizedBox(width: DeckSpace.xxs),
+        if (fill) Expanded(child: cell(values[i])) else cell(values[i]),
+      ],
+    ];
+
+    return Container(
+      padding: const EdgeInsets.all(2),
+      decoration: BoxDecoration(
+        color: DeckPalette.surfaceHi,
+        borderRadius: trackRadius,
+        border: Border.all(color: DeckPalette.border),
+      ),
+      child: Row(
+        mainAxisSize: fill ? MainAxisSize.max : MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: cells,
+      ),
+    );
+  }
+}
+
+/// 虚线圆角框：看板列底的「添加卡片」用。
+///
+/// Flutter 没有现成的虚线描边，`BorderStyle.none` 只能画实线。这里自己画：
+/// 虚线表达「这里可以生成内容」，实线会被当成一块已有容器。
+class DeckDashedBox extends StatelessWidget {
+  const DeckDashedBox({
+    super.key,
+    required this.child,
+    this.height,
+    this.radius = DeckRadius.md,
+    this.onTap,
+    this.padding = const EdgeInsets.symmetric(horizontal: DeckSpace.lg),
+    this.color,
+  });
+
+  final Widget child;
+  final double? height;
+  final double radius;
+  final VoidCallback? onTap;
+  final EdgeInsetsGeometry padding;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final stroke = color ?? DeckPalette.border;
+    final box = CustomPaint(
+      painter: _DashedBorderPainter(color: stroke, radius: radius),
+      child: SizedBox(
+        height: height,
+        child: Padding(
+          padding: padding,
+          child: Align(alignment: Alignment.centerLeft, child: child),
+        ),
+      ),
+    );
+    if (onTap == null) return box;
+    return MouseRegion(
+      cursor: DeckCursor.click,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: box,
+      ),
+    );
+  }
+}
+
+class _DashedBorderPainter extends CustomPainter {
+  _DashedBorderPainter({required this.color, required this.radius});
+
+  final Color color;
+  final double radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = DeckStroke.outline
+      ..style = PaintingStyle.stroke;
+    final rrect = RRect.fromRectAndRadius(
+      Offset.zero & size,
+      Radius.circular(radius),
+    );
+    // 沿路径按 [dash] 画 [gap] 留空：圆角处也能连续，不会在拐角断开。
+    const dash = 4.0;
+    const gap = 3.0;
+    final path = Path()..addRRect(rrect);
+    for (final metric in path.computeMetrics()) {
+      var distance = 0.0;
+      while (distance < metric.length) {
+        canvas.drawPath(
+          metric.extractPath(distance, distance + dash),
+          paint,
+        );
+        distance += dash + gap;
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedBorderPainter old) =>
+      old.color != color || old.radius != radius;
+}
+
+/// 二级面板的页头：一条「返回 ← 标题 / 副标题」的横带 + 一条分割线。
+///
+/// 桌面端进二级页不整页顶掉侧栏，也不弹一个盖住内容的对话框：右栏换内容，
+/// 页头给一条明确的返回。移动端另有系统返回手势，所以那边不用它。
+class DeckPaneHeader extends StatelessWidget {
+  const DeckPaneHeader({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.onBack,
+    this.trailing,
+    this.padding = const EdgeInsets.only(bottom: DeckSpace.lg),
+  });
+
+  final String title;
+  final String? subtitle;
+  final VoidCallback? onBack;
+  final Widget? trailing;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final sub = subtitle;
+    return Padding(
+      padding: padding,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              if (onBack != null) ...[
+                // 自带一个 24 的图标按钮：design 层的组件不该反过来依赖 widgets.dart。
+                Tooltip(
+                  message: context.s.back,
+                  child: MouseRegion(
+                    cursor: DeckCursor.click,
+                    child: InkWell(
+                      onTap: onBack,
+                      borderRadius: DeckRadius.smAll,
+                      child: SizedBox(
+                        width: DeckSize.iconBtnTight,
+                        height: DeckSize.iconBtnTight,
+                        child: Icon(Icons.arrow_back,
+                            size: 16, color: DeckPalette.sub),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: DeckSpace.xs),
+              ],
+              Flexible(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: DeckType.headline,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.1,
+                    color: DeckPalette.text,
+                  ),
+                ),
+              ),
+              if (sub != null) ...[
+                const SizedBox(width: DeckSpace.md),
+                Expanded(
+                  child: Text(
+                    sub,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: DeckType.caption,
+                      color: DeckPalette.faint,
+                    ),
+                  ),
+                ),
+              ] else
+                const Spacer(),
+              if (trailing != null) trailing!,
+            ],
+          ),
+          const SizedBox(height: DeckSpace.md),
+          DeckHairline(color: DeckPalette.border),
+        ],
+      ),
+    );
+  }
+}
+
+/// 右侧内容区的一级页头（设计稿 01 帧的 `.head`）。
+///
+/// 看板、我的一天、通知、回收站共用这一个：
+/// 56 高、不铺底色（跟页面同底）、标题 15 w700 和它下面一行 10 号说明组成
+/// 两行标题块，右侧整组动作贴右，底下一条 `border` 分割线。
+///
+/// 以前这四页各写一套（13 号和 15 号两种字号、有没有图标各一套、看板那套还
+/// 多铺了一层 surface 底），切页时页头会跳一下、底色也会闪。
+class DeckPageHeader extends StatelessWidget {
+  const DeckPageHeader({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.leading,
+    this.actions = const [],
+    this.padding = const EdgeInsets.fromLTRB(DeckSpace.section, 0, 18, 0),
+    this.showBorder = true,
+    this.height = DeckSize.boardHeader,
+  });
+
+  final String title;
+
+  /// 标题下面那一行说明（看板是「5 列 · 21 张卡片」，别的页可以不传）。
+  final String? subtitle;
+
+  /// 标题前面的东西：看板是 10 的看板色点，列表页是 16 的 accent 图标。
+  final Widget? leading;
+
+  /// 右侧动作，整组贴右、彼此间距 6。
+  final List<Widget> actions;
+
+  final EdgeInsetsGeometry padding;
+
+  /// 底下的分割线：宽度受 `DeckPageWidth` 限制时由外层自己画，这里关掉。
+  final bool showBorder;
+
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final sub = subtitle;
+    return SizedBox(
+      height: height,
+      child: Column(
+        children: [
+          Expanded(
+            child: Padding(
+              padding: padding,
+              child: Row(
+                children: [
+                  if (leading != null) ...[
+                    leading!,
+                    const SizedBox(width: DeckSpace.xl),
+                  ],
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: DeckType.title,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.1,
+                            color: DeckPalette.text,
+                          ),
+                        ),
+                        if (sub != null)
+                          Text(
+                            sub,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: DeckType.micro,
+                              color: DeckPalette.faint,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  for (final action in actions) ...[
+                    const SizedBox(width: DeckSpace.sm),
+                    action,
+                  ],
+                ],
+              ),
+            ),
+          ),
+          if (showBorder) DeckHairline(color: DeckPalette.border),
+        ],
+      ),
     );
   }
 }

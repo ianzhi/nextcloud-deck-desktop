@@ -2,13 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'dart:async';
-
+import 'package:flutter_nc_deck/src/core/deck_client.dart';
+import 'package:flutter_nc_deck/src/core/login_flow.dart';
+import 'package:flutter_nc_deck/src/i18n/deck_strings.dart';
 import 'package:flutter/widgets.dart';
 import 'package:url_launcher/url_launcher.dart';
-
-import '../core/deck_client.dart';
-import '../core/login_flow.dart';
-import '../i18n/deck_strings.dart';
 
 /// 登录流程的状态机，两个界面各自渲染不同的样子：
 /// 首次启动是整页的欢迎/登录页，设置页里是紧凑的「添加账号」区块。

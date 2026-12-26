@@ -59,6 +59,80 @@ class DeckSpace {
   /// 页面左右留白。
   static const EdgeInsets page =
       EdgeInsets.symmetric(horizontal: 36, vertical: 26);
+
+  /// 列表页骨架：单层 16 内边距，上方留一点让第一组标题不贴边，
+  /// 底部多留传给滚动条。（我的一天 / 通知 / 回收站 / 账号 / 设置子页）
+  static const EdgeInsets listPage = EdgeInsets.fromLTRB(16, 12, 16, 24);
+
+  /// 详情型面板骨架：底部比列表多留一点，最后一组控件不贴着边。
+  static const EdgeInsets panelPage = EdgeInsets.fromLTRB(16, 12, 16, 26);
+
+  /// 页面内的区块头（标题 + 计数 + 右侧操作都在这一层）。
+  ///
+  /// 左 16 与列表内容对齐，上 16 与上一块拉开，下 4 让标题贴近自己的内容。
+  static const EdgeInsets sectionHeader = EdgeInsets.fromLTRB(16, 16, 16, 4);
+
+  /// 面板里的一行：行首 12、行尾 8（给尾部的图标留位置）。
+  static const EdgeInsets row = EdgeInsets.fromLTRB(12, 10, 8, 10);
+}
+
+/// 控件尺寸：桌面外壳的固定骨架尺寸。
+///
+/// 这些数字以前散在 sidebar / board_view 里各写一遍（搜索框 32、导航行 34、
+/// 图标按钮 28……），改一次要满仓库搜。现在统一在这里，设计稿里的每一块
+/// 都能对上一个令牌。
+class DeckSize {
+  const DeckSize._();
+
+  /// 系统标题栏高度。原生绘制，这里只是让设计稿和文档有同一个数。
+  static const double titleBar = 32;
+
+  /// 侧栏展开宽度。
+  static const double sidebar = 236;
+
+  /// 侧栏收起后的图标条宽度。
+  static const double sidebarRail = 56;
+
+  /// 品牌行标识块边长。
+  static const double brandMark = 20;
+
+  /// 侧栏搜索框高度。
+  static const double search = 32;
+
+  /// 跨看板导航行（我的一天 / 通知 / 看板回收站）高度。
+  static const double navRow = 34;
+
+  /// 看板行高度。
+  static const double listRow = 32;
+
+  /// 图标按钮的两种尺寸：紧凑（侧栏小开关 24）、常规（28）。
+  static const double iconBtnTight = 24;
+  static const double iconBtn = 28;
+
+  /// 面板开关（侧栏收起/展开）按钮边长。
+  static const double panelToggle = 24;
+
+  /// 看板列宽（桌面）。278 是设计稿量出来的：一行卡片标题大约 15 个汉字。
+  static const double boardColumn = 278;
+
+  /// 看板头部高度：和系统标题栏一样是一条 56 的横带。
+  static const double boardHeader = 56;
+
+  /// 列头色点。
+  static const double boardDot = 8;
+
+  /// 分段控件三档高度：行内 / 工具栏与面板 / 表单整宽。
+  static const double segMini = 20;
+  static const double segCompact = 26;
+  static const double segRegular = 32;
+
+  /// 按钮两档高度：紧凑（行尾、工具栏）/ 常规（表单主按钮）。
+  static const double buttonDense = 28;
+  static const double button = 36;
+
+  /// 图标按钮的内边距：桌面 5（热区 26–28），触屏 8。
+  static const double iconBtnPadDesktop = 5;
+  static const double iconBtnPadTouch = 8;
 }
 
 /// 圆角：只有四档，够用且看得出层级。
@@ -80,11 +154,32 @@ class DeckRadius {
   /// 大块容器（登录页图标底座）。
   static const double xl = 20;
 
+  /// 按钮圆角。跟卡片同一档，不让按钮比它所在的卡片更圆。
+  static const double button = md;
+
   static BorderRadius get xsAll => BorderRadius.circular(xs);
   static BorderRadius get smAll => BorderRadius.circular(sm);
   static BorderRadius get mdAll => BorderRadius.circular(md);
   static BorderRadius get lgAll => BorderRadius.circular(lg);
   static BorderRadius get xlAll => BorderRadius.circular(xl);
+}
+
+/// 线宽：全站只有两种——分割线和描边。
+///
+/// 以前各处写 `height: 1` / `Divider(height: 1, thickness: 1)`，颜色还各挑
+/// `border` 或 `border.withValues(alpha: 0.55)`，于是同一屏里出现三种深浅的
+/// 分隔线。现在线宽只在这里定，颜色只走 [DeckPalette.divider]。
+class DeckStroke {
+  const DeckStroke._();
+
+  /// 分割线：一条 1px 的细线。
+  static const double hairline = 1;
+
+  /// 控件描边：卡片、分段轨道、输入框。
+  static const double outline = 1;
+
+  /// 竖直分隔（工具栏里分组用）的高度。
+  static const double vlineHeight = 20;
 }
 
 /// 阴影：只在浮起的东西上用（拖拽中的卡片、对话框）。

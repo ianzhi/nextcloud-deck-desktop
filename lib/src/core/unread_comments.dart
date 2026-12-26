@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Ian Zhi
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import 'models.dart';
+import 'package:flutter_nc_deck/src/core/models.dart';
 
 /// 一张「有我没读的评论」的卡。
 class UnreadCommentHit {

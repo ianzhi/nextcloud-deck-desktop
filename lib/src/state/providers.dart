@@ -3,29 +3,27 @@
 
 import 'dart:async';
 import 'dart:io';
-
 import 'package:app_kernel/app_kernel.dart';
+import 'package:flutter_nc_deck/src/core/board_session.dart';
+import 'package:flutter_nc_deck/src/core/config.dart';
+import 'package:flutter_nc_deck/src/core/deck_client.dart';
+import 'package:flutter_nc_deck/src/core/local_reminders.dart';
+import 'package:flutter_nc_deck/src/core/local_store.dart';
+import 'package:flutter_nc_deck/src/core/login_flow.dart';
+import 'package:flutter_nc_deck/src/core/models.dart';
+import 'package:flutter_nc_deck/src/core/my_day.dart';
+import 'package:flutter_nc_deck/src/core/nextcloud_files.dart';
+import 'package:flutter_nc_deck/src/core/notification_sync.dart';
+import 'package:flutter_nc_deck/src/core/reminders.dart';
+import 'package:flutter_nc_deck/src/core/server_notifications.dart';
+import 'package:flutter_nc_deck/src/core/system_shell.dart';
+import 'package:flutter_nc_deck/src/core/unread_comments.dart';
+import 'package:flutter_nc_deck/src/di/deck_kernel.dart';
+import 'package:flutter_nc_deck/src/i18n/deck_strings.dart';
+import 'package:flutter_nc_deck/src/state/conflicts.dart';
+import 'package:flutter_nc_deck/src/state/notification_inbox_state.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-
-import '../core/board_session.dart';
-import '../core/config.dart';
-import '../di/deck_kernel.dart';
-import '../core/deck_client.dart';
-import '../i18n/deck_strings.dart';
-import '../core/local_reminders.dart';
-import '../core/local_store.dart';
-import '../core/notification_sync.dart';
-import 'notification_inbox_state.dart';
-import '../core/server_notifications.dart';
-import '../core/system_shell.dart';
-import 'conflicts.dart';
-import '../core/login_flow.dart';
-import '../core/models.dart';
-import '../core/my_day.dart';
-import '../core/nextcloud_files.dart';
-import '../core/reminders.dart';
-import '../core/unread_comments.dart';
 
 /// 应用内核：服务容器 + 服务提供者。
 ///
@@ -707,8 +705,9 @@ final quickAddRequestProvider = StateProvider<int>((ref) => 0);
 /// 账号切换菜单里点「添加账号…」时置 true，账号页看到后直接把登录表单展开。
 final addAccountRequestProvider = StateProvider<bool>((ref) => false);
 
-/// 右侧面板显示什么：看板、「我的一天」、通知、回收站，或设置。
-enum PanelView { board, myDay, notifications, trash, settings }
+/// 右侧面板显示什么：看板、「我的一天」、通知、回收站、设置，
+/// 以及从设置「关于」里进去的许可协议与第三方组件两个二级面板。
+enum PanelView { board, myDay, notifications, trash, settings, licenses, thirdParty, donate }
 
 final panelViewProvider = StateProvider<PanelView>((ref) => PanelView.board);
 
@@ -724,33 +723,127 @@ final boardViewModeProvider =
 
 /// 卡片筛选条件。同一类里多选是「或」，不同类型之间是「且」：
 /// 选了标签 A、B 和负责人 U，命中条件是 (A 或 B) 且 (U)。
+/// 到期这一维的筛法。单选才符合「我只看逾期的」这种心态，
+/// 多选会互相吞掉（逾期 + 本周内 = 本周内）。
+enum DueFilter { any, overdue, today, thisWeek, none }
+
+/// 看板筛选条件。
+///
+/// 语义按人的直觉定：**同一组内是「或」，跨组是「且」**。
+/// - 勾了两个标签 = 「这些标签里任意一个的卡」（Trello 也是这么做的）；
+///   想要「同时有这两个标签」不是用户的常见想法，做了反而要教。
+/// - 指派给同样：我 / 未指派 / 其他人，任一命中即可。
+/// - 到期、隐藏已完成、只看未读是开关式条件，与上面几组是「且」。
+///
+/// 筛选是**临时的视野**，不落盘、不按看板记忆：切走再回来就清空。
+/// 记住筛选会让用户下次打开看板时以为卡片丢了。
 class CardFilters {
-  const CardFilters({this.labels = const {}, this.assignees = const {}});
+  const CardFilters({
+    this.labels = const {},
+    this.assignees = const {},
+    this.due = DueFilter.any,
+    this.hideCompleted = false,
+    this.unreadOnly = false,
+  });
 
   final Set<int> labels;
   final Set<String> assignees;
+  final DueFilter due;
+  final bool hideCompleted;
+  final bool unreadOnly;
 
-  bool get isEmpty => labels.isEmpty && assignees.isEmpty;
+  bool get isEmpty =>
+      labels.isEmpty &&
+      assignees.isEmpty &&
+      due == DueFilter.any &&
+      !hideCompleted &&
+      !unreadOnly;
 
-  bool matches(DeckCard card) {
+  /// 「几项条件」——头部漏斗按钮上的数字。同一组多选只算一项，
+  /// 因为徽标要回答的是「我有几处被筛掉了」，不是勾了几个框。
+  int get activeCount =>
+      (labels.isEmpty ? 0 : 1) +
+      (assignees.isEmpty ? 0 : 1) +
+      (due == DueFilter.any ? 0 : 1) +
+      (hideCompleted ? 1 : 0) +
+      (unreadOnly ? 1 : 0);
+
+  CardFilters copyWith({
+    Set<int>? labels,
+    Set<String>? assignees,
+    DueFilter? due,
+    bool? hideCompleted,
+    bool? unreadOnly,
+  }) =>
+      CardFilters(
+        labels: labels ?? this.labels,
+        assignees: assignees ?? this.assignees,
+        due: due ?? this.due,
+        hideCompleted: hideCompleted ?? this.hideCompleted,
+        unreadOnly: unreadOnly ?? this.unreadOnly,
+      );
+
+  /// [now] 由调用方传当天的零点，跨零点后重算才不会错。
+  /// [unreadCardIds] 只有在开了「只看未读」时才有值，其余时候是空集合。
+  /// 卡片是否命中这组条件。
+  ///
+  /// `now` 不传就按本机今天算：到期类的条件只需要「今天是哪天」，
+  /// 让它必填只能在每个调用点重复算一遍日期（测试里还容易漏）。
+  bool matches(
+    DeckCard card, {
+    DateTime? now,
+    Set<int> unreadCardIds = const {},
+  }) {
+    final today = _dayOf(now ?? DateTime.now());
     if (labels.isNotEmpty && !card.labels.any((l) => labels.contains(l.id))) {
       return false;
     }
     if (assignees.isNotEmpty && !card.assignedUsers.any(assignees.contains)) {
       return false;
     }
+    if (hideCompleted && card.done != null) return false;
+    if (unreadOnly && !unreadCardIds.contains(card.id)) return false;
+    switch (due) {
+      case DueFilter.any:
+        break;
+      case DueFilter.none:
+        if (card.dueDate != null) return false;
+      case DueFilter.overdue:
+        final d = card.dueDate;
+        if (d == null || !_dayOf(d).isBefore(today)) return false;
+      case DueFilter.today:
+        final d = card.dueDate;
+        if (d == null || _dayOf(d) != today) return false;
+      case DueFilter.thisWeek:
+        final d = card.dueDate;
+        if (d == null) return false;
+        final day = _dayOf(d);
+        // 「本周内」= 今天到本周末（含今天），逾期的卡不混进来。
+        if (day.isBefore(today)) return false;
+        if (day.isAfter(today.add(const Duration(days: 7)))) return false;
+    }
     return true;
   }
 
-  CardFilters toggleLabel(int id) => CardFilters(
+  static DateTime _dayOf(DateTime t) => DateTime(t.year, t.month, t.day);
+
+  /// 包成 `bool Function(DeckCard)`，方便传给 `where` / `buildTimeline(keep:)`。
+  bool Function(DeckCard) matcher({
+    DateTime? now,
+    Set<int> unreadCardIds = const {},
+  }) {
+    final day = now == null ? _dayOf(DateTime.now()) : _dayOf(now);
+    return (card) =>
+        matches(card, now: day, unreadCardIds: unreadCardIds);
+  }
+
+  CardFilters toggleLabel(int id) => copyWith(
         labels: labels.contains(id)
             ? (Set.of(labels)..remove(id))
             : (Set.of(labels)..add(id)),
-        assignees: assignees,
       );
 
-  CardFilters toggleAssignee(String uid) => CardFilters(
-        labels: labels,
+  CardFilters toggleAssignee(String uid) => copyWith(
         assignees: assignees.contains(uid)
             ? (Set.of(assignees)..remove(uid))
             : (Set.of(assignees)..add(uid)),
@@ -1223,6 +1316,13 @@ class AccountActions {
   }
 
   /// 系统图标角标开关。关掉立刻把角标清掉，别让 Dock 上留个旧数字。
+  /// 列表页内容宽度：定宽 / 全宽。纯窗口偏好，不触发同步。
+  Future<void> setContentWidth(DeckContentWidth width) async {
+    final settings = await _load();
+    if (settings.contentWidth == width) return;
+    await _save(settings.copyWith(contentWidth: width));
+  }
+
   /// 桌面侧栏收起/展开。纯窗口偏好，不触发同步、不影响账号。
   Future<void> setSidebarCollapsed(bool collapsed) async {
     final settings = await _load();

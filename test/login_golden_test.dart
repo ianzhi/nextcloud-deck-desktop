@@ -1,11 +1,11 @@
 // SPDX-FileCopyrightText: 2026 Ian Zhi
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import 'package:flutter_nc_deck/src/ui/login_view.dart';
-import 'package:flutter_nc_deck/src/ui/theme.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter_nc_deck/src/ui/design/theme.dart';
+import 'package:flutter_nc_deck/src/ui/pages/login_view.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   testWidgets('登录页渲染', (tester) async {

@@ -46,6 +46,9 @@ flutter test            # 全绿
 
 ## 代码约定
 
+- 文件放哪：先按层（`design` / `widgets` / `features` / `pages` / `util`），业务组件再按域分子目录，
+  import 一律用 `package:flutter_nc_deck/...` 绝对路径。分层与判断规则见
+  [docs/LAYOUT.md](docs/LAYOUT.md)。
 - 数据层严格贴 Deck 的字段名（`stackId`、`duedate`、`lastModified`），不做业务化包装。
 - 写操作统一走 `DeckActions`（`lib/src/state/providers.dart`），
   本地优先：先改缓存 + 入队，再尝试 flush；离线新建用负的临时 id。

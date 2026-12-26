@@ -2,16 +2,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'dart:io';
-
 import 'package:app_kernel/app_kernel.dart';
-
-import '../core/config.dart';
-import '../core/deck_client.dart';
-import '../core/local_store.dart';
-import '../core/migration.dart';
-import '../core/nextcloud_files.dart';
-import '../core/schema_migrations.dart';
-import '../core/secret_store.dart';
+import 'package:flutter_nc_deck/src/core/config.dart';
+import 'package:flutter_nc_deck/src/core/deck_client.dart';
+import 'package:flutter_nc_deck/src/core/local_store.dart';
+import 'package:flutter_nc_deck/src/core/migration.dart';
+import 'package:flutter_nc_deck/src/core/nextcloud_files.dart';
+import 'package:flutter_nc_deck/src/core/schema_migrations.dart';
+import 'package:flutter_nc_deck/src/core/secret_store.dart';
 
 /// 按账号拿 [_clientCache] 化的客户端：只有地址/账号/密码变了才换实例。
 ///

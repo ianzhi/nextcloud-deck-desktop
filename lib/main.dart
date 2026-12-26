@@ -2,25 +2,24 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'dart:async';
-
 import 'package:cupertino_ui/cupertino_ui.dart' show GlobalCupertinoLocalizations;
 import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
-import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
+import 'package:flutter_nc_deck/src/core/app_identity.dart';
+import 'package:flutter_nc_deck/src/core/config.dart';
+import 'package:flutter_nc_deck/src/core/platform.dart';
+import 'package:flutter_nc_deck/src/core/schema_migrations.dart';
+import 'package:flutter_nc_deck/src/di/deck_kernel.dart';
+import 'package:flutter_nc_deck/src/i18n/deck_strings.dart';
+import 'package:flutter_nc_deck/src/i18n/strings_scope.dart';
+import 'package:flutter_nc_deck/src/state/providers.dart';
+import 'package:flutter_nc_deck/src/state/updater_state.dart';
+import 'package:flutter_nc_deck/src/ui/design/theme.dart';
+import 'package:flutter_nc_deck/src/ui/pages/app_shell.dart';
+import 'package:flutter_nc_deck/src/window/shell.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'src/core/app_identity.dart';
-import 'src/core/config.dart';
-import 'src/core/platform.dart';
-import 'src/core/schema_migrations.dart';
-import 'src/di/deck_kernel.dart';
-import 'src/i18n/deck_strings.dart';
-import 'src/i18n/strings_scope.dart';
-import 'src/state/providers.dart';
-import 'src/state/updater_state.dart';
-import 'src/ui/app_shell.dart';
-import 'src/ui/theme.dart';
-import 'src/window/shell.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -100,6 +99,14 @@ class DeckApp extends ConsumerWidget {
       DeckThemeMode.system => platform == Brightness.dark,
     };
 
+    // 原生窗口底色跟着主题走（浅色主题下不要闪一下深色），
+    // 放进帧后回调，避免在 build 里直接调原生。
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (isDesktopPlatform) {
+        shell.applyTheme(dark: dark, background: DeckPalette.bg);
+      }
+    });
+
     return DeckStringsScope(
       strings: strings,
       child: MaterialApp(
@@ -119,7 +126,11 @@ class DeckApp extends ConsumerWidget {
         theme: buildDeckTheme(dark: dark, accent: accent),
         // 字号默认跟系统走；用户自己选了档位就按他的倍率，不再叠加系统缩放。
         builder: (context, child) {
-          final factor = (settings?.textSize ?? DeckTextSize.system).factor;
+          // 桌面端的「跟随系统」等于标准（系统不给字号），这里统一按实际生效
+          // 的那一档取倍率，免得两边各自解释一遍。
+          final factor = (settings?.textSize ?? DeckTextSize.system)
+              .resolved(systemScalesText: isMobilePlatform)
+              .factor;
           if (factor == null) return child!;
           return MediaQuery(
             data: MediaQuery.of(context)

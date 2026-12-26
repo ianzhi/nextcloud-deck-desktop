@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Ian Zhi
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import 'package:material_ui/material_ui.dart';
-import 'package:flutter_nc_deck/src/ui/attachment_source.dart';
+import 'package:flutter_nc_deck/src/ui/features/card/attachment_source.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 附件来源选择：手机上底部面板，桌面上居中弹窗，都返回用户选的那条。
 void main() {

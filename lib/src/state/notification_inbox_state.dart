@@ -2,12 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'dart:async';
-
+import 'package:flutter_nc_deck/src/core/notification_inbox.dart';
+import 'package:flutter_nc_deck/src/core/server_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-
-import '../core/notification_inbox.dart';
-import '../core/server_notifications.dart';
 
 /// 通知列表的状态。
 class NotificationInboxState {

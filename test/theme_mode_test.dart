@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'package:flutter_nc_deck/src/core/config.dart';
-import 'package:flutter_nc_deck/src/ui/theme.dart';
+import 'package:flutter_nc_deck/src/ui/design/theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -38,7 +38,6 @@ void main() {
     expect(withAccount.themeMode, DeckThemeMode.dark);
     expect(withAccount.withoutAccount(account.id).themeMode, DeckThemeMode.dark);
   });
-
 
   test('主题色默认 Deck 蓝，能存能读', () {
     expect(const DeckSettings().accent, DeckAccent.blue);

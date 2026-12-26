@@ -5,7 +5,6 @@ import 'dart:convert';
 import 'dart:ffi' show Abi;
 import 'dart:io';
 import 'dart:typed_data';
-
 import 'package:dio/dio.dart';
 import 'package:flutter_nc_deck/src/core/updater.dart';
 import 'package:flutter_test/flutter_test.dart';

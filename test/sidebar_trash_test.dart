@@ -1,12 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Ian Zhi
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_nc_deck/src/state/providers.dart';
-import 'package:flutter_nc_deck/src/ui/board_trash_view.dart';
-import 'package:flutter_nc_deck/src/ui/sidebar.dart';
+import 'package:flutter_nc_deck/src/ui/features/board/sidebar.dart';
+import 'package:flutter_nc_deck/src/ui/pages/board_trash_view.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// 回收站是侧栏里的一种视图：和「我的一天」「通知」并列，点进去只换右侧内容。

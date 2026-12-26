@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'dart:io';
-
 import 'package:flutter_nc_deck/src/core/app_identity.dart';
 import 'package:flutter_test/flutter_test.dart';
 

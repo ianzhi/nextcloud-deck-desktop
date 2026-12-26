@@ -3,7 +3,6 @@
 
 import 'dart:convert';
 import 'dart:io';
-
 import 'package:flutter_nc_deck/src/core/config.dart';
 import 'package:flutter_nc_deck/src/core/local_store.dart';
 import 'package:flutter_nc_deck/src/core/schema_migrations.dart';

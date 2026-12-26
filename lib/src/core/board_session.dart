@@ -2,8 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'dart:async';
-
-import 'deck_client.dart';
+import 'package:flutter_nc_deck/src/core/deck_client.dart';
 
 /// 看板会话：打开看板时登记、隔一会儿续期、离开时关掉。
 ///

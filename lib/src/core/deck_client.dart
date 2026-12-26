@@ -3,15 +3,12 @@
 
 import 'dart:convert';
 import 'dart:typed_data';
-
 import 'package:dio/dio.dart';
-
-import '../i18n/deck_strings.dart';
-
-import 'app_identity.dart';
-import 'local_store.dart';
-import 'models.dart';
-import 'server_notifications.dart';
+import 'package:flutter_nc_deck/src/core/app_identity.dart';
+import 'package:flutter_nc_deck/src/core/local_store.dart';
+import 'package:flutter_nc_deck/src/core/models.dart';
+import 'package:flutter_nc_deck/src/core/server_notifications.dart';
+import 'package:flutter_nc_deck/src/i18n/deck_strings.dart';
 
 /// 评论正文长度上限。Deck 服务端按 1000 字校验，超了直接 400。
 const int deckCommentMaxLength = 1000;

@@ -1,9 +1,7 @@
 import 'dart:async';
-
+import 'package:flutter_nc_deck/src/core/local_store.dart';
+import 'package:flutter_nc_deck/src/state/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-
-import '../core/local_store.dart';
-import 'providers.dart';
 
 /// 「没能同步的改动」列表。
 ///

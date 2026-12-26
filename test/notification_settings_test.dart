@@ -2,14 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'dart:convert';
-
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_nc_deck/src/core/config.dart';
 import 'package:flutter_nc_deck/src/state/providers.dart';
-import 'package:flutter_nc_deck/src/ui/notifications_settings_page.dart';
-import 'package:flutter_nc_deck/src/ui/unread_badge.dart';
+import 'package:flutter_nc_deck/src/ui/pages/notifications_settings_page.dart';
+import 'package:flutter_nc_deck/src/ui/widgets/unread_badge.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const _account = DeckAccount(
