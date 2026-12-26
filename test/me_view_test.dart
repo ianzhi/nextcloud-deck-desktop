@@ -47,6 +47,17 @@ void main() {
   });
 
 
+  testWidgets('通知属于设置：排在同步之后、外观之前', (tester) async {
+    await pumpMe(tester);
+
+    // 通知只改本机的提醒策略，不动服务器数据，所以和外观、语言同属设置组。
+    final notif = tester.getTopLeft(find.text('通知')).dy;
+    final sync = tester.getTopLeft(find.text('同步')).dy;
+    final theme = tester.getTopLeft(find.text('外观')).dy;
+    expect(notif, greaterThan(sync));
+    expect(notif, lessThan(theme));
+  });
+
   testWidgets('「我的」有反馈入口，点进去是反馈页', (tester) async {
     await pumpMe(tester);
 

@@ -277,6 +277,7 @@ class _Bar extends StatelessWidget {
     return Tooltip(
       message: bar.card.title,
       child: InkWell(
+        mouseCursor: DeckCursor.click,
         borderRadius: DeckRadius.xsAll,
         onTap: () => showCardDetail(context, board: board, card: bar.card),
         child: Container(
@@ -352,6 +353,7 @@ class _UnscheduledSection extends StatelessWidget {
             children: [
               for (final card in cards)
                 InkWell(
+                  mouseCursor: DeckCursor.click,
                   borderRadius: DeckRadius.xsAll,
                   onTap: () =>
                       showCardDetail(context, board: board, card: card),

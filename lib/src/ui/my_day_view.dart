@@ -234,17 +234,20 @@ class _MyDayRow extends ConsumerWidget {
             // 撑到 44 高，不再用带内边距的 IconBtn——那会把标题整体往右推。
             Tooltip(
               message: done ? context.s.markUndone : context.s.markDone,
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => ref
-                    .read(deckActionsProvider)
-                    .setCardDone(item.board, card, !done),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: DeckSpace.xl),
-                  child: Icon(
-                    done ? Icons.check_circle : Icons.radio_button_unchecked,
-                    size: 18,
-                    color: done ? DeckPalette.ok : DeckPalette.faint,
+              child: MouseRegion(
+                cursor: DeckCursor.click,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => ref
+                      .read(deckActionsProvider)
+                      .setCardDone(item.board, card, !done),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: DeckSpace.xl),
+                    child: Icon(
+                      done ? Icons.check_circle : Icons.radio_button_unchecked,
+                      size: 18,
+                      color: done ? DeckPalette.ok : DeckPalette.faint,
+                    ),
                   ),
                 ),
               ),

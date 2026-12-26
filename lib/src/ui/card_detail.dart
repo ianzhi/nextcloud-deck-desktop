@@ -543,6 +543,7 @@ class _LabelChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return InkWell(
+      mouseCursor: DeckCursor.click,
       borderRadius: DeckRadius.smAll,
       onTap: onTap,
       child: Container(
@@ -602,6 +603,7 @@ class _ColorPicker extends StatelessWidget {
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         InkWell(
+          mouseCursor: DeckCursor.click,
           borderRadius: DeckRadius.xlAll,
           onTap: () => onPick(null),
           child: Container(
@@ -626,6 +628,7 @@ class _ColorPicker extends StatelessWidget {
           Tooltip(
             message: '#$hex',
             child: InkWell(
+              mouseCursor: DeckCursor.click,
               borderRadius: DeckRadius.xlAll,
               onTap: () => onPick(hex),
               child: Container(
@@ -883,15 +886,18 @@ class _CommentsSectionState extends ConsumerState<_CommentsSection> {
                           fontSize: DeckType.caption,
                           color: DeckPalette.accent)),
                   const SizedBox(width: 6),
-                  GestureDetector(
-                    onTap: () => setState(() {
-                      _replyTo = 0;
-                      _replyName = null;
-                    }),
-                    child: Text(context.s.cancel,
-                        style: TextStyle(
-                            fontSize: DeckType.caption,
-                            color: DeckPalette.faint)),
+                  MouseRegion(
+                    cursor: DeckCursor.click,
+                    child: GestureDetector(
+                      onTap: () => setState(() {
+                        _replyTo = 0;
+                        _replyName = null;
+                      }),
+                      child: Text(context.s.cancel,
+                          style: TextStyle(
+                              fontSize: DeckType.caption,
+                              color: DeckPalette.faint)),
+                    ),
                   ),
                 ],
               ),
@@ -1224,6 +1230,7 @@ class _AssigneesSection extends ConsumerWidget {
                       ),
                       const SizedBox(width: 2),
                       InkWell(
+                        mouseCursor: DeckCursor.click,
                         onTap: () => ref
                             .read(deckActionsProvider)
                             .setAssignee(board, card, uid, assigned: false),
@@ -1486,6 +1493,7 @@ class _AttachmentsSection extends ConsumerWidget {
               // 整行可点：图片、文本就地预览，其它类型落盘后提示路径。
               // 附件要带认证去取字节，系统浏览器拿不到，只能应用自己拉。
               InkWell(
+                mouseCursor: DeckCursor.click,
                 borderRadius: DeckRadius.smAll,
                 // 已删除的附件取不到内容，别让人点了报错。
                 onTap: attachment.isDeleted

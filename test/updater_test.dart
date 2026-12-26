@@ -1,8 +1,11 @@
 // SPDX-FileCopyrightText: 2026 Ian Zhi
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
+import 'package:dio/dio.dart';
 import 'package:flutter_nc_deck/src/core/updater.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -83,6 +86,72 @@ void main() {
       final release =
           UpdateService.parseRelease(releaseJson(tag: '0.3.2'))!;
       expect(release.version, '0.3.2');
+    });
+  });
+
+  group('检查更新', () {
+    Map<String, dynamic> release({required String tag, required bool withDmg}) =>
+        {
+          'tag_name': tag,
+          'body': 'body of $tag',
+          'assets': [
+            if (withDmg) ...[
+              {
+                'name': 'Deck-Desktop-${tag.replaceFirst('v', '')}-macos.dmg',
+                'browser_download_url': 'https://example.com/$tag.dmg',
+                'size': 20971520,
+              },
+              {
+                'name':
+                    'Deck-Desktop-${tag.replaceFirst('v', '')}-macos.dmg.sha256',
+                'browser_download_url': 'https://example.com/$tag.dmg.sha256',
+                'size': 90,
+              },
+            ],
+          ],
+        };
+
+    UpdateService serviceWith(Map<String, Object> routes) {
+      final dio = Dio();
+      dio.httpClientAdapter = _FakeAdapter((options) {
+        final body = routes[options.uri.toString()];
+        if (body == null) return ResponseBody.fromString('not found', 404);
+        return ResponseBody.fromString(jsonEncode(body), 200, headers: {
+          Headers.contentTypeHeader: [Headers.jsonContentType],
+        });
+      });
+      return UpdateService(
+        dio: dio,
+        feedUrl: 'https://api.test/releases/latest',
+        runningAppPath: null,
+      );
+    }
+
+    test('有新版本就返回它', () async {
+      final service = serviceWith({
+        'https://api.test/releases/latest':
+            release(tag: 'v0.5.0', withDmg: true),
+      });
+      expect((await service.check(currentVersion: '0.4.9'))?.version, '0.5.0');
+    });
+
+    test('版本不新就当已是最新', () async {
+      final service = serviceWith({
+        'https://api.test/releases/latest':
+            release(tag: 'v0.4.9', withDmg: true),
+      });
+      expect(await service.check(currentVersion: '0.4.9'), isNull);
+    });
+
+    test('最新发布没带 macOS 包就报错，不往旧版本回退', () async {
+      final service = serviceWith({
+        'https://api.test/releases/latest':
+            release(tag: 'v0.5.0', withDmg: false),
+      });
+      await expectLater(
+        service.check(currentVersion: '0.4.9'),
+        throwsA(isA<UpdateException>()),
+      );
     });
   });
 
@@ -222,4 +291,22 @@ Future<ProcessResult> _runSwap({
 Future<String> _shasum(String path) async {
   final r = await Process.run('shasum', ['-a', '256', path]);
   return (r.stdout as String).split(' ').first.trim();
+}
+
+/// 只按 URL 返回固定内容的 HttpClientAdapter，测试里替掉真网络。
+class _FakeAdapter implements HttpClientAdapter {
+  _FakeAdapter(this.handler);
+
+  final ResponseBody Function(RequestOptions options) handler;
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async =>
+      handler(options);
+
+  @override
+  void close({bool force = false}) {}
 }

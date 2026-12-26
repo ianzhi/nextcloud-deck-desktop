@@ -1,0 +1,3 @@
+- Desktop: clickable areas now use the hand cursor everywhere
+- Notification settings moved into the Appearance/Language settings group
+- Releases now always ship a macOS build

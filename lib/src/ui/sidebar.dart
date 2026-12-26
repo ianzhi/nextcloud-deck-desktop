@@ -199,6 +199,7 @@ class _SidebarState extends ConsumerState<Sidebar> {
                       const SizedBox(height: 6),
                       // 归档不等于删除：收起来，但一定要有地方点开。
                       InkWell(
+                        mouseCursor: DeckCursor.click,
                         borderRadius: DeckRadius.mdAll,
                         onTap: () =>
                             setState(() => _showArchived = !_showArchived),
@@ -276,6 +277,7 @@ class _NotificationsEntry extends ConsumerWidget {
             : Colors.transparent,
         borderRadius: DeckRadius.mdAll,
         child: InkWell(
+          mouseCursor: DeckCursor.click,
           borderRadius: DeckRadius.mdAll,
           onTap: () {
             ref.read(panelErrorProvider.notifier).state = null;
@@ -333,6 +335,7 @@ class _TrashEntry extends ConsumerWidget {
             : Colors.transparent,
         borderRadius: DeckRadius.mdAll,
         child: InkWell(
+          mouseCursor: DeckCursor.click,
           borderRadius: DeckRadius.mdAll,
           onTap: () {
             ref.read(panelErrorProvider.notifier).state = null;
@@ -392,6 +395,7 @@ class _MyDayEntry extends ConsumerWidget {
             : Colors.transparent,
         borderRadius: DeckRadius.mdAll,
         child: InkWell(
+          mouseCursor: DeckCursor.click,
           borderRadius: DeckRadius.mdAll,
           onTap: () {
             ref.read(panelErrorProvider.notifier).state = null;
@@ -457,6 +461,7 @@ class AccountSwitcher extends ConsumerWidget {
         color: Colors.transparent,
         borderRadius: DeckRadius.mdAll,
         child: InkWell(
+          mouseCursor: DeckCursor.click,
           borderRadius: DeckRadius.mdAll,
           onTap: () => _openAccounts(context, ref),
           child: Padding(
@@ -529,6 +534,7 @@ class _BoardTile extends ConsumerWidget {
             : Colors.transparent,
         borderRadius: DeckRadius.smAll,
         child: InkWell(
+          mouseCursor: DeckCursor.click,
           borderRadius: DeckRadius.smAll,
           onTap: () {
             // 点看板有两个含义：选中它，并且回到看板面板。只改 id 不切面板的话，

@@ -120,6 +120,7 @@ class _PackageRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return InkWell(
+      mouseCursor: DeckCursor.click,
       onTap: () => Navigator.of(context).push<void>(MaterialPageRoute(
         builder: (_) => PackageLicensePage(package: pkg),
       )),

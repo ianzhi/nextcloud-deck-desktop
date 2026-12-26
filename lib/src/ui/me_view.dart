@@ -97,20 +97,10 @@ class MeView extends ConsumerWidget {
             children: [
               _AccountHeader(account: account),
               const SizedBox(height: 18),
-              // 第一组：消息怎么来。通知设置和同步是同一类事——
-              // 决定这个应用会不会打扰你、数据什么时候下来。
+              // 第一组：消息怎么来。未读评论和同步是同一类事——
+              // 数据什么时候下来、有哪些没看。
               _CellGroup(
                 children: [
-                  _MeCell(
-                    icon: Icons.notifications_none,
-                    title: context.s.notificationSettings,
-                    chevron: true,
-                    detail: notificationDetail,
-                    onTap: () =>
-                        Navigator.of(context).push<void>(MaterialPageRoute(
-                      builder: (_) => const NotificationSettingsPage(),
-                    )),
-                  ),
                   _MeCell(
                     icon: Icons.mark_chat_unread_outlined,
                     title: context.s.unreadCommentsTitle,
@@ -133,9 +123,20 @@ class MeView extends ConsumerWidget {
                 ],
               ),
               const SizedBox(height: 18),
-              // 第二组：长什么样。外观和语言都是纯本机偏好，改完立刻生效。
+              // 第二组：设置。通知、外观、语言都是纯本机偏好（通知只影响提醒，
+              // 不动服务器数据），改完立刻生效，所以归一组。
               _CellGroup(
                 children: [
+                  _MeCell(
+                    icon: Icons.notifications_none,
+                    title: context.s.notificationSettings,
+                    chevron: true,
+                    detail: notificationDetail,
+                    onTap: () =>
+                        Navigator.of(context).push<void>(MaterialPageRoute(
+                      builder: (_) => const NotificationSettingsPage(),
+                    )),
+                  ),
                   _MeCell(
                     icon: Icons.palette_outlined,
                     title: context.s.themeSection,
@@ -314,6 +315,7 @@ class _MeCell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return InkWell(
+      mouseCursor: DeckCursor.click,
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(

@@ -226,6 +226,8 @@ class UpdateService {
 
     final release = parseRelease(map);
     if (release == null) {
+      // 只认「最新发布」这一个源，不往旧版本回退：回退可能装到更旧的包，
+      // 也会绕过发布流程。修法是保证打包机每次都把 macOS 包传上来（release.yml）。
       throw UpdateException(DeckStrings.current.updateNoMacAsset);
     }
     if (compareVersions(release.version, currentVersion) <= 0) {

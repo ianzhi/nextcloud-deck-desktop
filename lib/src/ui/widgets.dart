@@ -73,6 +73,7 @@ class IconBtn extends StatelessWidget {
     return Tooltip(
       message: tooltip,
       child: InkWell(
+        mouseCursor: DeckCursor.click,
         borderRadius: DeckRadius.smAll,
         onTap: onTap,
         child: Padding(

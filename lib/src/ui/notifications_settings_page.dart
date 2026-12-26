@@ -265,6 +265,7 @@ class _BadgeStylePicker extends StatelessWidget {
                         : Colors.transparent,
                     borderRadius: DeckRadius.smAll,
                     child: InkWell(
+                      mouseCursor: DeckCursor.click,
                       borderRadius: DeckRadius.smAll,
                       onTap: () => onChanged(style),
                       child: Padding(

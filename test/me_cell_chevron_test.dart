@@ -62,26 +62,23 @@ void main() {
     }
   });
 
-  testWidgets('菜单分三组：通知与同步 / 外观与语言 / 反馈、赞赏与关于', (tester) async {
+  testWidgets('菜单分三组：未读与同步 / 通知、外观与语言 / 反馈、赞赏与关于',
+      (tester) async {
     await pumpMe(tester);
 
     double y(String title) => tester.getTopLeft(find.text(title)).dy;
 
-    // 组内顺序。
-    expect(y('通知'), lessThan(y('未读评论')));
+    // 组内顺序：第一组是「消息怎么来」，第二组是设置（通知 + 外观 + 语言）。
     expect(y('未读评论'), lessThan(y('同步')));
+    expect(y('同步'), lessThan(y('通知')));
+    expect(y('通知'), lessThan(y('外观')));
     expect(y('外观'), lessThan(y('语言')));
     expect(y('反馈与建议'), lessThan(y('请我喝咖啡')));
     expect(y('请我喝咖啡'), lessThan(y('关于')));
 
-    // 组间顺序：第一组整体在第二组上面，第二组在第三组上面。
-    expect(y('同步'), lessThan(y('外观')));
-    expect(y('语言'), lessThan(y('反馈与建议')));
-
     // 组间距明显大于组内格子的间距。
-    final insideGap = y('未读评论') - y('通知');
-    final groupGap = y('外观') - y('同步');
-    expect(groupGap, greaterThan(insideGap + 8));
+    final insideGap = y('同步') - y('未读评论');
+    expect(y('通知') - y('同步'), greaterThan(insideGap + 8));
     expect(y('反馈与建议') - y('语言'), greaterThan(insideGap + 8));
   });
 

@@ -162,3 +162,19 @@ class DeckText {
         fontWeight: weight ?? FontWeight.w700,
       );
 }
+
+/// 鼠标指针令牌。
+///
+/// Flutter 在 macOS/Windows 上的默认值是「箭头」
+/// （`WidgetStateMouseCursor.adaptiveClickable` 只在 web 上返回手型），
+/// 桌面上点得动的东西配着箭头，用户会以为点不了。项目里统一按下面的约定来：
+/// 能点的地方手型，能按住拖的地方抓手。
+class DeckCursor {
+  const DeckCursor._();
+
+  /// 可点：按钮、列表行、卡片、标签……一切按下去会有反应的东西。
+  static const MouseCursor click = SystemMouseCursors.click;
+
+  /// 可拖：看板卡片、列头这些按住能拖着走的东西。
+  static const MouseCursor grab = SystemMouseCursors.grab;
+}

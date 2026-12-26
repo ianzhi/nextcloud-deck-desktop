@@ -119,5 +119,31 @@ ThemeData buildDeckTheme({
       thumbColor: WidgetStatePropertyAll(DeckPalette.surfaceHi),
       thickness: const WidgetStatePropertyAll(4),
     ),
+    // 桌面端一律手型指针。Material 的默认值是「非 web 平台给箭头」，
+    // 这里在主题层统一改掉，省得每个按钮/列表行各写一遍。
+    filledButtonTheme: const FilledButtonThemeData(
+      style: ButtonStyle(mouseCursor: WidgetStatePropertyAll(DeckCursor.click)),
+    ),
+    outlinedButtonTheme: const OutlinedButtonThemeData(
+      style: ButtonStyle(mouseCursor: WidgetStatePropertyAll(DeckCursor.click)),
+    ),
+    textButtonTheme: const TextButtonThemeData(
+      style: ButtonStyle(mouseCursor: WidgetStatePropertyAll(DeckCursor.click)),
+    ),
+    iconButtonTheme: const IconButtonThemeData(
+      style: ButtonStyle(mouseCursor: WidgetStatePropertyAll(DeckCursor.click)),
+    ),
+    listTileTheme: const ListTileThemeData(
+      mouseCursor: WidgetStatePropertyAll(DeckCursor.click),
+    ),
+    checkboxTheme: const CheckboxThemeData(
+      mouseCursor: WidgetStatePropertyAll(DeckCursor.click),
+    ),
+    radioTheme: const RadioThemeData(
+      mouseCursor: WidgetStatePropertyAll(DeckCursor.click),
+    ),
+    switchTheme: const SwitchThemeData(
+      mouseCursor: WidgetStatePropertyAll(DeckCursor.click),
+    ),
   );
 }

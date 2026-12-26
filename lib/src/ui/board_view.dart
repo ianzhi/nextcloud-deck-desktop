@@ -1262,6 +1262,7 @@ class _CardTile extends ConsumerWidget {
         color: DeckPalette.surfaceHi,
         borderRadius: DeckRadius.mdAll,
         child: InkWell(
+          mouseCursor: DeckCursor.click,
           borderRadius: DeckRadius.mdAll,
           onTap: selecting
               ? () => toggleCardSelection(ref, card.id)
@@ -1628,6 +1629,7 @@ class _ArchivedStacksBarState extends ConsumerState<_ArchivedStacksBar> {
         mainAxisSize: MainAxisSize.min,
         children: [
           InkWell(
+            mouseCursor: DeckCursor.click,
             borderRadius: DeckRadius.smAll,
             onTap: () => setState(() => _expanded = !_expanded),
             child: Padding(

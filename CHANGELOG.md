@@ -2,6 +2,36 @@
 
 格式按 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号按语义化版本。
 
+## [0.4.14] - 2026-12-26
+
+### 新增
+
+- 桌面端「能点的地方就显示手型指针」：侧栏、卡片、列表行、按钮、勾选框、
+  开关、单选、「我的一天」的完成勾选，鼠标移上去不再是箭头，
+  按项目设计令牌统一（`DeckCursor.click` / `DeckCursor.grab`）
+
+### 修复
+
+- 「我的」页把通知从「同步」组挪到「外观、语言」这组设置里：
+  通知只改本机提醒策略，属于设置项
+- 「检查更新」不会再因为最新发布没带 macOS 包而装不了：
+  打包机现在每次都把 `.dmg` 与 `.sha256` 传到 Release 上，
+  检查更新的目标始终是「最新发布」，不会往旧版本回退
+
+### 工程
+
+- CI 跟上 Flutter 3.50.4：之前 workflow 里还钉在 3.22.1，
+  打包机拉不动 material_ui，Release 只剩 APK、没有 macOS 包
+- 发版流水线加固，确保每次都有 macOS 包：
+  已存在 Release 但没有 `-macos.dmg` 时照样重打包（不再因为 tag 有 release 就跳过）、
+  静态检查与测试不阻断打包（失败在 ci.yml 里红）、
+  dmg 额外备份一份到 workflow artifact、打包后校验体积下限
+- GitHub Release 正文改成从 CHANGELOG.md 生成（`tools/release-body.sh`），
+  发布页先列这一版的变更，安装方式放最后，各平台共用同一份正文
+- 补测试：`test/desktop_cursor_test.dart`（主题光标 + 真实悬停读系统光标）、
+  检查更新的三例（有新版 / 已最新 / 没带包就报错、不回退）、
+  「我的」页通知分组顺序
+
 ## [0.4.13] - 2026-12-26
 
 ### 新增

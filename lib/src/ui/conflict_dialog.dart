@@ -65,7 +65,8 @@ class UnsyncedBar extends StatelessWidget {
 
     return Material(
       color: color.withValues(alpha: rejected ? 0.14 : 0.06),
-      child: rejected ? InkWell(onTap: onOpen, child: body) : body,
+      child: rejected ? InkWell(
+        mouseCursor: DeckCursor.click,onTap: onOpen, child: body) : body,
     );
   }
 }

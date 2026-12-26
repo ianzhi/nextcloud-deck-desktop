@@ -193,6 +193,7 @@ class _FilterChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return InkWell(
+      mouseCursor: DeckCursor.click,
       onTap: onTap,
       borderRadius: DeckRadius.xsAll,
       child: Container(

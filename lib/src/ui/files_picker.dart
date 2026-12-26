@@ -248,6 +248,7 @@ class _Crumb extends StatelessWidget {
       );
     }
     return InkWell(
+      mouseCursor: DeckCursor.click,
       onTap: onTap,
       borderRadius: DeckRadius.xsAll,
       child: Padding(
@@ -271,6 +272,7 @@ class _EntryRow extends StatelessWidget {
       if (entry.modifiedAt != null) _formatDate(entry.modifiedAt!),
     ].join(' · ');
     return InkWell(
+      mouseCursor: DeckCursor.click,
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(14, 9, 14, 9),

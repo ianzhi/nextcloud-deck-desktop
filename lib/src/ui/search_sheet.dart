@@ -196,6 +196,7 @@ class _SearchDialogState extends ConsumerState<_SearchDialog> {
           ),
           for (final hit in entry.value)
             InkWell(
+              mouseCursor: DeckCursor.click,
               borderRadius: DeckRadius.smAll,
               onTap: () => Navigator.of(context).pop(hit),
               child: Padding(

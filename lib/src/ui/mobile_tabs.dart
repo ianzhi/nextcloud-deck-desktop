@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../i18n/strings_scope.dart';
 import '../state/providers.dart';
+import 'design/tokens.dart';
 import 'theme.dart';
 
 /// 窄屏（手机）底部标签栏：一级入口只有两个——看板、我的（账号与设置）。
@@ -82,6 +83,7 @@ class _TabItem extends StatelessWidget {
         selected: selected,
         label: label,
         child: InkWell(
+          mouseCursor: DeckCursor.click,
           onTap: onTap,
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
