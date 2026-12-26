@@ -100,7 +100,10 @@ class _SidebarState extends ConsumerState<Sidebar> {
 
     return Container(
       width: collapsed ? Sidebar.collapsedWidth : widget.width,
-      color: DeckPalette.surface.withValues(alpha: 0.55),
+      decoration: BoxDecoration(
+        color: DeckPalette.surface,
+        border: Border(right: BorderSide(color: DeckPalette.border)),
+      ),
       child: collapsed
           ? _CollapsedRail(
               active: active,
@@ -110,6 +113,7 @@ class _SidebarState extends ConsumerState<Sidebar> {
           : Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                const _BrandRow(),
                 _SearchEntry(
                   onCollapse: isCompactWidth(context)
                       ? null
@@ -124,15 +128,16 @@ class _SidebarState extends ConsumerState<Sidebar> {
                 const _TrashEntry(),
                 const Divider(height: 1),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 12, 8, 6),
+                  padding: const EdgeInsets.fromLTRB(16, 14, 8, 4),
                   child: Row(
                     children: [
                       Text(
-                        context.s.boards,
+                        context.s.boards.toUpperCase(),
                         style: TextStyle(
-                          fontSize: DeckType.label,
-                          fontWeight: FontWeight.w700,
-                          color: DeckPalette.text,
+                          fontSize: DeckType.micro,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 0.8,
+                          color: DeckPalette.faint,
                         ),
                       ),
                       const SizedBox(width: 6),
@@ -140,7 +145,7 @@ class _SidebarState extends ConsumerState<Sidebar> {
                         data: (boards) => Text(
                           '${boards.length}',
                           style: TextStyle(
-                              fontSize: DeckType.caption,
+                              fontSize: DeckType.micro,
                               color: DeckPalette.faint),
                         ),
                         orElse: () => const SizedBox.shrink(),
@@ -295,6 +300,53 @@ class _SidebarState extends ConsumerState<Sidebar> {
   }
 }
 
+/// 侧栏顶部：应用标识 + 当前服务器地址。
+/// 只做定位，不做装饰——下面紧跟着搜索和导航，再来一块彩色头部就太吵了。
+class _BrandRow extends StatelessWidget {
+  const _BrandRow();
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 2),
+      child: Row(
+        children: [
+          Container(
+            width: 20,
+            height: 20,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  DeckPalette.accent,
+                  DeckPalette.accent.withValues(alpha: 0.55),
+                ],
+              ),
+              borderRadius: DeckRadius.xsAll,
+            ),
+            child:
+                Icon(Icons.dashboard_rounded, size: 12, color: DeckPalette.bg),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'Deck Desktop',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: DeckType.label,
+                fontWeight: FontWeight.w700,
+                color: DeckPalette.text,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// 顶部的全局搜索入口。搜索不属于某块看板，所以不在看板头里，
 /// 而是和看板列表一起挂在侧栏——任何时候都能叫出来。
 class _SearchEntry extends ConsumerWidget {
@@ -306,24 +358,28 @@ class _SearchEntry extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 10, 6, 4),
+      padding: const EdgeInsets.fromLTRB(10, 8, 8, 8),
       child: Row(
         children: [
           Expanded(
             child: Material(
-              color: DeckPalette.bg,
+              color: DeckPalette.surfaceHi,
               borderRadius: DeckRadius.mdAll,
               child: InkWell(
                 mouseCursor: DeckCursor.click,
                 borderRadius: DeckRadius.mdAll,
                 onTap: () => showCardSearch(context, ref),
-                child: Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                child: Container(
+                  height: 32,
+                  decoration: BoxDecoration(
+                    border: Border.all(color: DeckPalette.border),
+                    borderRadius: DeckRadius.mdAll,
+                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
                   child: Row(
                     children: [
                       Icon(Icons.search, size: 15, color: DeckPalette.faint),
-                      const SizedBox(width: 6),
+                      const SizedBox(width: 8),
                       Expanded(
                         child: Text(
                           context.s.searchTitle,
@@ -331,15 +387,24 @@ class _SearchEntry extends ConsumerWidget {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: DeckType.body,
-                            color: DeckPalette.faint,
+                            color: DeckPalette.sub,
                           ),
                         ),
                       ),
-                      Text(
-                        searchShortcutLabel,
-                        style: TextStyle(
-                          fontSize: DeckType.micro,
-                          color: DeckPalette.faint,
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 5, vertical: 1),
+                        decoration: BoxDecoration(
+                          color: DeckPalette.surface,
+                          border: Border.all(color: DeckPalette.border),
+                          borderRadius: DeckRadius.xsAll,
+                        ),
+                        child: Text(
+                          searchShortcutLabel,
+                          style: TextStyle(
+                            fontSize: DeckType.micro,
+                            color: DeckPalette.faint,
+                          ),
                         ),
                       ),
                     ],
@@ -1022,13 +1087,11 @@ class _BoardTile extends ConsumerWidget {
           globalPosition: details.globalPosition,
         ),
         child: Material(
-          color: selected
-              ? DeckPalette.accent.withValues(alpha: 0.16)
-              : Colors.transparent,
-          borderRadius: DeckRadius.smAll,
+          color: selected ? DeckPalette.surfaceHi : Colors.transparent,
+          borderRadius: DeckRadius.mdAll,
           child: InkWell(
             mouseCursor: DeckCursor.click,
-            borderRadius: DeckRadius.smAll,
+            borderRadius: DeckRadius.mdAll,
             onTap: () {
               // 点看板有两个含义：选中它，并且回到看板面板。只改 id 不切面板的话，
               // 停在「我的一天」上点看板会毫无反应，看起来就像卡死在那一页。
@@ -1038,18 +1101,18 @@ class _BoardTile extends ConsumerWidget {
               ref.read(sidebarDrawerProvider.notifier).state = false;
             },
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
               child: Row(
                 children: [
                   Container(
-                    width: 3,
-                    height: 16,
+                    width: 8,
+                    height: 8,
                     decoration: BoxDecoration(
                       color: board.uiColor,
-                      borderRadius: DeckRadius.xsAll,
+                      shape: BoxShape.circle,
                     ),
                   ),
-                  const SizedBox(width: 9),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: Text(
                       board.title,

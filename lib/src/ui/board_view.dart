@@ -209,7 +209,7 @@ class _BoardBody extends ConsumerWidget {
       children: [
         Container(
           color: DeckPalette.surface,
-          padding: const EdgeInsets.fromLTRB(16, 10, 10, 10),
+          padding: const EdgeInsets.fromLTRB(26, 8, 14, 8),
           child: Row(
             children: [
               if (MediaQuery.sizeOf(context).width < 720) ...[
@@ -221,39 +221,58 @@ class _BoardBody extends ConsumerWidget {
                 ),
                 const SizedBox(width: 6),
               ],
+              // 看板色点 + 两行标题块：上面是看板名，下面是规模与同步口径。
+              // 一行里塞「名字 + 统计」，眼睛得在两种字号之间跳，读起来很乱。
               Container(
-                width: 4,
-                height: 18,
+                width: 10,
+                height: 10,
                 decoration: BoxDecoration(
                   color: board.uiColor,
-                  borderRadius: DeckRadius.xsAll,
+                  shape: BoxShape.circle,
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 12),
               Flexible(
-                child: Text(
-                  board.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: DeckType.title,
-                    fontWeight: FontWeight.w700,
-                    color: DeckPalette.text,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            board.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: DeckType.title,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.1,
+                              color: DeckPalette.text,
+                            ),
+                          ),
+                        ),
+                        if (board.archived) ...[
+                          const SizedBox(width: 8),
+                          Text(context.s.archived,
+                              style: TextStyle(
+                                  fontSize: DeckType.micro,
+                                  color: DeckPalette.warn)),
+                        ],
+                      ],
+                    ),
+                    Text(
+                      context.s.columnsAndCards(
+                          stacks.length, board.activeCardCount),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontSize: DeckType.micro, color: DeckPalette.faint),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(width: 8),
-              Text(
-                context.s.columnsAndCards(stacks.length, board.activeCardCount),
-                style: TextStyle(
-                    fontSize: DeckType.caption, color: DeckPalette.faint),
-              ),
-              if (board.archived) ...[
-                const SizedBox(width: 8),
-                Text(context.s.archived,
-                    style: TextStyle(
-                        fontSize: DeckType.caption, color: DeckPalette.warn)),
-              ],
               const Spacer(),
               // 右侧这一组是看板自己的操作，整组贴右：视图 / 同步 / 看板菜单。
               // 搜索不属于看板，它是全局的，放在侧栏顶部（⌘F 也能直接叫出来），
@@ -881,10 +900,17 @@ class _StackColumnState extends ConsumerState<_StackColumn> {
               ),
             ),
           ),
-          Text(
-            '${cards.length}',
-            style:
-                TextStyle(fontSize: DeckType.micro, color: DeckPalette.faint),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+            decoration: BoxDecoration(
+              color: DeckPalette.surfaceHi,
+              borderRadius: DeckRadius.xlAll,
+            ),
+            child: Text(
+              '${cards.length}',
+              style:
+                  TextStyle(fontSize: DeckType.micro, color: DeckPalette.sub),
+            ),
           ),
           const SizedBox(width: 2),
           _StackMenu(board: widget.board, stack: widget.stack),
@@ -1302,7 +1328,8 @@ class _CardTile extends ConsumerWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
       child: Material(
-        color: DeckPalette.surfaceHi,
+        // 卡片是白纸、列是浅底：反过来（灰卡片压在白列上）会让整列发脏。
+        color: DeckPalette.surface,
         borderRadius: DeckRadius.mdAll,
         child: InkWell(
           mouseCursor: DeckCursor.click,
@@ -1314,11 +1341,14 @@ class _CardTile extends ConsumerWidget {
             // Deck 的卡片颜色：左侧一条竖色条，未设置就不画。
             decoration: BoxDecoration(
               borderRadius: DeckRadius.mdAll,
-              border: card.uiColor == null
-                  ? null
-                  : Border(
-                      left: BorderSide(color: card.uiColor!, width: 3),
-                    ),
+              border: Border(
+                top: BorderSide(color: DeckPalette.border),
+                right: BorderSide(color: DeckPalette.border),
+                bottom: BorderSide(color: DeckPalette.border),
+                left: card.uiColor == null
+                    ? BorderSide(color: DeckPalette.border)
+                    : BorderSide(color: card.uiColor!, width: 3),
+              ),
             ),
             child: Padding(
               padding: const EdgeInsets.fromLTRB(10, 8, 4, 8),

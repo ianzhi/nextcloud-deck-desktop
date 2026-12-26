@@ -125,7 +125,9 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
             ? const EdgeInsets.fromLTRB(16, 18, 16, 30)
             : DeckSpace.page,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 620),
+          // 行拉满整窗时，右侧摘要会飘到很远、中间一大片空白，读起来像没设计。
+          // 桌面上把正文限到 760，左侧对齐、右侧摘要仍然贴右。
+          constraints: const BoxConstraints(maxWidth: 760),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -134,8 +136,9 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                   Text(
                     context.s.settings,
                     style: TextStyle(
-                      fontSize: DeckType.title,
+                      fontSize: DeckType.headline,
                       fontWeight: FontWeight.w700,
+                      letterSpacing: 0.1,
                       color: DeckPalette.text,
                     ),
                   ),
