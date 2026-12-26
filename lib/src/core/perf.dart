@@ -33,7 +33,10 @@ class Perf {
   static final Stopwatch _boot = Stopwatch();
 
   /// attach 之前攒下的刻度，等日志能落盘了再补写。
-  static final List<String> _buffer = [];
+  ///
+  /// 带上打点那一刻的时间：补写时不能拿「现在」当时间戳，否则启动早期的
+  /// 几条会全挤在同一毫秒上，看日志时对不上先后。
+  static final List<(DateTime, String)> _buffer = [];
 
   static int _lastInputMs = 0;
   static int _lastNavMs = 0;
@@ -88,23 +91,26 @@ class Perf {
   }
 
   /// 写一条 perf 日志。日志还没绑目录时先存内存。
+  ///
+  /// 判定条件是「缓冲空了」而不是「目录绑上了」：绑目录那一下到缓冲补写之间
+  /// 还有几毫秒，这几毫秒里如果直写，就会插到更早的刻度前面去。
   static void write(String message) {
     if (!enabled) return;
-    if (DeckLog.instance.ready) {
+    if (_buffer.isEmpty && DeckLog.instance.ready) {
       DeckLog.instance.info(perfTag, message);
       return;
     }
     if (_buffer.length >= 200) return;
-    _buffer.add(message);
+    _buffer.add((DateTime.now(), message));
   }
 
-  /// 日志 attach 之后把启动早期的刻度补写进去。可以重复调用。
+  /// 日志 attach 之后把启动早期的刻度按原时间补写进去。可以重复调用。
   static void flushBuffer() {
     if (_buffer.isEmpty) return;
-    final pending = List<String>.of(_buffer);
+    final pending = List<(DateTime, String)>.of(_buffer);
     _buffer.clear();
-    for (final line in pending) {
-      DeckLog.instance.info(perfTag, line);
+    for (final (at, line) in pending) {
+      DeckLog.instance.info(perfTag, line, at: at);
     }
   }
 

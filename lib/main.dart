@@ -48,23 +48,13 @@ Future<void> main() async {
   DeckStrings.current = DeckStrings.forLocale(locale);
   localeSpan.end(note: locale.languageCode);
 
-  // 日志尽早接上：boot 里跑的数据迁移也要能留下痕迹。
-  // 设置还没读出来之前先按默认值记，读完再由 LogService 按用户设置覆盖。
-  final logSpan = Perf.span('boot.log-attach');
-  try {
-    final support = await getApplicationSupportDirectory();
-    await DeckLog.instance.attach(
-      Directory('${support.path}/logs'),
-      const DeckLogConfig(),
-    );
-  } catch (e) {
-    // 拿不到应用目录时日志就不落盘，业务照常。
-    debugPrint('日志目录不可用：$e');
-  }
-  // 上面几步的刻度是日志 attach 之前打的，落在内存缓冲里，先补写回去，
-  // 再记 attach 自己这一步——否则日志里会出现「后发生的排在前面」。
-  Perf.flushBuffer();
-  logSpan.end(note: DeckLog.instance.ready ? 'ok' : '无目录');
+  // 日志目录在后台接上，不挡启动。
+  //
+  // 实测首次 `getApplicationSupportDirectory()` 在启动时要约 190ms：它是一次
+  // 平台通道往返，而那会儿平台线程正忙着建窗口、跑 NSApp 启动流程。这口等待
+  // 和用户能看见的东西无关，所以改成发出去就不管；这段时间的日志先进内存
+  // 缓冲，目录一到位就一次性补写（DeckLog.add 在未绑目录时也会收着）。
+  unawaited(_attachLogs());
 
   // 日志是「攒一批再写」的：切后台、被系统挂起/杀掉之前先把这批刷下去，
   // 否则移动端退出时最后几十条会跟着进程一起没。桌面端退出走 shell.quit()。
@@ -239,6 +229,27 @@ void _afterFirstFrame(ProviderContainer container, DeckSettings initial) {
       span.end();
     },
   ));
+}
+
+/// 把日志绑到应用支持目录下的 `logs/`。
+///
+/// 单独拎出来是为了能「发出去不等它」：一次平台通道往返 + 建目录，启动时那条
+/// 线程正忙，白等 200ms 不划算。这期间的日志进内存缓冲，绑上后一次补写。
+Future<void> _attachLogs() async {
+  final span = Perf.span('boot.log-attach');
+  try {
+    final support = await getApplicationSupportDirectory();
+    await DeckLog.instance.attach(
+      Directory('${support.path}/logs'),
+      const DeckLogConfig(),
+    );
+  } catch (e) {
+    // 拿不到应用目录时日志就不落盘，业务照常。
+    debugPrint('日志目录不可用：$e');
+  }
+  // attach 之前打的刻度还在 Perf 的内存缓冲里，先补写回去，再收尾这一段。
+  Perf.flushBuffer();
+  span.end(note: DeckLog.instance.ready ? 'ok' : '无目录');
 }
 
 /// 日志的生命周期守卫：只要活到进程结束，别让 GC 把监听回收掉。

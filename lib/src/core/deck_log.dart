@@ -172,7 +172,10 @@ class DeckLog {
     } catch (e) {
       debugPrint('日志目录创建失败：$e');
       _dir = null;
+      return;
     }
+    // 绑定之前攒下的那些行，立刻补写下去。
+    if (_pending.isNotEmpty) unawaited(flush());
   }
 
   /// 设置改了立刻生效：关掉就停写（已在队列里的也丢掉，用户的意思就是别记）。
@@ -188,28 +191,43 @@ class DeckLog {
     if (config.enabled) _scheduleFlush();
   }
 
-  void info(String tag, String message) =>
-      add(DeckLogLevel.info, tag, message);
+  void info(String tag, String message, {DateTime? at}) =>
+      add(DeckLogLevel.info, tag, message, at: at);
 
-  void warn(String tag, String message) =>
-      add(DeckLogLevel.warn, tag, message);
+  void warn(String tag, String message, {DateTime? at}) =>
+      add(DeckLogLevel.warn, tag, message, at: at);
 
-  void error(String tag, String message) =>
-      add(DeckLogLevel.error, tag, message);
+  void error(String tag, String message, {DateTime? at}) =>
+      add(DeckLogLevel.error, tag, message, at: at);
 
-  /// 记一条。开关关着、或还没绑目录时直接返回，调用方不用判断。
-  void add(DeckLogLevel level, String tag, String message) {
-    if (!_config.enabled || _dir == null) return;
+  /// 记一条。开关关着就直接返回，调用方不用判断。
+  ///
+  /// 目录还没绑上时（启动初期）也先收着：那段日志正好是「启动出了什么事」
+  /// 最需要的几行，等 `attach` 一到位就一起补写。收着是有上限的。
+  void add(
+    DeckLogLevel level,
+    String tag,
+    String message, {
+    DateTime? at,
+  }) {
+    if (!_config.enabled) return;
     final clean = redact(message);
     final text = clean.length > 2000 ? '${clean.substring(0, 2000)}…' : clean;
     final line = DeckLogLine(
-      at: DateTime.now(),
+      at: at ?? DateTime.now(),
       level: level,
       tag: tag,
       message: text,
     ).encoded;
     _pending.add(line);
     _pendingBytes += line.length;
+    // 还没绑目录：只收着，不排刷盘（没地方可写），超上限丢最老的。
+    if (_dir == null) {
+      while (_pending.length > _backlogMax) {
+        _pendingBytes -= _pending.removeAt(0).length;
+      }
+      return;
+    }
     // 条数和字节都要看：一条堆栈能顶几十条短行，只按条数攒会把单次写放大。
     if (_pending.length >= _maxLines || _pendingBytes >= _maxBytes) {
       unawaited(flush());
@@ -217,6 +235,9 @@ class DeckLog {
       _scheduleFlush();
     }
   }
+
+  /// 绑目录之前最多替用户记多少行（正常几百毫秒就绑上了，300 行足够）。
+  static const int _backlogMax = 300;
 
   /// 缓冲上限：40 条或 8KB，先到先写。
   static const int _maxLines = 40;

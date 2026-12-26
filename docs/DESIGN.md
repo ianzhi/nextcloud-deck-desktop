@@ -228,14 +228,16 @@ DeckPageWidth(maxWidth: 760)   ← 只夹宽度、居中，不碰高度
 | 开关 | **只在非 release 构建里打开**（`Perf.enabled = !kReleaseMode`）。production 包不建 Stopwatch、不挂帧回调、不写 `perf` 日志 |
 | 形态 | 一行一条：`名字 123ms（启动 456ms） · 关键数量`；搜索模块 `perf` 即可按时间顺序读成一条链路 |
 | 分段 | `Perf.span('boot.kernel')…end(note:)`；中途慢在哪一段用 `lap()`。`Perf.mark()` 只记时间点 |
-| 启动链路 | `boot.binding → boot.locale → boot.log-attach → boot.kernel → boot.container → boot.window → boot.settings → boot.runApp → boot.first-frame`，每段都要有名字，新的启动步骤也要接一段 |
+| 启动链路 | `boot.binding → boot.locale → boot.kernel → boot.container → boot.window → boot.settings → boot.runApp → boot.first-frame`，每段都要有名字，新的启动步骤也要接一段。`boot.log-attach` 在**后台**发出去（`_attachLogs()`，不 await），所以它在汇总里可能比 `first-frame` 还晚回来 |
 | 首帧后 | `late.tray / late.log-align / late.sync.flush / late.notify.restart / late.update.check / late.calendar.pull` 各自计时，用来验证「延后初始化」没有反过来把别的事拖慢 |
 | 页面渲染 | 页面外面套 `PerfPage(name:)`：记「挂载 → 首次上屏 → 第 2 帧」，常挂页面（窄屏 IndexedStack）再记「切到前台帧」 |
 | 数据就绪 | 数据到位处用 `PerfDataReady(name:, id:, detail:)`：同一份数据只记一次，`detail` 写「几列 / 几卡」 |
 | 用户感知 | `Listener.onPointerDown → Perf.noteInput()`，`panelView` 变化 → `Perf.markNav()`；页面日志尾部自动带「点击后 Xms」 |
 | 帧抖动 | `PerfFrames` 每秒汇总一次，只在出现 > 32ms 的帧时写一行：`build 最大 … / raster 最大 …`（build 慢查重建，raster 慢查阴影/模糊/大图） |
 | 对比 | 启动完成 5 秒后写一行 `boot 汇总`：各段耗时 + `late` 最慢项。对比两个版本只看这一行 |
-| 缓冲 | 日志 attach 之前的刻度先进内存，`Perf.flushBuffer()` 补写，别让启动前几步丢在日志外 |
+| 缓冲 | 日志 attach 之前的刻度先进内存（连同**打点时刻**），`Perf.flushBuffer()` 补写，别让启动前几步丢在日志外 |
+| 顺序 | `Perf.write` 只有在「缓冲已空且日志已绑目录」时才直写；其它情况一律进缓冲。绑目录与补写之间还有几毫秒，那几毫秒里直写会插到更早的刻度前面去 |
+| 不挡启动 | 日志目录（`getApplicationSupportDirectory` + 建目录）是**平台通道往返**：实测首次 ~190ms、第二次 ~18ms，贵的不是磁盘而是启动期平台线程在忙。这类「用户看不见、只影响事后排查」的准备一律发出去不等，未绑目录期间的日志由 `DeckLog` 收在内存（上限 300 行）等绑定后补写 |
 
 ## 1.92 本地日志
 
