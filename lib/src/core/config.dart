@@ -265,6 +265,8 @@ class DeckSettings {
     this.appIconBadge = true,
     this.sidebarCollapsed = false,
     this.contentWidth = DeckContentWidth.fixed,
+    this.calendarSync = false,
+    this.calendarId,
   });
 
   final List<DeckAccount> accounts;
@@ -301,6 +303,13 @@ class DeckSettings {
   /// 列表页内容宽度：定宽（760 居中）/ 全宽。窗口偏好，跟账号无关。
   final DeckContentWidth contentWidth;
 
+  /// 把卡片的到期日单向写进系统日历。默认关：这事要系统日历权限，不能
+  /// 装完就伸手要。
+  final bool calendarSync;
+
+  /// 写进哪个日历（系统日历的 id）。空 = 用应用自己建的那个。
+  final String? calendarId;
+
   bool get hasAccounts => accounts.isNotEmpty;
 
   @override
@@ -318,6 +327,8 @@ class DeckSettings {
           appIconBadge == other.appIconBadge &&
           sidebarCollapsed == other.sidebarCollapsed &&
           contentWidth == other.contentWidth &&
+          calendarSync == other.calendarSync &&
+          calendarId == other.calendarId &&
           _listEquals(accounts, other.accounts);
 
   @override
@@ -333,6 +344,8 @@ class DeckSettings {
       appIconBadge,
       sidebarCollapsed,
       contentWidth,
+      calendarSync,
+      calendarId,
       Object.hashAll(accounts));
 
   /// 当前账号；activeAccountId 失效时退回第一个，避免界面空掉。
@@ -357,6 +370,9 @@ class DeckSettings {
     bool? appIconBadge,
     bool? sidebarCollapsed,
     DeckContentWidth? contentWidth,
+    bool? calendarSync,
+    String? calendarId,
+    bool clearCalendarId = false,
   }) =>
       DeckSettings(
         accounts: accounts ?? this.accounts,
@@ -371,6 +387,8 @@ class DeckSettings {
         appIconBadge: appIconBadge ?? this.appIconBadge,
         sidebarCollapsed: sidebarCollapsed ?? this.sidebarCollapsed,
         contentWidth: contentWidth ?? this.contentWidth,
+        calendarSync: calendarSync ?? this.calendarSync,
+        calendarId: clearCalendarId ? null : (calendarId ?? this.calendarId),
       );
 
   /// 同 id 则替换，否则追加。
@@ -399,6 +417,8 @@ class DeckSettings {
       appIconBadge: appIconBadge,
       sidebarCollapsed: sidebarCollapsed,
       contentWidth: contentWidth,
+      calendarSync: calendarSync,
+      calendarId: calendarId,
     );
   }
 
@@ -421,6 +441,8 @@ class DeckSettings {
       appIconBadge: appIconBadge,
       sidebarCollapsed: sidebarCollapsed,
       contentWidth: contentWidth,
+      calendarSync: calendarSync,
+      calendarId: calendarId,
     );
   }
 
@@ -439,6 +461,8 @@ class DeckSettings {
         'appIconBadge': appIconBadge,
         'sidebarCollapsed': sidebarCollapsed,
         'contentWidth': contentWidth.id,
+        'calendarSync': calendarSync,
+        if (calendarId != null) 'calendarId': calendarId,
       };
 
   factory DeckSettings.fromJson(Map<String, dynamic> json) {
@@ -464,6 +488,8 @@ class DeckSettings {
       appIconBadge: json['appIconBadge'] as bool? ?? true,
       sidebarCollapsed: json['sidebarCollapsed'] as bool? ?? false,
       contentWidth: DeckContentWidth.fromId(json['contentWidth'] as String?),
+      calendarSync: json['calendarSync'] as bool? ?? false,
+      calendarId: json['calendarId'] as String?,
     );
   }
 }

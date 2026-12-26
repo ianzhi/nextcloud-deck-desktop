@@ -2,6 +2,9 @@ import Cocoa
 import FlutterMacOS
 
 class MainFlutterWindow: NSWindow {
+  /// 日历通道要活到应用退出：方法处理闭包对它只有弱引用，得有人强引用住。
+  private var calendarChannel: DeckCalendarChannel?
+
   override func awakeFromNib() {
     let flutterViewController = FlutterViewController()
     let windowFrame = self.frame
@@ -35,6 +38,10 @@ class MainFlutterWindow: NSWindow {
         result(FlutterMethodNotImplemented)
       }
     }
+
+    // 系统日历（EventKit）。只有用户在设置里打开「同步到系统日历」才会用。
+    calendarChannel = DeckCalendarChannel(
+      messenger: flutterViewController.engine.binaryMessenger)
 
     super.awakeFromNib()
   }

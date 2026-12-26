@@ -3,6 +3,7 @@
 
 import 'dart:convert';
 import 'dart:io';
+import 'package:flutter_nc_deck/src/core/calendar_link.dart';
 import 'package:flutter_nc_deck/src/core/models.dart';
 import 'package:flutter_nc_deck/src/i18n/deck_strings.dart';
 import 'package:path_provider/path_provider.dart';
@@ -417,6 +418,38 @@ class LocalStore {
     final db = await _databaseOrNull();
     if (db == null) return;
     await _writeMeta(db, _etagKey(key), etag);
+  }
+
+  // --- 系统日历对照表（卡片 id → 日程绑定 + 上次同步基线） ---
+
+  static const String _calendarEventsKey = 'calendar_events';
+
+  /// 读过一次就留在内存里：每张卡保存都要用，不值得每次回表。
+  Map<int, CalendarLink>? _calendarLinks;
+
+  Future<Map<int, CalendarLink>> readCalendarLinks() async {
+    final cached = _calendarLinks;
+    if (cached != null) return Map<int, CalendarLink>.of(cached);
+    final db = await _databaseOrNull();
+    if (db == null) return <int, CalendarLink>{};
+    final raw = await _readMeta(db, _calendarEventsKey);
+    var links = <int, CalendarLink>{};
+    if (raw != null && raw.isNotEmpty) {
+      try {
+        links = CalendarLink.decodeAll(jsonDecode(raw));
+      } catch (_) {
+        // 坏数据当没有：最坏结果是重写一遍日程。
+      }
+    }
+    _calendarLinks = links;
+    return Map<int, CalendarLink>.of(links);
+  }
+
+  Future<void> writeCalendarLinks(Map<int, CalendarLink> links) async {
+    _calendarLinks = Map<int, CalendarLink>.of(links);
+    final db = await _databaseOrNull();
+    if (db == null) return;
+    await _writeMeta(db, _calendarEventsKey, CalendarLink.encodeAll(links));
   }
 
   DateTime _dateOf(String? raw) =>

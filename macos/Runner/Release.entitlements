@@ -6,5 +6,9 @@
 	     代价是失去系统级文件隔离，换来 Sparkle 之外能做到的原地换包。 -->
 	<key>com.apple.security.network.client</key>
 	<true/>
+	<!-- 系统日历（EventKit）：把卡片到期日写进日历。只看/写日历事件，
+	     不碰通讯录、照片等其他个人信息。 -->
+	<key>com.apple.security.personal-information.calendars</key>
+	<true/>
 </dict>
 </plist>

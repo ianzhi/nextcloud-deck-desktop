@@ -625,6 +625,20 @@ class ZhStrings extends DeckStrings {
   @override
   String get settingsGroupNotifications => '到期提醒与推送';
 
+  // --- 系统日历 ---
+  String get calendarSection => '日历';
+  String get settingsGroupCalendar => '到期日写进系统日历';
+  String get calendarSyncLabel => '同步到系统日历';
+  String get calendarSyncHint => '卡片到期日和系统日历双向同步：在日历里改日期会写回卡片，删掉日程会清空到期日';
+  String get calendarUnsupported => '这个平台不支持写系统日历';
+  String get calendarDenied => '没有日历权限，无法同步';
+  String get calendarTargetLabel => '写入哪个日历';
+  String get calendarTargetHint => '默认写进应用自己建的 Deck Desktop 日历';
+  String get calendarTargetDefault => 'Deck Desktop';
+  String get calendarPickTitle => '选择日历';
+  String get calendarSyncNow => '立即同步';
+  String get calendarSynced => '日历已同步';
+
   @override
   String get settingsRowTheme => '主题';
 

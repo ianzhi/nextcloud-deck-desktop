@@ -80,6 +80,30 @@ Future<void> main() async {
     // 服务器通知：有 notify_push 就走长连接，没有就定时轮询。
     unawaited(container.read(serverNotificationServiceProvider).restart());
   }
+
+  // 系统日历双向同步的读回时机：启动一次、切回前台一次（60 秒内不重复）。
+  unawaited(container.read(calendarSyncProvider).pullChanges());
+  CalendarSyncResumeWatcher(container).attach();
+}
+
+/// 只在应用重新回到前台时才对一次日历：日程改动都发生在应用外面，
+/// 用户改完切回来刚好。
+class CalendarSyncResumeWatcher with WidgetsBindingObserver {
+  CalendarSyncResumeWatcher(this._container);
+
+  final ProviderContainer _container;
+  DateTime _last = DateTime.fromMillisecondsSinceEpoch(0);
+
+  void attach() => WidgetsBinding.instance.addObserver(this);
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) return;
+    final now = DateTime.now();
+    if (now.difference(_last) < const Duration(seconds: 60)) return;
+    _last = now;
+    unawaited(_container.read(calendarSyncProvider).pullChanges());
+  }
 }
 
 class DeckApp extends ConsumerWidget {

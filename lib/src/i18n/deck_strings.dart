@@ -396,6 +396,20 @@ abstract class DeckStrings {
   String get settingsGroupFeedback;
   String get settingsGroupNotifications;
 
+  // --- 系统日历 ---
+  String get calendarSection;
+  String get settingsGroupCalendar;
+  String get calendarSyncLabel;
+  String get calendarSyncHint;
+  String get calendarUnsupported;
+  String get calendarDenied;
+  String get calendarTargetLabel;
+  String get calendarTargetHint;
+  String get calendarTargetDefault;
+  String get calendarPickTitle;
+  String get calendarSyncNow;
+  String get calendarSynced;
+
   /// 设置页里的行标题：分组叫「外观」，行叫「主题」；分组叫「语言」，行叫「界面语言」。
   String get settingsRowTheme;
   String get settingsRowLanguage;

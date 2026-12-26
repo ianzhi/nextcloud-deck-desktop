@@ -178,6 +178,20 @@ class AccountActions {
     return true;
   }
 
+  /// 系统日历同步开关。打开时申请日历权限、建日历并回填一次；拒绝就保持关。
+  Future<bool> setCalendarSync(bool enabled) async {
+    final calendar = _ref.read(calendarSyncProvider);
+    if (!enabled) {
+      await calendar.disable();
+      return true;
+    }
+    return calendar.enable();
+  }
+
+  /// 换写入哪个系统日历（系统日历的 id）。
+  Future<void> setCalendarTarget(String calendarId) =>
+      _ref.read(calendarSyncProvider).setCalendar(calendarId);
+
   /// 应用内未读提示的样式：数字角标 / 红点 / 不提示。
   Future<void> setBadgeStyle(DeckBadgeStyle style) async {
     final settings = await _load();

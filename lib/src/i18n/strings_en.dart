@@ -694,6 +694,22 @@ class EnStrings extends DeckStrings {
   @override
   String get settingsGroupNotifications => 'Reminders and push';
 
+  // --- 系统日历 ---
+  String get calendarSection => 'Calendar';
+  String get settingsGroupCalendar => 'Due dates in your calendar';
+  String get calendarSyncLabel => 'Sync to system calendar';
+  String get calendarSyncHint =>
+      'Two-way: due dates go into your calendar, and date changes or deletions in the calendar come back to the card';
+  String get calendarUnsupported => 'Writing to the system calendar is not supported on this platform';
+  String get calendarDenied => 'No calendar permission, cannot sync';
+  String get calendarTargetLabel => 'Calendar to write into';
+  String get calendarTargetHint =>
+      "Defaults to the app's own Deck Desktop calendar";
+  String get calendarTargetDefault => 'Deck Desktop';
+  String get calendarPickTitle => 'Choose a calendar';
+  String get calendarSyncNow => 'Sync now';
+  String get calendarSynced => 'Calendar synced';
+
   @override
   String get settingsRowTheme => 'Theme';
 

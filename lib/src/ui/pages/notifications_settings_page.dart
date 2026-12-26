@@ -8,6 +8,7 @@ import 'package:flutter_nc_deck/src/i18n/strings_scope.dart';
 import 'package:flutter_nc_deck/src/providers/providers.dart';
 import 'package:flutter_nc_deck/src/ui/design/components.dart';
 import 'package:flutter_nc_deck/src/ui/design/theme.dart';
+import 'package:flutter_nc_deck/src/ui/features/account/calendar_settings_group.dart';
 import 'package:flutter_nc_deck/src/ui/widgets/mobile_title_bar.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -41,7 +42,10 @@ class NotificationSettingsPage extends StatelessWidget {
               child: DeckPageWidth(
                 child: ListView(
                   padding: DeckSpace.panelPage,
-                  children: const [NotificationSettingsBody()],
+                  children: const [
+                    NotificationSettingsBody(),
+                    CalendarSettingsGroup(),
+                  ],
                 ),
               ),
             ),

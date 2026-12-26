@@ -24,6 +24,10 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>$(MACOSX_DEPLOYMENT_TARGET)</string>
+	<key>NSCalendarsUsageDescription</key>
+	<string>把卡片的到期日写进系统日历，方便在日历里统一看排期。</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>把卡片的到期日写进系统日历，方便在日历里统一看排期。只写入，不会读取你已有的日程。</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsArbitraryLoads</key>

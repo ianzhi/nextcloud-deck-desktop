@@ -562,7 +562,29 @@ class DeckActions {
     if (ok && labels != null) {
       await _syncLabels(board, card, labels);
     }
+    if (ok) {
+      // 到期日 / 标题 / 完成状态变了，系统日历里那条日程跟着改。
+      await _ref.read(calendarSyncProvider).onCardSaved(board, target);
+    }
     return ok;
+  }
+
+  /// 系统日历里改了/删了日程，把结果写回卡片到期日。
+  ///
+  /// 走 [updateCard]，所以会打一次正常的 PUT，并且触发日历同步把基线刷新——
+  /// 这样同一轮对账不会因为「卡片变了」又反手把日历改回去。
+  Future<bool> setCardDueFromCalendar(
+    DeckBoard board,
+    DeckCard card, {
+    DateTime? due,
+    bool clear = false,
+  }) {
+    return updateCard(
+      board,
+      card,
+      dueDate: clear ? null : due,
+      clearDueDate: clear,
+    );
   }
 
   /// 标记完成 / 取消完成。Deck 用 `done` 这个时间戳表示状态，取消就是写 null。
@@ -677,7 +699,7 @@ class DeckActions {
   }
 
   Future<bool> archiveCard(DeckBoard board, DeckCard card,
-      {bool archived = true}) {
+      {bool archived = true}) async {
     final target = card.copyWith(archived: archived);
     DeckBoard mutate(DeckBoard b) => _replaceCard(
           b,
@@ -688,7 +710,7 @@ class DeckActions {
     if (card.id < 0) {
       return _localOnly(board: board, mutate: mutate);
     }
-    return _apply(
+    final ok = await _apply(
       board: board,
       mutate: mutate,
       op: PendingOp(
@@ -698,6 +720,10 @@ class DeckActions {
         createdAt: DateTime.now(),
       ),
     );
+    if (ok) {
+      await _ref.read(calendarSyncProvider).onCardSaved(board, target);
+    }
+    return ok;
   }
 
   Future<bool> deleteCard(DeckBoard board, DeckCard card) async {
@@ -714,7 +740,7 @@ class DeckActions {
       return true;
     }
 
-    return _apply(
+    final ok = await _apply(
       board: board,
       mutate: mutate,
       op: PendingOp(
@@ -723,6 +749,10 @@ class DeckActions {
         createdAt: DateTime.now(),
       ),
     );
+    if (ok) {
+      await _ref.read(calendarSyncProvider).onCardDeleted(card.id);
+    }
+    return ok;
   }
 
   // --- 板级设置（config，只在线上做） ---
