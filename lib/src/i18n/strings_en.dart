@@ -202,6 +202,38 @@ class EnStrings extends DeckStrings {
   @override
   String get notificationOpenInBrowser => 'Open in browser';
   @override
+  String get notificationHandled => 'Handled';
+  @override
+  String notificationHandledAt(String when) => 'Handled · $when';
+  @override
+  String get deleteNotification => 'Delete notification';
+  @override
+  String updateNoticeTitle(String version) => 'Version $version is available';
+  @override
+  String get updateNoticeBody =>
+      'Open Settings to download and restart — nothing you are doing is affected.';
+  @override
+  String get newBoardDialogHint =>
+      'Name, colour and due reminders in one go; the board opens right away and stays editable in its settings.';
+  @override
+  String get boardNameLabel => 'Name';
+  @override
+  String get boardNameFieldHint => 'e.g. Product research';
+  @override
+  String get boardNameHint => 'Required · up to 100 characters';
+  @override
+  String get notifyDueHint =>
+      'Reminders come from the server and follow the master switch in Me → Notifications.';
+  @override
+  String get boardColorLabel => 'Colour';
+  @override
+  String get boardColorHint =>
+      'Used for the sidebar dot and the board header.';
+  @override
+  String get boardCreateNote => 'Opens right after creating';
+  @override
+  String get createBoardAction => 'Create';
+  @override
   String get activityLoadMore => 'Load earlier activity';
   @override
   String get activityAllLoaded => 'That is the earliest activity';

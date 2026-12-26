@@ -3,6 +3,7 @@
 
 import 'package:flutter_nc_deck/src/core/local_reminders.dart' show NotificationTarget;
 import 'package:flutter_nc_deck/src/core/notification_inbox.dart';
+import 'package:flutter_nc_deck/src/core/platform.dart' show isDesktopPlatform;
 import 'package:flutter_nc_deck/src/core/server_notifications.dart';
 import 'package:flutter_nc_deck/src/i18n/strings_scope.dart';
 import 'package:flutter_nc_deck/src/state/notification_inbox_state.dart';
@@ -84,9 +85,9 @@ class NotificationsView extends ConsumerWidget {
       );
     } else {
       final groups = groupByDay(inbox.entries);
-      // 「等你处理」和已读是两回事：看过不代表处理了，动作没点之前一直算待办。
-      final pending =
-          inbox.entries.where((e) => e.note.hasActions).length;
+      // 「等你处理」和已读是两回事：看过不代表处理了，动作没点之前一直算待办；
+      // 点过动作的那条按钮已经锁上，也不再计数。
+      final pending = inbox.pending;
       body = RefreshIndicator(
         onRefresh: () async {
           await ref.read(serverNotificationServiceProvider).refreshNow();
@@ -280,13 +281,13 @@ class _PendingHint extends StatelessWidget {
 ///
 /// 只有服务端给了 `actions` 才有这一行。在应用内能直接发的（GET/POST/DELETE
 /// 指向通知接口）就地发；需要浏览器或带参数的交给系统浏览器。成功后服务端已经
-/// 把这条通知撤了，本地跟着删掉即可。
+/// 把这条通知撤了，本地只把它标成「已处理」——按钮锁上、条目留着回看。
 class _NotificationActions extends ConsumerStatefulWidget {
   const _NotificationActions({required this.entry, required this.onDone});
 
   final InboxEntry entry;
 
-  /// 动作执行成功：把整条从列表里拿掉。
+  /// 动作执行成功：把这条标成已处理（不删除）。
   final Future<void> Function() onDone;
 
   @override
@@ -301,7 +302,10 @@ class _NotificationActionsState extends ConsumerState<_NotificationActions> {
 
   Future<void> _run(NotificationAction action) async {
     if (_working) return;
+    // 浏览器型动作也先锁住：点过一次就不再重复开窗口。
     if (action.needsBrowser) {
+      await widget.onDone();
+      if (!mounted) return;
       final client = ref.read(deckClientProvider);
       final raw = action.link.trim();
       final url = raw.startsWith('http')
@@ -330,8 +334,34 @@ class _NotificationActionsState extends ConsumerState<_NotificationActions> {
 
   @override
   Widget build(BuildContext context) {
-    final actions = widget.entry.note.actions;
+    final entry = widget.entry;
+    final actions = entry.note.actions;
     if (actions.isEmpty) return const SizedBox.shrink();
+    // 处理过的只留一行灰字：让用户知道这条已经点了，也顺手告诉什么时候点的。
+    if (entry.handled) {
+      return Container(
+        padding: const EdgeInsets.only(top: DeckSpace.md),
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: DeckPalette.border)),
+        ),
+        child: Row(
+          children: [
+            Icon(Icons.check_circle_outline, size: 13, color: DeckPalette.faint),
+            const SizedBox(width: DeckSpace.sm),
+            Text(
+              entry.handledAt == null
+                  ? context.s.notificationHandled
+                  : context.s
+                      .notificationHandledAt(formatRelative(entry.handledAt!)),
+              style: TextStyle(
+                fontSize: DeckType.micro,
+                color: DeckPalette.faint,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
     return Container(
       padding: const EdgeInsets.only(top: DeckSpace.md),
       decoration: BoxDecoration(
@@ -368,118 +398,200 @@ class _NotificationActionsState extends ConsumerState<_NotificationActions> {
   }
 }
 
-class _NotificationRow extends ConsumerWidget {
+class _NotificationRow extends ConsumerStatefulWidget {
   const _NotificationRow({required this.entry, required this.onOpen});
 
   final InboxEntry entry;
   final void Function(InboxEntry entry) onOpen;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final note = entry.note;
-    final hasTarget = cardLinkTarget(note.link) != null;
-    final body = notificationBodyOf(note);
+  ConsumerState<_NotificationRow> createState() => _NotificationRowState();
+}
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: Dismissible(
-        key: ValueKey('notification-${note.id}'),
-        direction: DismissDirection.endToStart,
-        background: Container(
-          alignment: Alignment.centerRight,
-          padding: const EdgeInsets.only(right: 16),
-          decoration: BoxDecoration(
-            color: DeckPalette.danger.withValues(alpha: 0.14),
-            borderRadius: DeckRadius.mdAll,
-          ),
-          child:
-              Icon(Icons.delete_outline, size: 18, color: DeckPalette.danger),
-        ),
-        onDismissed: (_) => _dismiss(ref, note.id),
-        child: DeckSurface(
-          radius: DeckRadius.md,
-          padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
-          onTap: () => onOpen(entry),
+class _NotificationRowState extends ConsumerState<_NotificationRow> {
+  bool _hover = false;
+
+  /// 右键菜单：桌面上唯一的「删除」入口之一（另一个是 hover 出来的垃圾桶）。
+  Future<void> _contextMenu(BuildContext context, Offset global) async {
+    final overlay =
+        Overlay.of(context).context.findRenderObject() as RenderBox?;
+    if (overlay == null) return;
+    final picked = await showMenu<String>(
+      context: context,
+      position: RelativeRect.fromRect(
+        global & const Size(1, 1),
+        Offset.zero & overlay.size,
+      ),
+      color: DeckPalette.surfaceHi,
+      shape: RoundedRectangleBorder(
+        borderRadius: DeckRadius.lgAll,
+        side: BorderSide(color: DeckPalette.border),
+      ),
+      items: [
+        PopupMenuItem<String>(
+          value: 'delete',
+          height: 34,
           child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Padding(
-                padding: const EdgeInsets.only(top: 3),
-                child: Icon(
-                  entry.read
-                      ? Icons.notifications_none
-                      : Icons.notifications_active,
-                  size: 16,
-                  color: entry.read ? DeckPalette.faint : DeckPalette.accent,
-                ),
-              ),
+              Icon(Icons.delete_outline, size: 15, color: DeckPalette.danger),
               const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      notificationTitleOf(note),
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: DeckType.body,
-                        height: DeckType.line,
-                        fontWeight:
-                            entry.read ? FontWeight.w400 : FontWeight.w600,
-                        color: entry.read ? DeckPalette.sub : DeckPalette.text,
-                      ),
-                    ),
-                    if (body.isNotEmpty && body != note.app) ...[
-                      const SizedBox(height: 3),
-                      Text(
-                        body,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: DeckType.caption,
-                          color: DeckPalette.faint,
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: 5),
-                    Row(
-                      children: [
-                        Text(
-                          note.app,
-                          style: TextStyle(
-                            fontSize: DeckType.micro,
-                            color: DeckPalette.faint,
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          formatRelative(note.datetime),
-                          style: TextStyle(
-                            fontSize: DeckType.micro,
-                            color: DeckPalette.faint,
-                          ),
-                        ),
-                        if (hasTarget) ...[
-                          const Spacer(),
-                          Icon(Icons.arrow_forward,
-                              size: 13, color: DeckPalette.faint),
-                        ],
-                      ],
-                    ),
-                    if (note.hasActions)
-                      _NotificationActions(
-                        entry: entry,
-                        onDone: () => _dismiss(ref, note.id),
-                      ),
-                  ],
+              Text(
+                context.s.deleteNotification,
+                style: TextStyle(
+                  fontSize: DeckType.body,
+                  color: DeckPalette.danger,
                 ),
               ),
             ],
           ),
         ),
+      ],
+    );
+    if (picked == 'delete') await _dismiss(ref, widget.entry.id);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final entry = widget.entry;
+    final note = entry.note;
+    final hasTarget = cardLinkTarget(note.link) != null;
+    final body = notificationBodyOf(note);
+    final touch = isCompactWidth(context) || !isDesktopPlatform;
+
+    final card = DeckSurface(
+      radius: DeckRadius.md,
+      padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
+      onTap: () => widget.onOpen(entry),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 3),
+            child: Icon(
+              entry.read ? Icons.notifications_none : Icons.notifications_active,
+              size: 16,
+              color: entry.read ? DeckPalette.faint : DeckPalette.accent,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  notificationTitleOf(note),
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: DeckType.body,
+                    height: DeckType.line,
+                    fontWeight:
+                        entry.read ? FontWeight.w400 : FontWeight.w600,
+                    color: entry.read ? DeckPalette.sub : DeckPalette.text,
+                  ),
+                ),
+                if (body.isNotEmpty && body != note.app) ...[
+                  const SizedBox(height: 3),
+                  Text(
+                    body,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: DeckType.caption,
+                      color: DeckPalette.faint,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 5),
+                Row(
+                  children: [
+                    Text(
+                      note.app,
+                      style: TextStyle(
+                        fontSize: DeckType.micro,
+                        color: DeckPalette.faint,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      formatRelative(note.datetime),
+                      style: TextStyle(
+                        fontSize: DeckType.micro,
+                        color: DeckPalette.faint,
+                      ),
+                    ),
+                    if (hasTarget) ...[
+                      const Spacer(),
+                      Icon(Icons.arrow_forward,
+                          size: 13, color: DeckPalette.faint),
+                    ],
+                  ],
+                ),
+                if (note.hasActions)
+                  _NotificationActions(
+                    entry: entry,
+                    onDone: () =>
+                        ref.read(notificationInboxProvider.notifier)
+                            .markHandled(note.id),
+                  ),
+              ],
+            ),
+          ),
+          // 桌面：鼠标落上去才出现垃圾桶。触屏没有 hover，走滑动删除。
+          if (!touch)
+            AnimatedOpacity(
+              duration: const Duration(milliseconds: 120),
+              opacity: _hover ? 1 : 0,
+              child: IgnorePointer(
+                ignoring: !_hover,
+                child: Padding(
+                  padding: const EdgeInsets.only(left: 4, top: 1),
+                  child: IconBtn(
+                    icon: Icons.delete_outline,
+                    tooltip: context.s.deleteNotification,
+                    color: DeckPalette.faint,
+                    onTap: () => _dismiss(ref, note.id),
+                  ),
+                ),
+              ),
+            ),
+        ],
       ),
+    );
+
+    final row = MouseRegion(
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: GestureDetector(
+        onSecondaryTapDown: touch
+            ? null
+            : (details) => _contextMenu(context, details.globalPosition),
+        child: card,
+      ),
+    );
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      // 滑动删除只留给触屏：桌面上鼠标划不动，还会跟横向滚动抢手势。
+      child: touch
+          ? Dismissible(
+              key: ValueKey('notification-${note.id}'),
+              direction: DismissDirection.endToStart,
+              background: Container(
+                alignment: Alignment.centerRight,
+                padding: const EdgeInsets.only(right: 16),
+                decoration: BoxDecoration(
+                  color: DeckPalette.danger.withValues(alpha: 0.14),
+                  borderRadius: DeckRadius.mdAll,
+                ),
+                child: Icon(Icons.delete_outline,
+                    size: 18, color: DeckPalette.danger),
+              ),
+              onDismissed: (_) => _dismiss(ref, note.id),
+              child: row,
+            )
+          : row,
     );
   }
 }

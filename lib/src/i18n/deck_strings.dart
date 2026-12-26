@@ -139,6 +139,30 @@ abstract class DeckStrings {
   String notificationPending(int count);
   /// 动作只能交给浏览器时用的按钮/提示。
   String get notificationOpenInBrowser;
+  /// 询问式动作已经点过（按钮锁上，条目留着回看）。
+  String get notificationHandled;
+  /// 「已处理 · 3 分钟前」。
+  String notificationHandledAt(String when);
+  /// 删除一条通知（桌面 hover 图标 / 右键菜单）。
+  String get deleteNotification;
+
+  /// 更新提示（应用内浮层）：标题带版本号。
+  String updateNoticeTitle(String version);
+  /// 更新提示：告诉用户去哪儿更新。
+  String get updateNoticeBody;
+
+  /// 新建看板弹窗：说明行。
+  String get newBoardDialogHint;
+  String get boardNameLabel;
+  String get boardNameFieldHint;
+  String get boardNameHint;
+  /// 到期提醒那一行的小字（走服务端通知）。
+  String get notifyDueHint;
+  String get boardColorLabel;
+  String get boardColorHint;
+  String get boardCreateNote;
+  String get createBoardAction;
+
   /// 活动流继续往前翻。
   String get activityLoadMore;
   /// 活动流已经到底。

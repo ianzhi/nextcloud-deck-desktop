@@ -14,16 +14,40 @@ import 'package:flutter_nc_deck/src/core/server_notifications.dart';
 /// 列表最多留多少条。够翻几天，也不至于把配置撑大。
 const int inboxLimit = 100;
 
-/// 列表里的一条：通知本体 + 本地已读标记。
+/// 列表里的一条：通知本体 + 本地已读标记 + 询问式动作是否已处理。
 class InboxEntry {
-  const InboxEntry({required this.note, required this.read});
+  const InboxEntry({
+    required this.note,
+    required this.read,
+    this.handled = false,
+    this.handledAt,
+  });
 
   final ServerNotification note;
   final bool read;
 
+  /// 询问式动作已经点过（接受 / 拒绝 / 浏览器打开）。
+  ///
+  /// 服务端处理完会把这条通知撤掉，本地却要留着：一来用户能回看「我批过什么」，
+  /// 二来同一组按钮不该一直亮着让人重复点——点过一次就锁上。
+  final bool handled;
+
+  /// 处理时间，用来在行里写「已处理 · 3 分钟前」。老数据没有就留空。
+  final DateTime? handledAt;
+
   int get id => note.id;
 
+  /// 是否还等着处理：有动作且还没点过。
+  bool get awaitingAction => note.hasActions && !handled;
+
   InboxEntry asRead() => read ? this : InboxEntry(note: note, read: true);
+
+  InboxEntry asHandled(DateTime at) => InboxEntry(
+        note: note,
+        read: true,
+        handled: true,
+        handledAt: handledAt ?? at,
+      );
 
   Map<String, Object?> toJson() => {
         'id': note.id,
@@ -37,6 +61,8 @@ class InboxEntry {
         if (note.actions.isNotEmpty)
           'actions': [for (final a in note.actions) a.toJson()],
         'read': read,
+        if (handled) 'handled': true,
+        if (handledAt != null) 'handled_at': handledAt!.toIso8601String(),
       };
 
   static InboxEntry? fromJson(Map<String, dynamic> json) {
@@ -53,7 +79,13 @@ class InboxEntry {
     });
     // 没有 id 的记录没法去重、也没法再被服务器更新，直接扔掉。
     if (note.id <= 0) return null;
-    return InboxEntry(note: note, read: json['read'] == true);
+    final handledAt = DateTime.tryParse('${json['handled_at'] ?? ''}');
+    return InboxEntry(
+      note: note,
+      read: json['read'] == true,
+      handled: json['handled'] == true,
+      handledAt: handledAt,
+    );
   }
 }
 
@@ -74,7 +106,13 @@ List<InboxEntry> mergeInbox(
   for (final note in incoming) {
     final previous = byId[note.id];
     final read = previous?.read == true || markRead;
-    byId[note.id] = InboxEntry(note: note, read: read);
+    byId[note.id] = InboxEntry(
+      note: note,
+      read: read,
+      // 处理过就一直算处理过：服务端再把同一条推回来也不该重新弹按钮。
+      handled: previous?.handled == true,
+      handledAt: previous?.handledAt,
+    );
   }
   final merged = byId.values.toList()
     ..sort((a, b) => b.id.compareTo(a.id));
@@ -85,6 +123,10 @@ List<InboxEntry> mergeInbox(
 /// 没读的条数，给角标用。
 int unreadCount(Iterable<InboxEntry> entries) =>
     entries.where((e) => !e.read).length;
+
+/// 还等着用户处理的条数（有动作、还没点过）。已读不算处理完。
+int pendingCount(Iterable<InboxEntry> entries) =>
+    entries.where((e) => e.awaitingAction).length;
 
 /// 已经读过的老通知，被服务器删掉之后就只剩本地这份，用来当"删除"的接口。
 List<InboxEntry> withoutEntry(Iterable<InboxEntry> entries, int id) =>

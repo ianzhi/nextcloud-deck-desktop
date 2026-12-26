@@ -38,6 +38,8 @@ class InAppToastHost extends ConsumerWidget {
               NotificationTarget(boardId: boardId, cardId: cardId);
         case InAppNoticeAction.myDay:
           ref.read(panelViewProvider.notifier).state = PanelView.myDay;
+        case InAppNoticeAction.settings:
+          ref.read(panelViewProvider.notifier).state = PanelView.settings;
         case InAppNoticeAction.none:
           break;
       }

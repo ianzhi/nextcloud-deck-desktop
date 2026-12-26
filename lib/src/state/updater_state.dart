@@ -5,9 +5,13 @@ import 'dart:async';
 import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter_nc_deck/src/core/app_identity.dart';
+import 'package:flutter_nc_deck/src/core/deck_log.dart';
+import 'package:flutter_nc_deck/src/core/in_app_notice.dart';
 import 'package:flutter_nc_deck/src/core/updater.dart';
 import 'package:flutter_nc_deck/src/i18n/deck_strings.dart';
+import 'package:flutter_nc_deck/src/providers/notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 enum UpdateStage {
   /// 还没查过，或查完没结果。
@@ -70,11 +74,18 @@ class UpdateState {
 
 /// 更新的全部状态流转都在这里。界面只管读，不自己发请求。
 class UpdateController extends StateNotifier<UpdateState> {
-  UpdateController(this._service, {this.currentVersion = appVersion})
-      : super(const UpdateState());
+  UpdateController(
+    this._service, {
+    this.currentVersion = appVersion,
+    this.onAvailable,
+  }) : super(const UpdateState());
 
   final UpdateService _service;
   final String currentVersion;
+
+  /// 查到新版本时回调一次：由 provider 接成「应用内浮层提示」，控制器自己
+  /// 不认识界面，也不该认识。
+  final void Function(UpdateRelease release)? onAvailable;
 
   CancelToken? _cancelToken;
 
@@ -95,6 +106,7 @@ class UpdateController extends StateNotifier<UpdateState> {
               release: release,
               lastChecked: DateTime.now(),
             );
+      if (release != null) onAvailable?.call(release);
 
       // 端到端测试用：查到就装，不等用户点。
       if (release != null &&
@@ -128,6 +140,7 @@ class UpdateController extends StateNotifier<UpdateState> {
               release: release,
               lastChecked: DateTime.now(),
             );
+      if (release != null) onAvailable?.call(release);
     } catch (e) {
       if (!mounted) return;
       state = state.copyWith(
@@ -199,6 +212,31 @@ class UpdateController extends StateNotifier<UpdateState> {
 final updateServiceProvider = Provider<UpdateService>((ref) => UpdateService());
 
 final updateControllerProvider =
-    StateNotifierProvider<UpdateController, UpdateState>(
-  (ref) => UpdateController(ref.watch(updateServiceProvider)),
-);
+    StateNotifierProvider<UpdateController, UpdateState>((ref) {
+  return UpdateController(
+    ref.watch(updateServiceProvider),
+    onAvailable: (release) => unawaited(_announceUpdate(release, ref)),
+  );
+});
+
+/// 查到新版本 → 应用内浮层提示一次（同一个版本只提示一次）。
+///
+/// 不弹对话框：换包要退出应用，得用户自己决定什么时候装；设置页那段「更新」
+/// 分组照旧是唯一的操作入口，浮层只负责告诉他「有新版本，点我过去」。
+Future<void> _announceUpdate(UpdateRelease release, Ref ref) async {
+  const key = 'update.notified.version';
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getString(key) == release.version) return;
+    await prefs.setString(key, release.version);
+  } catch (_) {
+    // 记不住提示过没提示过就照常提示，总比静默不提示强。
+  }
+  final strings = DeckStrings.current;
+  DeckLog.instance.info('update', 'available ${release.version} → in-app notice');
+  ref.read(inAppNoticeProvider.notifier).push(
+        title: strings.updateNoticeTitle(release.version),
+        body: strings.updateNoticeBody,
+        action: InAppNoticeAction.settings,
+      );
+}

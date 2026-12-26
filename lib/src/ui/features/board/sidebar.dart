@@ -11,6 +11,7 @@ import 'package:flutter_nc_deck/src/ui/design/components.dart';
 import 'package:flutter_nc_deck/src/ui/design/theme.dart';
 import 'package:flutter_nc_deck/src/ui/features/account/add_account_dialog.dart';
 import 'package:flutter_nc_deck/src/ui/features/board/board_menu.dart';
+import 'package:flutter_nc_deck/src/ui/features/board/new_board_dialog.dart';
 import 'package:flutter_nc_deck/src/ui/features/search/search_sheet.dart';
 import 'package:flutter_nc_deck/src/ui/util/responsive.dart';
 import 'package:flutter_nc_deck/src/ui/widgets/avatar.dart';
@@ -39,48 +40,11 @@ class Sidebar extends ConsumerStatefulWidget {
 }
 
 class _SidebarState extends ConsumerState<Sidebar> {
-  bool _creating = false;
   bool _showArchived = false;
-  final TextEditingController _controller = TextEditingController();
-  final FocusNode _createFocus = FocusNode();
 
-  @override
-  void initState() {
-    super.initState();
-    // 和看板列一样：失焦且没内容就收起，别一直挂着一个输入框。
-    _createFocus.addListener(() {
-      if (!_createFocus.hasFocus &&
-          _creating &&
-          _controller.text.trim().isEmpty) {
-        setState(() => _creating = false);
-      }
-    });
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    _createFocus.dispose();
-    super.dispose();
-  }
-
-  void _cancelCreate() {
-    _createFocus.unfocus();
-    // 手机上没有 Esc：取消按钮要顺手把软键盘收掉，否则输入框没了键盘还挂着。
-    FocusManager.instance.primaryFocus?.unfocus();
-    if (_creating) setState(() => _creating = false);
-  }
-
+  /// 新建看板走弹窗：名称、颜色、到期提醒、日历一次设完。
   Future<void> _create() async {
-    final title = _controller.text.trim();
-    if (title.isEmpty) {
-      setState(() => _creating = false);
-      return;
-    }
-    await ref.read(deckActionsProvider).createBoard(title);
-    if (!mounted) return;
-    _controller.clear();
-    setState(() => _creating = false);
+    await showNewBoardDialog(context);
   }
 
   void _setCollapsed(bool value) {
@@ -168,42 +132,11 @@ class _SidebarState extends ConsumerState<Sidebar> {
                       IconBtn(
                         icon: Icons.add,
                         tooltip: context.s.newBoard,
-                        onTap: () => setState(() => _creating = !_creating),
+                        onTap: _create,
                       ),
                     ],
                   ),
                 ),
-                if (_creating)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-                    child: CallbackShortcuts(
-                      bindings: {
-                        const SingleActivator(LogicalKeyboardKey.escape):
-                            _cancelCreate,
-                      },
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: DeckField(
-                              controller: _controller,
-                              focusNode: _createFocus,
-                              autofocus: true,
-                              dense: true,
-                              hint: context.s.newBoardHint,
-                              onSubmitted: (_) => _create(),
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          // 桌面上按 Esc 就行，手机上只有这根明确的「取消」。
-                          IconBtn(
-                            icon: Icons.close,
-                            tooltip: context.s.cancel,
-                            onTap: _cancelCreate,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
                 Expanded(
                   child: boardsAsync.when(
                     loading: () => const Center(

@@ -183,6 +183,34 @@ class ZhStrings extends DeckStrings {
   @override
   String get notificationOpenInBrowser => '在浏览器打开';
   @override
+  String get notificationHandled => '已处理';
+  @override
+  String notificationHandledAt(String when) => '已处理 · $when';
+  @override
+  String get deleteNotification => '删除通知';
+  @override
+  String updateNoticeTitle(String version) => '有新版本 $version';
+  @override
+  String get updateNoticeBody => '点开去设置里下载并重启，不影响现在正在做的事。';
+  @override
+  String get newBoardDialogHint => '名称、颜色、到期提醒一次设好；建好直接打开，之后还能在看板设置里改。';
+  @override
+  String get boardNameLabel => '名称';
+  @override
+  String get boardNameFieldHint => '例如：选品开发';
+  @override
+  String get boardNameHint => '必填 · 最多 100 字';
+  @override
+  String get notifyDueHint => '提醒走服务端通知，跟随「我的 → 通知」总开关。';
+  @override
+  String get boardColorLabel => '颜色';
+  @override
+  String get boardColorHint => '侧栏圆点、看板页头部都取这个颜色。';
+  @override
+  String get boardCreateNote => '创建后直接进入这块看板';
+  @override
+  String get createBoardAction => '创建';
+  @override
   String get activityLoadMore => '加载更早的活动';
   @override
   String get activityAllLoaded => '已经是最早的活动了';

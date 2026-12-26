@@ -21,6 +21,9 @@ class NotificationInboxState {
 
   int get unread => unreadCount(entries);
 
+  /// 还等着处理的条数（有动作且没点过）。顶部提示用它。
+  int get pending => pendingCount(entries);
+
   NotificationInboxState copyWith({
     List<InboxEntry>? entries,
     bool? loading,
@@ -93,8 +96,20 @@ class NotificationInbox extends StateNotifier<NotificationInboxState> {
     await _persist();
   }
 
-  Future<void> remove(int id) async {
+  /// 询问式动作点过了：锁住按钮、顺带算已读，但**不删**这条——用户还能回看。
+  Future<void> markHandled(int id) async {
+    if (state.entries.every((e) => e.id != id || e.handled)) return;
+    final at = DateTime.now();
     state = state.copyWith(
+      entries: [
+        for (final e in state.entries) e.id == id ? e.asHandled(at) : e,
+      ],
+      loading: false,
+    );
+    await _persist();
+  }
+
+  Future<void> remove(int id) async {    state = state.copyWith(
       entries: withoutEntry(state.entries, id),
       loading: false,
     );

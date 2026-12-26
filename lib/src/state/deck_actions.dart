@@ -97,17 +97,21 @@ class DeckActions {
 
   // --- 看板（需要联网） ---
 
-  Future<bool> createBoard(String title) async {
-    final ok = await _remote((c) => c.createBoard(title));
-    if (ok) {
-      final client = _client!;
-      // 刚建完板清单一定变了，这里必然 200；万一服务端回 304 就当失败处理。
-      final boards = await client.fetchBoards();
-      await _store?.writeBoards(boards);
-      final created = boards.where((b) => b.title == title).toList();
-      if (created.isNotEmpty) await selectBoard(created.first.id);
-    }
-    return ok;
+  /// 建一块看板，返回它的 id（失败返回 null）。
+  ///
+  /// 颜色能一起提给 `POST /boards`；到期提醒、日历这些板级 config 接口只能对
+  /// 已存在的看板写，所以由调用方拿到 id 之后再补。
+  Future<int?> createBoard(String title, {String color = '0082C9'}) async {
+    final ok = await _remote((c) => c.createBoard(title, color: color));
+    if (!ok) return null;
+    final client = _client!;
+    // 刚建完板清单一定变了，这里必然 200；万一服务端回 304 就当失败处理。
+    final boards = await client.fetchBoards();
+    await _store?.writeBoards(boards);
+    final created = boards.where((b) => b.title == title).toList();
+    if (created.isEmpty) return null;
+    await selectBoard(created.first.id);
+    return created.first.id;
   }
 
   Future<bool> renameBoard(DeckBoard board, String title) => _remote(
