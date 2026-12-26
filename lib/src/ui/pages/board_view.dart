@@ -18,6 +18,7 @@ import 'package:flutter_nc_deck/src/ui/util/responsive.dart';
 import 'package:flutter_nc_deck/src/ui/widgets/avatar.dart';
 import 'package:flutter_nc_deck/src/ui/widgets/dialogs.dart';
 import 'package:flutter_nc_deck/src/ui/widgets/mobile_title_bar.dart';
+import 'package:flutter_nc_deck/src/ui/widgets/perf_page.dart';
 import 'package:flutter_nc_deck/src/ui/widgets/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/gestures.dart';
@@ -115,7 +116,14 @@ class BoardView extends ConsumerWidget {
             ),
           );
         }
-        return _BoardBody(board: board);
+        // 数据到位这一笔单独记：慢在界面还是慢在网络，看这条日志就分得清。
+        return PerfDataReady(
+          name: 'board',
+          id: board.id,
+          detail: '${board.activeStacks.length} 列 / '
+              '${board.activeStacks.fold<int>(0, (n, s) => n + s.cards.length)} 卡',
+          child: _BoardBody(board: board),
+        );
       },
     );
   }

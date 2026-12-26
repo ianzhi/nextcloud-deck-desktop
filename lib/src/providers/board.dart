@@ -10,6 +10,7 @@ import 'package:flutter_nc_deck/src/core/board_session.dart';
 import 'package:flutter_nc_deck/src/core/deck_client.dart';
 import 'package:flutter_nc_deck/src/core/local_store.dart';
 import 'package:flutter_nc_deck/src/core/models.dart';
+import 'package:flutter_nc_deck/src/core/perf.dart';
 import 'package:flutter_nc_deck/src/i18n/deck_strings.dart';
 import 'package:flutter_nc_deck/src/providers/providers.dart';
 
@@ -37,15 +38,19 @@ final boardsProvider = StreamProvider<List<DeckBoard>>((ref) async* {
     return;
   }
 
+  final cacheSpan = Perf.span('list.cache');
   final cached = await store?.readBoards();
+  cacheSpan.end(note: 'n=${cached?.boards.length ?? 0}');
   if (cached != null && cached.boards.isNotEmpty) {
     yield cached.boards;
   }
 
+  final fetchSpan = Perf.span('list.fetch');
   try {
     final fresh = await client.fetchBoards();
     await store?.writeBoards(fresh);
     sync.markOnline();
+    fetchSpan.end(note: 'n=${fresh.length}');
     yield fresh;
   } on DeckNotModified {
     // 304：手里那份缓存就是最新的，什么都不用改。
@@ -124,7 +129,9 @@ final boardProvider = StreamProvider<DeckBoard?>((ref) async* {
     return;
   }
 
+  final cacheSpan = Perf.span('board.cache');
   final cached = await store?.readBoard(boardId);
+  cacheSpan.end(note: cached == null ? 'miss' : 'hit');
   if (cached != null) {
     yield cached.board;
   } else {
@@ -148,10 +155,14 @@ final boardProvider = StreamProvider<DeckBoard?>((ref) async* {
     }
   }
 
+  final fetchSpan = Perf.span('board.fetch');
   try {
     final fresh = await client.fetchBoard(boardId);
     await store?.writeBoard(fresh);
     sync.markOnline();
+    fetchSpan.end(
+        note: '${fresh.activeStacks.length} 列 / '
+            '${fresh.activeStacks.fold<int>(0, (n, s) => n + s.cards.length)} 卡');
     yield fresh;
   } on DeckNotModified {
     // 304：刚 yield 的缓存就是最新的。

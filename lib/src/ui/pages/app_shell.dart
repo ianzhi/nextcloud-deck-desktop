@@ -4,6 +4,7 @@
 import 'dart:async';
 import 'package:flutter_nc_deck/src/core/local_reminders.dart';
 import 'package:flutter_nc_deck/src/core/models.dart';
+import 'package:flutter_nc_deck/src/core/perf.dart';
 import 'package:flutter_nc_deck/src/core/system_shell.dart';
 import 'package:flutter_nc_deck/src/i18n/strings_scope.dart';
 import 'package:flutter_nc_deck/src/state/conflicts.dart';
@@ -27,6 +28,7 @@ import 'package:flutter_nc_deck/src/ui/pages/settings_view.dart';
 import 'package:flutter_nc_deck/src/ui/pages/third_party_page.dart';
 import 'package:flutter_nc_deck/src/ui/util/responsive.dart';
 import 'package:flutter_nc_deck/src/ui/widgets/mobile_tabs.dart';
+import 'package:flutter_nc_deck/src/ui/widgets/perf_page.dart';
 import 'package:flutter_nc_deck/src/ui/widgets/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
@@ -200,6 +202,11 @@ class DeckShell extends ConsumerWidget {
       _openNotificationTarget(context, ref, next);
     });
 
+    // 切页面 / 切看板都算一次「用户触发」：页面首帧日志要报从这一下算起的耗时。
+    ref.listen<PanelView>(panelViewProvider, (previous, next) {
+      if (previous != next) Perf.markNav();
+    });
+
     // 看板清单变一次（启动、刷新、同步完）就重排一次到期提醒。
     // 只在登录状态下做，否则没有 localStore 可读。
     ref.listen(boardsProvider, (previous, next) {
@@ -280,21 +287,31 @@ class DeckShell extends ConsumerWidget {
               body = _SidebarDrawerOverlay(
                 child: Stack(
                   children: [
-                    for (final (i, page) in [
-                      const BoardView(),
+                    // 名字单独列：PerfPage 只负责量时间，页面本体保持原样。
+                    for (final (i, (name, page)) in [
+                      ('board', const BoardView()),
                       // 没打开过就不挂：这块一挂就会跨看板拉数据，启动时白花
                       // 一堆请求。打开过一次之后常驻，滚动位置和勾选状态不丢。
-                      myDayMounted
-                          ? const MyDayView()
-                          : const SizedBox.shrink(),
-                      ref.watch(notificationsMountedProvider)
-                          ? const NotificationsView()
-                          : const SizedBox.shrink(),
+                      (
+                        'myDay',
+                        myDayMounted
+                            ? const MyDayView()
+                            : const SizedBox.shrink()
+                      ),
+                      (
+                        'notifications',
+                        ref.watch(notificationsMountedProvider)
+                            ? const NotificationsView()
+                            : const SizedBox.shrink()
+                      ),
                       // 回收站同理：没点开过不挂，免得启动时白拉一次服务器回收站。
-                      ref.watch(boardTrashMountedProvider)
-                          ? const BoardTrashView()
-                          : const SizedBox.shrink(),
-                      const MeView(),
+                      (
+                        'trash',
+                        ref.watch(boardTrashMountedProvider)
+                            ? const BoardTrashView()
+                            : const SizedBox.shrink()
+                      ),
+                      ('me', const MeView()),
                     ].indexed)
                       IgnorePointer(
                         ignoring: i != index,
@@ -304,7 +321,15 @@ class DeckShell extends ConsumerWidget {
                           curve: Curves.easeOut,
                           // 看不见的页面里的转圈动画不能一直跑：既浪费帧，
                           // 也会让测试里 pumpAndSettle 永远等不到静止。
-                          child: TickerMode(enabled: i == index, child: page),
+                          child: TickerMode(
+                            enabled: i == index,
+                            // 常挂的页面只有可见性在变，切回来也要记一帧。
+                            child: PerfPage(
+                              name: name,
+                              visible: i == index,
+                              child: page,
+                            ),
+                          ),
                         ),
                       ),
                   ],
@@ -317,31 +342,41 @@ class DeckShell extends ConsumerWidget {
               body = switch (view) {
                 // 设置页也一样只换右侧：侧栏一直挂着，进去不用再找「返回」，
                 // 换账号、换看板都是一步。整页顶掉侧栏会让人以为退出了应用。
-                PanelView.settings => const _WideSplit(right: SettingsView()),
-                PanelView.myDay => const _WideSplit(right: MyDayView()),
-                PanelView.notifications =>
-                  const _WideSplit(right: NotificationsView()),
+                PanelView.settings => const _WideSplit(
+                    right: PerfPage(name: 'settings', child: SettingsView()),
+                  ),
+                PanelView.myDay => const _WideSplit(
+                    right: PerfPage(name: 'myDay', child: MyDayView()),
+                  ),
+                PanelView.notifications => const _WideSplit(
+                    right:
+                        PerfPage(name: 'notifications', child: NotificationsView()),
+                  ),
                 // 回收站和「我的一天」一样只换右侧，左侧侧栏一直挂着。
-                PanelView.trash => const _WideSplit(right: BoardTrashView()),
-                PanelView.board => const _WideSplit(right: BoardView()),
+                PanelView.trash => const _WideSplit(
+                    right: PerfPage(name: 'trash', child: BoardTrashView()),
+                  ),
+                PanelView.board => const _WideSplit(
+                    right: PerfPage(name: 'board', child: BoardView()),
+                  ),
                 // 从设置「关于」进的二级面板：右栏换内容，侧栏不动，
                 // 页头一条返回回到设置，行为跟其他面板一致。
                 PanelView.licenses => _WideSplit(
-                    right: LicensesPage(
-                      embedded: true,
-                      onBack: toSettings,
+                    right: PerfPage(
+                      name: 'licenses',
+                      child: LicensesPage(embedded: true, onBack: toSettings),
                     ),
                   ),
                 PanelView.thirdParty => _WideSplit(
-                    right: ThirdPartyPage(
-                      embedded: true,
-                      onBack: toSettings,
+                    right: PerfPage(
+                      name: 'thirdParty',
+                      child: ThirdPartyPage(embedded: true, onBack: toSettings),
                     ),
                   ),
                 PanelView.logs => _WideSplit(
-                    right: LogsPage(
-                      embedded: true,
-                      onBack: toSettings,
+                    right: PerfPage(
+                      name: 'logs',
+                      child: LogsPage(embedded: true, onBack: toSettings),
                     ),
                   ),
               };

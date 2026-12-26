@@ -11,6 +11,7 @@ import 'dart:ui' show PlatformDispatcher;
 import 'package:flutter_nc_deck/src/core/app_identity.dart';
 import 'package:flutter_nc_deck/src/core/config.dart';
 import 'package:flutter_nc_deck/src/core/deck_log.dart';
+import 'package:flutter_nc_deck/src/core/perf.dart';
 import 'package:flutter_nc_deck/src/core/platform.dart';
 import 'package:flutter_nc_deck/src/core/schema_migrations.dart';
 import 'package:flutter_nc_deck/src/di/deck_kernel.dart';
@@ -27,21 +28,29 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 Future<void> main() async {
-  // 量一把「进程起来 → 首帧画出来」的耗时，写进日志。启动慢了能一眼看出来，
-  // 也方便以后改完对比。
-  final bootClock = Stopwatch()..start();
+  // 启动计时：从这一行到首帧、再到各项后台活各自花了多久，全部记进日志
+  // （tag=perf）。只在非 release 构建里打开，production 包没有这些开销。
+  Perf.start();
+
+  final binding = Perf.span('boot.binding');
   WidgetsFlutterBinding.ensureInitialized();
+  binding.end();
+  // 帧耗时统计（build / raster 分开记），release 里不挂回调。
+  PerfFrames.attach();
 
   // 内核负责依赖装配：备份/迁移、配置、钥匙串、客户端缓存都挂在它的服务里。
   // boot() 里跑的是「必须早于配置读取」的数据迁移。
   // 系统语言 → 应用语言（只认中文，其余回退英语）。core 层也读这个句柄。
+  final localeSpan = Perf.span('boot.locale');
   final locale = DeckStrings.resolve(
     WidgetsBinding.instance.platformDispatcher.locale,
   );
   DeckStrings.current = DeckStrings.forLocale(locale);
+  localeSpan.end(note: locale.languageCode);
 
   // 日志尽早接上：boot 里跑的数据迁移也要能留下痕迹。
   // 设置还没读出来之前先按默认值记，读完再由 LogService 按用户设置覆盖。
+  final logSpan = Perf.span('boot.log-attach');
   try {
     final support = await getApplicationSupportDirectory();
     await DeckLog.instance.attach(
@@ -52,6 +61,10 @@ Future<void> main() async {
     // 拿不到应用目录时日志就不落盘，业务照常。
     debugPrint('日志目录不可用：$e');
   }
+  // 上面几步的刻度是日志 attach 之前打的，落在内存缓冲里，先补写回去，
+  // 再记 attach 自己这一步——否则日志里会出现「后发生的排在前面」。
+  Perf.flushBuffer();
+  logSpan.end(note: DeckLog.instance.ready ? 'ok' : '无目录');
 
   // 未捕获异常也要落盘——用户报「闪退」时，这几行往往是唯一线索。
   final previousOnError = FlutterError.onError;
@@ -68,10 +81,15 @@ Future<void> main() async {
     return false;
   };
 
+  final kernelSpan = Perf.span('boot.kernel');
   final kernel = createDeckKernel();
   await kernel.boot();
   final migration = kernel.services.get<DataMigrationReport>();
+  kernelSpan.end(
+    note: migration.warnings.isEmpty ? null : '迁移警告 ${migration.warnings.length}',
+  );
 
+  final containerSpan = Perf.span('boot.container');
   final container = ProviderContainer(
     overrides: [
       appKernelProvider.overrideWithValue(kernel),
@@ -82,16 +100,25 @@ Future<void> main() async {
         migration.warnings.join('\n');
   }
   shell = ShellController(container);
+  containerSpan.end();
+
+  // 窗口属性（尺寸/位置/标题栏样式）必须早于 runApp，否则会看到窗口先跳一下。
+  final shellSpan = Perf.span('boot.window');
   await shell.setup();
+  shellSpan.end();
 
   // 一个账号都没有就直接进登录页；有账号的话看板视图会恢复各账号上次打开的看板。
+  final settingsSpan = Perf.span('boot.settings');
   final initial = await container.read(settingsProvider.future);
   if (!initial.hasAccounts) {
     container.read(panelViewProvider.notifier).state = PanelView.settings;
   }
+  settingsSpan.end(
+    note: '${initial.hasAccounts ? '已登录' : '未登录'} · ${initial.accounts.length} 账号',
+  );
 
-  // 记一笔：从进程起来到「该画的东西都备齐、交给 runApp」花了多久。
-  DeckLog.instance.info('app', 'runApp at ${bootClock.elapsedMilliseconds}ms');
+  // 记一笔：到这里为止是「窗口能画出来之前必须做完」的全部代价。
+  Perf.mark('boot.runApp');
   runApp(
     UncontrolledProviderScope(
       container: container,
@@ -102,7 +129,8 @@ Future<void> main() async {
   // 到这里为止只做了「窗口能画出来就必须做」的事：binding、语言、内核装配
   // （含数据迁移）、窗口属性、设置读取。剩下的都不紧急，等首帧出来再说。
   WidgetsBinding.instance.addPostFrameCallback((_) {
-    _afterFirstFrame(container, initial, bootClock);
+    Perf.mark('boot.first-frame');
+    _afterFirstFrame(container, initial);
   });
 }
 
@@ -110,13 +138,11 @@ Future<void> main() async {
 ///
 /// 顺序按「越不紧急越靠后」排：托盘、日志、窗口标题先跟上，然后是后台同步类
 /// 任务。这些以前都堆在 runApp 前后同步发起，会和首帧抢主线程与网络。
-void _afterFirstFrame(
-  ProviderContainer container,
-  DeckSettings initial,
-  Stopwatch bootClock,
-) {
+/// 每一项都带一段 perf 计时，日志里能看出到底哪项把界面拖住了。
+void _afterFirstFrame(ProviderContainer container, DeckSettings initial) {
   // 托盘只是「快速唤出」的辅助入口，晚一点挂上去没人看得出来。
-  unawaited(shell.attachTray());
+  final traySpan = Perf.span('late.tray');
+  unawaited(shell.attachTray().whenComplete(traySpan.end));
 
   // 看板数据变化时同步窗口标题 / 托盘提示。
   container.listen(
@@ -129,8 +155,10 @@ void _afterFirstFrame(
   // 主进程早先已经 attach 过目录，这里的 configure 只是改配置，
   // 所以慢一步不影响「闪退前那几行」还能落盘。
   unawaited(() async {
+    final span = Perf.span('late.log-align');
     await container.read(logServiceProvider).start();
-    DeckLog.instance.info('app', 'first frame ${bootClock.elapsedMilliseconds}ms');
+    span.end();
+    Perf.flushBuffer();
     DeckLog.instance.info(
         'app', 'start $appVersion · ${Platform.operatingSystem} '
         '${Platform.operatingSystemVersion}');
@@ -156,7 +184,10 @@ void _afterFirstFrame(
   // 上次退出前没发出去的写操作，补发一次（网络不通就留着）。
   if (initial.hasAccounts) {
     unawaited(Future<void>.delayed(const Duration(milliseconds: 600), () async {
+      // 计时从「真正开始做」算起，不含前面故意错开的那段等待。
+      final span = Perf.span('late.sync.flush');
       await sync.flush();
+      span.end();
     }));
   }
 
@@ -164,7 +195,11 @@ void _afterFirstFrame(
   if (serverNotifications != null) {
     unawaited(Future<void>.delayed(
       const Duration(milliseconds: 1200),
-      () => serverNotifications.restart(),
+      () async {
+        final span = Perf.span('late.notify.restart');
+        await serverNotifications.restart();
+        span.end();
+      },
     ));
   }
 
@@ -173,14 +208,28 @@ void _afterFirstFrame(
   if (updater != null) {
     unawaited(Future<void>.delayed(
       const Duration(seconds: 3),
-      () => updater.checkOnStart(),
+      () async {
+        final span = Perf.span('late.update.check');
+        await updater.checkOnStart();
+        span.end();
+      },
     ));
   }
+
+  // 五秒后把启动链路压成一行：跨版本对比启动速度时只看这一行就够。
+  unawaited(Future<void>.delayed(
+    const Duration(seconds: 5),
+    Perf.summary,
+  ));
 
   // 系统日历对账要读一遍系统日历，放到最后。
   unawaited(Future<void>.delayed(
     const Duration(milliseconds: 2500),
-    () => calendar.pullChanges(),
+    () async {
+      final span = Perf.span('late.calendar.pull');
+      await calendar.pullChanges();
+      span.end();
+    },
   ));
 }
 
@@ -276,7 +325,13 @@ class DeckApp extends ConsumerWidget {
             // 强调色也是静态配色的一部分，跟着一起进 key 才会整棵树重建。
             key: ValueKey('theme-${dark ? 'd' : 'l'}-${accent.id}'),
             backgroundColor: DeckPalette.bg,
-            body: const DeckShell(),
+            // 记录指针按下时刻：页面首帧日志里那个「点击后 Xms」就是从这里算的，
+            // 也就是用户真正等的那一段。translucent 不挡子级命中原有的手势。
+            body: Listener(
+              behavior: HitTestBehavior.translucent,
+              onPointerDown: (_) => Perf.noteInput(),
+              child: const DeckShell(),
+            ),
           ),
         ),
       ),

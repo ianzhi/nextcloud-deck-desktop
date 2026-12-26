@@ -218,6 +218,25 @@ DeckPageWidth(maxWidth: 760)   ← 只夹宽度、居中，不碰高度
 - 关掉开关只停同步，不删已经写进去的日程。
 - 设置页「日历」组的行顺序：`同步到系统日历` 开关 → `写入哪个日历`（开启后） → `立即同步`（开启后）。
 
+## 1.915 性能计时（`Perf`）
+
+启动、切页、拉数据到底花了多久，不靠猜也不靠 `--profile` 才看得到：每一条都写进
+本地日志（模块 `perf`），出问题让用户导出日志就能读时序。
+
+| 规则 | 说明 |
+| --- | --- |
+| 开关 | **只在非 release 构建里打开**（`Perf.enabled = !kReleaseMode`）。production 包不建 Stopwatch、不挂帧回调、不写 `perf` 日志 |
+| 形态 | 一行一条：`名字 123ms（启动 456ms） · 关键数量`；搜索模块 `perf` 即可按时间顺序读成一条链路 |
+| 分段 | `Perf.span('boot.kernel')…end(note:)`；中途慢在哪一段用 `lap()`。`Perf.mark()` 只记时间点 |
+| 启动链路 | `boot.binding → boot.locale → boot.log-attach → boot.kernel → boot.container → boot.window → boot.settings → boot.runApp → boot.first-frame`，每段都要有名字，新的启动步骤也要接一段 |
+| 首帧后 | `late.tray / late.log-align / late.sync.flush / late.notify.restart / late.update.check / late.calendar.pull` 各自计时，用来验证「延后初始化」没有反过来把别的事拖慢 |
+| 页面渲染 | 页面外面套 `PerfPage(name:)`：记「挂载 → 首次上屏 → 第 2 帧」，常挂页面（窄屏 IndexedStack）再记「切到前台帧」 |
+| 数据就绪 | 数据到位处用 `PerfDataReady(name:, id:, detail:)`：同一份数据只记一次，`detail` 写「几列 / 几卡」 |
+| 用户感知 | `Listener.onPointerDown → Perf.noteInput()`，`panelView` 变化 → `Perf.markNav()`；页面日志尾部自动带「点击后 Xms」 |
+| 帧抖动 | `PerfFrames` 每秒汇总一次，只在出现 > 32ms 的帧时写一行：`build 最大 … / raster 最大 …`（build 慢查重建，raster 慢查阴影/模糊/大图） |
+| 对比 | 启动完成 5 秒后写一行 `boot 汇总`：各段耗时 + `late` 最慢项。对比两个版本只看这一行 |
+| 缓冲 | 日志 attach 之前的刻度先进内存，`Perf.flushBuffer()` 补写，别让启动前几步丢在日志外 |
+
 ## 1.92 本地日志
 
 出问题要能把现场拿回来，但不能拿用户的密码。
