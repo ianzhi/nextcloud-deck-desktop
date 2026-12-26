@@ -170,6 +170,13 @@ class DeckShell extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final span = Perf.spanOnce('frame.shell');
+    final built = _build(context, ref);
+    span?.end();
+    return built;
+  }
+
+  Widget _build(BuildContext context, WidgetRef ref) {
     final settingsAsync = ref.watch(settingsProvider);
     final view = ref.watch(panelViewProvider);
     final drawerOpen = ref.watch(sidebarDrawerProvider);

@@ -280,6 +280,13 @@ class DeckApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final span = Perf.spanOnce('frame.app');
+    final built = _build(context, ref);
+    span?.end();
+    return built;
+  }
+
+  Widget _build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(settingsProvider).valueOrNull;
     final mode = settings?.themeMode ?? DeckThemeMode.system;
     final accent = settings?.accent ?? DeckAccent.blue;

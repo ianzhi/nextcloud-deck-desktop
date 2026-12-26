@@ -12,6 +12,8 @@
 /// - 关掉时只留一个 bool 判断，调用方不用写 `if`。
 library;
 
+import 'dart:ui' show FramePhase;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 
@@ -66,6 +68,18 @@ class Perf {
 
   /// 开一段可计时的区间。用 `span.end()` 收尾，中途可以 `lap`。
   static PerfSpan span(String name) => PerfSpan._(name);
+
+  /// 只在第一次调用时返回 span，后续返回 null。
+  ///
+  /// 给「首帧构建」这类只关心第一次的埋点用：`build` 每帧都会跑，
+  /// 每次都计时会变成噪音（而且本身也要花时间）。
+  static PerfSpan? spanOnce(String name) {
+    if (!enabled) return null;
+    if (!_onceUsed.add(name)) return null;
+    return PerfSpan._(name);
+  }
+
+  static final Set<String> _onceUsed = {};
 
   /// 指针按下：页面首帧日志会带上「点击后 Xms」，也就是用户真正感到的延迟。
   static void noteInput() {
@@ -193,6 +207,8 @@ class PerfFrames {
 
   static bool _attached = false;
   static int _frames = 0;
+  static int _frameSeq = 0;
+  static int _lastVsyncUs = 0;
   static int _worstBuildUs = 0;
   static int _worstRasterUs = 0;
   static int _janky = 0;
@@ -212,6 +228,19 @@ class PerfFrames {
     for (final t in timings) {
       final buildUs = t.buildDuration.inMicroseconds;
       final rasterUs = t.rasterDuration.inMicroseconds;
+      // 启动头几帧单独记一条：首帧慢到底是 build 慢、raster 慢，还是
+      // 「两帧之间空了 800ms」（等在平台线程 / 等资源），只能靠逐帧看。
+      _frameSeq++;
+      if (_frameSeq <= 5) {
+        // vsync 时间戳是引擎的钟，和 Perf 的 Stopwatch 不是同一个起点，
+        // 只做帧间相减，不跨钟比较。
+        final vsync = t.timestampInMicroseconds(FramePhase.vsyncStart);
+        final gap = _lastVsyncUs == 0 ? 0 : vsync - _lastVsyncUs;
+        _lastVsyncUs = vsync;
+        Perf.write('frame#$_frameSeq build ${(buildUs / 1000).round()}ms · '
+            'raster ${(rasterUs / 1000).round()}ms'
+            '${gap > 0 ? ' · 距上一帧 ${(gap / 1000).round()}ms' : ''}');
+      }
       _frames++;
       if (buildUs > _worstBuildUs) _worstBuildUs = buildUs;
       if (rasterUs > _worstRasterUs) _worstRasterUs = rasterUs;

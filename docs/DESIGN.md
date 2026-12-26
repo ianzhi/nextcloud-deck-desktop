@@ -233,6 +233,10 @@ DeckPageWidth(maxWidth: 760)   ← 只夹宽度、居中，不碰高度
 | 页面渲染 | 页面外面套 `PerfPage(name:)`：记「挂载 → 首次上屏 → 第 2 帧」，常挂页面（窄屏 IndexedStack）再记「切到前台帧」 |
 | 数据就绪 | 数据到位处用 `PerfDataReady(name:, id:, detail:)`：同一份数据只记一次，`detail` 写「几列 / 几卡」 |
 | 用户感知 | `Listener.onPointerDown → Perf.noteInput()`，`panelView` 变化 → `Perf.markNav()`；页面日志尾部自动带「点击后 Xms」 |
+| 前 5 帧 | 逐帧各写一条：`frame#1 build 45ms · raster 18ms · 距上一帧 Xms`。首帧慢到底是 build 慢、raster 慢，还是两帧之间空了一大段（等平台线程 / 等资源），只有逐帧看才知道 |
+| 首建 | `Perf.spanOnce('frame.app' / 'frame.shell')`：只记第一次 build，后续重建不计，避免噪音 |
+| 窗口 | `win.loadBounds / win.props / win.show` 三段：窗口属性走在 runApp 之前，是「窗口多久能看见」的直接成本 |
+| 口径 | **判断启动快慢只认 profile / release 数字**；debug 是 JIT，`frame.app` 这类纯 Dart 构建会被放大两三个数量级（实测 122ms vs 1ms），只能同模式横比，不能拿来下结论 |
 | 帧抖动 | `PerfFrames` 每秒汇总一次，只在出现 > 32ms 的帧时写一行：`build 最大 … / raster 最大 …`（build 慢查重建，raster 慢查阴影/模糊/大图） |
 | 对比 | 启动完成 5 秒后写一行 `boot 汇总`：各段耗时 + `late` 最慢项。对比两个版本只看这一行 |
 | 缓冲 | 日志 attach 之前的刻度先进内存（连同**打点时刻**），`Perf.flushBuffer()` 补写，别让启动前几步丢在日志外 |

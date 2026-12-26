@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter_nc_deck/src/core/app_identity.dart';
 import 'package:flutter_nc_deck/src/core/deck_log.dart';
+import 'package:flutter_nc_deck/src/core/perf.dart';
 import 'package:flutter_nc_deck/src/core/platform.dart';
 import 'package:flutter_nc_deck/src/i18n/deck_strings.dart';
 import 'package:flutter_nc_deck/src/providers/providers.dart';
@@ -118,7 +119,10 @@ class ShellController {
   Future<void> _setupWindow() async {
     final window = _window;
     if (window == null) return;
+    final loadSpan = Perf.span('win.loadBounds');
     final saved = await _loadBounds();
+    loadSpan.end(note: saved == null ? '无存档' : '已还原');
+    final propSpan = Perf.span('win.props');
     window.title = appName;
     window.titleBarStyle = TitleBarStyle.normal;
     window.isWindowControlButtonsVisible = true;
@@ -132,8 +136,11 @@ class ShellController {
       window.setSize(kWindowSize.toNative(), false);
       window.center();
     }
+    propSpan.end();
+    final showSpan = Perf.span('win.show');
     window.show();
     window.focus();
+    showSpan.end();
     _ready = true;
   }
 
