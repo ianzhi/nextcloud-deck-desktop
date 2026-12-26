@@ -18,6 +18,12 @@ on:
     paths:
       - 'pubspec.yaml'
       - 'lib/**'
+      # 各平台的构建配置也得算进来：0.4.16 的 Android 就是被 compileSdk 卡住的，
+      # 只改 android/ 下的 gradle 不会触发发版，得手动补跑一次才知道坏了。
+      - 'android/**'
+      - 'macos/**'
+      - 'windows/**'
+      - 'linux/**'
       - '.github/workflows/release.yml'
     tags: ['v*']
   workflow_dispatch:
