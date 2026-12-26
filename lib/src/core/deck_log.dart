@@ -149,9 +149,14 @@ class DeckLog {
 
   DeckLogConfig _config = const DeckLogConfig();
   Directory? _dir;
+  /// 待写缓冲：行已经编码好，等「攒够条数 / 攒够字节 / 到点」再一次性 append。
   final List<String> _pending = [];
+  int _pendingBytes = 0;
   Timer? _flushTimer;
   bool _flushing = false;
+
+  /// 上次裁剪目录的时间。裁剪要遍历目录、stat 每个文件，没必要每 800ms 干一次。
+  DateTime? _prunedAt;
 
   DeckLogConfig get config => _config;
 
@@ -176,6 +181,7 @@ class DeckLog {
     _config = config;
     if (!config.enabled && wasEnabled) {
       _pending.clear();
+      _pendingBytes = 0;
       _flushTimer?.cancel();
       _flushTimer = null;
     }
@@ -196,20 +202,28 @@ class DeckLog {
     if (!_config.enabled || _dir == null) return;
     final clean = redact(message);
     final text = clean.length > 2000 ? '${clean.substring(0, 2000)}…' : clean;
-    _pending.add(
-      DeckLogLine(
-        at: DateTime.now(),
-        level: level,
-        tag: tag,
-        message: text,
-      ).encoded,
-    );
-    if (_pending.length >= 40) {
+    final line = DeckLogLine(
+      at: DateTime.now(),
+      level: level,
+      tag: tag,
+      message: text,
+    ).encoded;
+    _pending.add(line);
+    _pendingBytes += line.length;
+    // 条数和字节都要看：一条堆栈能顶几十条短行，只按条数攒会把单次写放大。
+    if (_pending.length >= _maxLines || _pendingBytes >= _maxBytes) {
       unawaited(flush());
     } else {
       _scheduleFlush();
     }
   }
+
+  /// 缓冲上限：40 条或 8KB，先到先写。
+  static const int _maxLines = 40;
+  static const int _maxBytes = 8 * 1024;
+
+  /// 裁剪间隔：跨天必裁，平时每 5 分钟最多一次。
+  static const Duration _pruneInterval = Duration(minutes: 5);
 
   /// 攒一下再写：一屏看板刷新会连着打好几条，逐条 open/append 太浪费。
   void _scheduleFlush() {
@@ -226,10 +240,11 @@ class DeckLog {
     final dir = _dir;
     if (dir == null || !_config.enabled) return;
     _flushing = true;
+    final lines = List<String>.of(_pending);
+    _pending.clear();
+    _pendingBytes = 0;
     try {
-      if (_pending.isNotEmpty) {
-        final lines = List<String>.of(_pending);
-        _pending.clear();
+      if (lines.isNotEmpty) {
         final file = File('${dir.path}/${_fileName(DateTime.now())}');
         await file.writeAsString(
           '${lines.join('\n')}\n',
@@ -237,12 +252,37 @@ class DeckLog {
           flush: true,
         );
       }
-      await _prune(dir);
+      if (_shouldPrune()) {
+        await _prune(dir);
+        _prunedAt = DateTime.now();
+      }
     } catch (e) {
+      // 写失败就把这一批塞回队头（有上限），下次一起再试，不逐条重试。
+      _pending.insertAll(0, lines.length > 200 ? lines.sublist(lines.length - 200) : lines);
+      _pendingBytes = _pending.fold<int>(0, (sum, l) => sum + l.length);
       debugPrint('日志写入失败：$e');
     } finally {
       _flushing = false;
     }
+  }
+
+  /// 要不要顺手裁一次目录：跨天、或离上次超过 5 分钟。
+  bool _shouldPrune() {
+    final last = _prunedAt;
+    if (last == null) return true;
+    final now = DateTime.now();
+    if (now.day != last.day) return true;
+    return now.difference(last) >= _pruneInterval;
+  }
+
+  /// 立刻把缓冲写下去：退出、切后台、导出前都调它。
+  ///
+  /// 和 [flush] 的区别是把那个 800ms 的定时器提前掐掉——进程马上就要没了，
+  /// 不能再等下一次触发。
+  Future<void> flushNow() async {
+    _flushTimer?.cancel();
+    _flushTimer = null;
+    await flush();
   }
 
   /// 读最近的日志，新的在前。

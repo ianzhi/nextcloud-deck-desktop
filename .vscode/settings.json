@@ -1,0 +1,7 @@
+{
+  // 这个仓库用 Flutter 3.50.4 开发（material_ui 1.14 需要较新的 Flutter）。
+  // 不钉住的话 Dart 扩展会找到 ~/flutter（3.22.1），在编辑器里报出一堆
+  // 实际不存在的错误（PageTransitionsTheme.builders、fontFamilyFallback）。
+  "dart.flutterSdkPath": "/Users/ianzhi/flutter-3.50.4",
+  "dart.sdkPath": "/Users/ianzhi/flutter-3.50.4/bin/cache/dart-sdk"
+}

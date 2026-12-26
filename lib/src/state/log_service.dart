@@ -73,7 +73,8 @@ class LogService {
   Future<String?> export() async {
     final path = log.directoryPath;
     if (path == null) return null;
-    await log.flush();
+    // 导出的是「此刻为止」的全部日志，缓冲里那批必须先落盘再读。
+    await log.flushNow();
     final text = await log.exportText();
     try {
       final dir = Directory('${Directory(path).parent.path}/logs-export');

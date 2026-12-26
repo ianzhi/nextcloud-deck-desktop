@@ -250,6 +250,9 @@ class ShellController {
     // 退出前把窗口矩形落一次盘，别丢掉刚拖好的位置。
     _boundsTimer?.cancel();
     await _saveBounds();
+    // 日志还有一截在缓冲里：直接 exit(0) 会把最后那几条（往往正是出事前的那几条）
+    // 丢掉，所以先强制刷一次。
+    await DeckLog.instance.flushNow();
     final tray = _tray;
     final trayListener = _trayListener;
     if (tray != null && trayListener != null) tray.removeListener(trayListener);

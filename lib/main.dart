@@ -66,6 +66,14 @@ Future<void> main() async {
   Perf.flushBuffer();
   logSpan.end(note: DeckLog.instance.ready ? 'ok' : '无目录');
 
+  // 日志是「攒一批再写」的：切后台、被系统挂起/杀掉之前先把这批刷下去，
+  // 否则移动端退出时最后几十条会跟着进程一起没。桌面端退出走 shell.quit()。
+  _logLifecycle ??= AppLifecycleListener(
+    onHide: DeckLog.instance.flushNow,
+    onPause: DeckLog.instance.flushNow,
+    onDetach: DeckLog.instance.flushNow,
+  );
+
   // 未捕获异常也要落盘——用户报「闪退」时，这几行往往是唯一线索。
   final previousOnError = FlutterError.onError;
   FlutterError.onError = (details) {
@@ -232,6 +240,9 @@ void _afterFirstFrame(ProviderContainer container, DeckSettings initial) {
     },
   ));
 }
+
+/// 日志的生命周期守卫：只要活到进程结束，别让 GC 把监听回收掉。
+AppLifecycleListener? _logLifecycle;
 
 /// 只在应用重新回到前台时才对一次日历：日程改动都发生在应用外面，
 /// 用户改完切回来刚好。
