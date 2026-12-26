@@ -728,53 +728,59 @@ class AccountSwitcher extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final account = ref.watch(activeAccountProvider);
-    final selected = ref.watch(panelViewProvider) == PanelView.settings;
 
+    // 账号和设置在底部同一行：左边是「我是谁 + 切换」，右边是齿轮。
+    // 分成上下两行时，设置会看着像第三条导航，重心也散。
     return Padding(
-      padding: const EdgeInsets.fromLTRB(6, 6, 6, 8),
-      child: Column(
+      padding: const EdgeInsets.fromLTRB(6, 4, 6, 6),
+      child: Row(
         children: [
-          _AccountMenuButton(account: account),
-          const SizedBox(height: 2),
-          Material(
-            color: selected
-                ? DeckPalette.accent.withValues(alpha: 0.12)
-                : Colors.transparent,
-            borderRadius: DeckRadius.mdAll,
-            child: InkWell(
-              mouseCursor: DeckCursor.click,
-              borderRadius: DeckRadius.mdAll,
-              onTap: () {
-                ref.read(panelErrorProvider.notifier).state = null;
-                ref.read(panelViewProvider.notifier).state = PanelView.settings;
-                ref.read(sidebarDrawerProvider.notifier).state = false;
-              },
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 7),
-                child: Row(
-                  children: [
-                    Icon(Icons.settings_outlined,
-                        size: 16,
-                        color: selected ? DeckPalette.accent : DeckPalette.sub),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        context.s.settings,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: DeckType.body,
-                          color:
-                              selected ? DeckPalette.accent : DeckPalette.text,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+          Expanded(child: _AccountMenuButton(account: account)),
+          Container(
+            width: 1,
+            height: 16,
+            margin: const EdgeInsets.symmetric(horizontal: 4),
+            color: DeckPalette.border,
+          ),
+          const _SettingsButton(),
+        ],
+      ),
+    );
+  }
+}
+
+/// 底部右侧的齿轮：进设置页。和账号行并排，不单独占一行。
+class _SettingsButton extends ConsumerWidget {
+  const _SettingsButton();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final selected = ref.watch(panelViewProvider) == PanelView.settings;
+    return Tooltip(
+      message: context.s.settings,
+      child: Material(
+        color: selected
+            ? DeckPalette.accent.withValues(alpha: 0.12)
+            : Colors.transparent,
+        borderRadius: DeckRadius.smAll,
+        child: InkWell(
+          mouseCursor: DeckCursor.click,
+          borderRadius: DeckRadius.smAll,
+          onTap: () {
+            ref.read(panelErrorProvider.notifier).state = null;
+            ref.read(panelViewProvider.notifier).state = PanelView.settings;
+            ref.read(sidebarDrawerProvider.notifier).state = false;
+          },
+          child: SizedBox(
+            width: 28,
+            height: 28,
+            child: Icon(
+              Icons.settings_outlined,
+              size: 16,
+              color: selected ? DeckPalette.accent : DeckPalette.sub,
             ),
           ),
-        ],
+        ),
       ),
     );
   }

@@ -163,6 +163,31 @@ void main() {
     expect(find.text('发布计划'), findsOneWidget);
   });
 
+
+  testWidgets('侧栏底部的账号与设置在同一行', (tester) async {
+    final c = await _container(tester: tester);
+
+    await tester.pumpWidget(UncontrolledProviderScope(
+      container: c,
+      child: const MaterialApp(home: Scaffold(body: Row(children: [
+        SizedBox(width: 236, child: Sidebar()),
+      ]))),
+    ));
+    await tester.pumpAndSettle();
+
+    final name = tester.getRect(find.text('bob'));
+    final host = tester.getRect(find.text('@ a.example.com'));
+    final gear = tester.getRect(find.byIcon(Icons.settings_outlined));
+
+    // 同一行：齿轮的竖直线落在账号那一段（名字 + 主机名）的高度范围内，
+    // 而不是掉到账号下面另起一行。
+    expect(gear.center.dy, greaterThan(name.top));
+    expect(gear.center.dy, lessThan(host.bottom));
+    expect(gear.center.dx, greaterThan(name.center.dx));
+    // 不再有独立的「设置」文字行。
+    expect(find.text('设置'), findsNothing);
+  });
+
   testWidgets('侧栏收起后只剩图标条，能再展开', (tester) async {
     final c = await _container(settings: _settings(collapsed: true), tester: tester);
 
