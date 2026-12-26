@@ -1,0 +1,2 @@
+- Android APKs are now split per ABI (arm64 / armv7), each about a third of the old size
+- macOS builds are split by chip (Apple silicon / Intel), smaller downloads

@@ -37,10 +37,17 @@ $SECTION
 
 ## 安装
 
-- **macOS**：下载 \`Deck-Desktop-$VERSION-macos.dmg\`，打开后把 \`Deck Desktop.app\` 拖进「应用程序」。
+- **macOS**：按机器芯片选一个，打开后把 \`Deck Desktop.app\` 拖进「应用程序」。
+  - Apple 芯片（M1/M2/M3/M4…）：\`Deck-Desktop-$VERSION-macos-arm64.dmg\`
+  - Intel 机器：\`Deck-Desktop-$VERSION-macos-x64.dmg\`
+  - 不确定或给别人拷：\`Deck-Desktop-$VERSION-macos.dmg\`（通用包，两种机器都能跑，体积大一倍）
+
   应用为本地签名、未做 Apple 公证，首次打开请右键 →「打开」，或执行
   \`xattr -dr com.apple.quarantine "/Applications/Deck Desktop.app"\`。
-- **Android**：下载 \`Deck-Desktop-$VERSION-android.apk\` 直接安装（Android 7.0+）。
+- **Android**：按 CPU 架构选一个直接安装（Android 7.0+）。
+  - 2017 年以后的手机基本都是 \`-android-arm64.apk\`
+  - 老机器（32 位）用 \`-android-armv7.apk\`
+
   正式签名版可直接覆盖升级；换过签名的版本要先卸载旧版（本地数据会清空）。
 - **Windows**：\`-windows-x64-setup.exe\` 双击安装（按用户安装，不弹 UAC），
   或下 zip 解压后运行 \`flutter_nc_deck.exe\`。未做代码签名，SmartScreen 提示时点「仍要运行」。

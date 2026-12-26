@@ -60,7 +60,8 @@ jobs:
           # 不能只因为「tag 已经有 Release」就跳过。
           ASSETS="$(gh release view "$TAG" --json assets --jq '.assets[].name' 2>/dev/null || true)"
           MISSING=""
-          for suffix in '-macos.dmg$' '-android.apk$' '-linux-amd64.deb$' '-windows-x64.zip$'; do
+          for suffix in '-macos-arm64.dmg$' '-macos-x64.dmg$' '-android-arm64.apk$' \
+                        '-android-armv7.apk$' '-linux-amd64.deb$' '-windows-x64.zip$'; do
             echo "$ASSETS" | grep -q -- "$suffix" || MISSING="$MISSING ${suffix%\$}"
           done
           if [ -z "$MISSING" ]; then
@@ -114,12 +115,40 @@ jobs:
           echo "pubspec=$VERSION plist=$BUILT"
           [ "$VERSION" = "$BUILT" ] || { echo "版本号不一致，停止发版"; exit 1; }
 
-          # 同一个脚本本地也能跑：tools/make-dmg.sh <App.app> <version> <out-dir>
-          bash tools/make-dmg.sh "$APP" "$VERSION" build
-          DMG="build/Deck-Desktop-${VERSION}-macos.dmg"
+          # 一次通用构建，切出两种架构：Apple 芯片和 Intel 各下一个小的，
+          # 通用的那份留着 —— 0.4.14 及更早的客户端只会找 `-macos.dmg`，
+          # 这一版起客户端按架构选包，通用包只做老版本的兼容入口。
+          # 输出目录分开，但 .app 名字必须还是「Deck Desktop」
+          bash tools/thin-app.sh "$APP" arm64 "build/thin-arm64/Deck Desktop.app"
+          bash tools/thin-app.sh "$APP" x86_64 "build/thin-x64/Deck Desktop.app"
+
+          for pair in "macos:" "$APP" "macos-arm64:build/thin-arm64/Deck Desktop.app" \
+                      "macos-x64:build/thin-x64/Deck Desktop.app"; do
+            suffix="${pair%%:*}"
+            src="${pair#*:}"
+            if [ "$suffix" = "macos" ]; then
+              bash tools/make-dmg.sh "$src" "$VERSION" build
+            else
+              arch="${suffix#macos-}"
+              [ "$arch" = "x64" ] && arch=x86_64
+              bash tools/make-dmg.sh "$src" "$VERSION" build "$arch"
+            fi
+          done
+
           # 大小兜底：dmg 只该是「没打出来」或「打出来了」，不该是几十 KB 的空壳
-          [ "$(stat -f%z "$DMG")" -gt 1000000 ] || { echo "$DMG 太小，打包失败"; exit 1; }
-          echo "dmg=$DMG" >> "$GITHUB_OUTPUT"
+          for dmg in build/Deck-Desktop-${VERSION}-macos.dmg \
+                     build/Deck-Desktop-${VERSION}-macos-arm64.dmg \
+                     build/Deck-Desktop-${VERSION}-macos-x64.dmg; do
+            [ -f "$dmg" ] || { echo "缺 $dmg"; exit 1; }
+            [ "$(stat -f%z "$dmg")" -gt 1000000 ] || { echo "$dmg 太小，打包失败"; exit 1; }
+          done
+          # 单架构包必须比通用包小，否则说明没切成功
+          U="$(stat -f%z build/Deck-Desktop-${VERSION}-macos.dmg)"
+          for dmg in build/Deck-Desktop-${VERSION}-macos-arm64.dmg \
+                     build/Deck-Desktop-${VERSION}-macos-x64.dmg; do
+            [ "$(stat -f%z "$dmg")" -lt "$U" ] || { echo "$dmg 没有比通用包小，切架构失败"; exit 1; }
+          done
+          ls -l build/*.dmg
 
       # 就算后面「发 Release」那步出错，包也能从这个 workflow 的 artifact 里拿到
       - name: 备份 dmg 到 artifact
@@ -129,6 +158,10 @@ jobs:
           path: |
             build/Deck-Desktop-${{ needs.prepare.outputs.version }}-macos.dmg
             build/Deck-Desktop-${{ needs.prepare.outputs.version }}-macos.dmg.sha256
+            build/Deck-Desktop-${{ needs.prepare.outputs.version }}-macos-arm64.dmg
+            build/Deck-Desktop-${{ needs.prepare.outputs.version }}-macos-arm64.dmg.sha256
+            build/Deck-Desktop-${{ needs.prepare.outputs.version }}-macos-x64.dmg
+            build/Deck-Desktop-${{ needs.prepare.outputs.version }}-macos-x64.dmg.sha256
           retention-days: 14
 
       # Release 正文统一由 CHANGELOG 生成，各平台用同一份，谁先跑完都用同一个 body。
@@ -147,8 +180,12 @@ jobs:
           overwrite_files: true
           fail_on_unmatched_files: true
           files: |
-            ${{ steps.pack.outputs.dmg }}
-            ${{ steps.pack.outputs.dmg }}.sha256
+            build/Deck-Desktop-${{ needs.prepare.outputs.version }}-macos-arm64.dmg
+            build/Deck-Desktop-${{ needs.prepare.outputs.version }}-macos-arm64.dmg.sha256
+            build/Deck-Desktop-${{ needs.prepare.outputs.version }}-macos-x64.dmg
+            build/Deck-Desktop-${{ needs.prepare.outputs.version }}-macos-x64.dmg.sha256
+            build/Deck-Desktop-${{ needs.prepare.outputs.version }}-macos.dmg
+            build/Deck-Desktop-${{ needs.prepare.outputs.version }}-macos.dmg.sha256
 
   # ── 3. 打包 Android ──────────────────────────────────────────
   # 不依赖 macOS 任务：那边 runner 抽风排队时，APK 也要能独立发出来。
@@ -190,7 +227,9 @@ jobs:
           DECK_KEYSTORE_PASSWORD: ${{ secrets.DECK_KEYSTORE_PASSWORD }}
           DECK_KEY_ALIAS: ${{ secrets.DECK_KEY_ALIAS }}
           DECK_KEY_PASSWORD: ${{ secrets.DECK_KEY_PASSWORD }}
-        run: flutter build apk --release
+        # 按 ABI 分开打：通用包 63 MB，拆开后每个约 25 MB，
+        # 手机下载和安装都快一截。x86_64 只给模拟器用，不发。
+        run: flutter build apk --release --split-per-abi
 
       - name: 改名 + 校验和
         id: pack
@@ -198,18 +237,28 @@ jobs:
           VERSION: ${{ needs.prepare.outputs.version }}
         run: |
           set -euo pipefail
-          SRC="build/app/outputs/flutter-apk/app-release.apk"
-          [ -f "$SRC" ] || { echo "找不到 $SRC"; exit 1; }
-          OUT="build/Deck-Desktop-${VERSION}-android.apk"
-          cp "$SRC" "$OUT"
-          shasum -a 256 "$OUT" | sed 's# .*/# #' > "$OUT.sha256"
-          echo "apk=$OUT" >> "$GITHUB_OUTPUT"
+          DIR="build/app/outputs/flutter-apk"
+          declare -A MAP=( ["arm64-v8a"]="arm64" ["armeabi-v7a"]="armv7" )
+          FILES=()
+          for abi in arm64-v8a armeabi-v7a; do
+            SRC="$DIR/app-${abi}-release.apk"
+            [ -f "$SRC" ] || { echo "找不到 $SRC"; exit 1; }
+            OUT="build/Deck-Desktop-${VERSION}-android-${MAP[$abi]}.apk"
+            cp "$SRC" "$OUT"
+            shasum -a 256 "$OUT" | sed 's# .*/# #' > "$OUT.sha256"
+            FILES+=("$OUT" "$OUT.sha256")
+          done
+          # arm64 一定比 armv7 大：两个都该是几十 MB，防止拷错文件
+          A="$(stat -c%s "build/Deck-Desktop-${VERSION}-android-arm64.apk")"
+          [ "$A" -gt 10000000 ] || { echo "arm64 包太小：$A"; exit 1; }
+          printf '%s\n' "${FILES[@]}" > build/apk-files.txt
+          cat build/apk-files.txt
 
       - name: 上传 APK 供自建 F-Droid 仓库使用
         uses: actions/upload-artifact@v4
         with:
           name: deck-android-apk
-          path: ${{ steps.pack.outputs.apk }}
+          path: build/Deck-Desktop-*-android-*.apk
           retention-days: 7
 
       - name: 生成 Release 正文
@@ -226,8 +275,10 @@ jobs:
           body_path: build/release-body.md
           overwrite_files: true
           files: |
-            ${{ steps.pack.outputs.apk }}
-            ${{ steps.pack.outputs.apk }}.sha256
+            build/Deck-Desktop-${{ needs.prepare.outputs.version }}-android-arm64.apk
+            build/Deck-Desktop-${{ needs.prepare.outputs.version }}-android-arm64.apk.sha256
+            build/Deck-Desktop-${{ needs.prepare.outputs.version }}-android-armv7.apk
+            build/Deck-Desktop-${{ needs.prepare.outputs.version }}-android-armv7.apk.sha256
 
   # ── 4. 打包 Linux（.deb）──────────────────────────────────────
   # 和 Android 一样不依赖 macOS 任务，runner 排队互不影响。

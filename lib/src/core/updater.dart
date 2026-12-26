@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'dart:convert';
+import 'dart:ffi' show Abi;
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
@@ -238,26 +239,57 @@ class UpdateService {
     return release;
   }
 
+  /// 当前机器该下哪种包：Apple 芯片用 `-macos-arm64.dmg`，Intel 用 `-macos-x64.dmg`。
+  static String macAssetSuffix({Abi? abi}) {
+    final current = abi ?? Abi.current();
+    return current == Abi.macosX64 ? 'x64' : 'arm64';
+  }
+
   /// 从 GitHub Release JSON 里挑出 dmg 与 sha256。抽成静态方法便于单测。
-  static UpdateRelease? parseRelease(Map<String, dynamic> map) {
+  ///
+  /// 优先本机架构那一份；发布里只有通用包 `-macos.dmg` 时用它
+  /// （0.4.14 及更早的版本是这么发的，得让那些用户能升上来）。
+  static UpdateRelease? parseRelease(Map<String, dynamic> map, {Abi? abi}) {
     final tag = (map['tag_name'] ?? map['tag'] ?? '') as String;
     if (tag.isEmpty) return null;
     final version = tag.startsWith('v') ? tag.substring(1) : tag;
 
     final assets = (map['assets'] as List?) ?? const [];
+
+    /// 从资产列表里取某个文件名的下载地址（没有就返回 null）。
+    String? urlOf(String fileName) {
+      for (final raw in assets) {
+        if (raw is! Map) continue;
+        if ((raw['name'] ?? '') != fileName) continue;
+        final url = (raw['browser_download_url'] ?? raw['url'] ?? '') as String;
+        if (url.isNotEmpty) return url;
+      }
+      return null;
+    }
+
+    // 本机架构优先，其次通用包（老版本发布里只有通用包）。
+    // 没有 sha256 的那份直接不考虑 —— 没校验的包不装。
+    final candidates = [
+      '-macos-${macAssetSuffix(abi: abi)}.dmg',
+      '-macos.dmg',
+    ];
     String? dmg, sha;
     var size = 0;
-    for (final raw in assets) {
-      if (raw is! Map) continue;
-      final name = (raw['name'] ?? '') as String;
-      final url = (raw['browser_download_url'] ?? raw['url'] ?? '') as String;
-      if (url.isEmpty) continue;
-      if (name.endsWith('-macos.dmg')) {
+    for (final suffix in candidates) {
+      for (final raw in assets) {
+        if (raw is! Map) continue;
+        final name = (raw['name'] ?? '') as String;
+        if (!name.endsWith(suffix)) continue;
+        final url = (raw['browser_download_url'] ?? raw['url'] ?? '') as String;
+        if (url.isEmpty) continue;
+        final sum = urlOf('$name.sha256');
+        if (sum == null) continue;
         dmg = url;
+        sha = sum;
         size = (raw['size'] as num?)?.toInt() ?? 0;
-      } else if (name.endsWith('-macos.dmg.sha256')) {
-        sha = url;
+        break;
       }
+      if (dmg != null) break;
     }
     if (dmg == null) return null;
     if (sha == null) return null;

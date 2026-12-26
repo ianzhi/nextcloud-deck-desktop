@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'dart:convert';
+import 'dart:ffi' show Abi;
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -86,6 +87,67 @@ void main() {
       final release =
           UpdateService.parseRelease(releaseJson(tag: '0.3.2'))!;
       expect(release.version, '0.3.2');
+    });
+  });
+
+  group('按架构选包', () {
+    Map<String, dynamic> withAssets(List<String> names, {String tag = 'v0.5.0'}) => {
+          'tag_name': tag,
+          'body': '',
+          'assets': [
+            for (final n in names)
+              {
+                'name': n,
+                'browser_download_url': 'https://example.com/$n',
+                'size': n.endsWith('.dmg') ? 13000000 : 90,
+              },
+          ],
+        };
+
+    const all = [
+      'Deck-Desktop-0.5.0-macos-arm64.dmg',
+      'Deck-Desktop-0.5.0-macos-arm64.dmg.sha256',
+      'Deck-Desktop-0.5.0-macos-x64.dmg',
+      'Deck-Desktop-0.5.0-macos-x64.dmg.sha256',
+      'Deck-Desktop-0.5.0-macos.dmg',
+      'Deck-Desktop-0.5.0-macos.dmg.sha256',
+    ];
+
+    test('Apple 芯片下 arm64 那份，不会去下通用包', () {
+      final r = UpdateService.parseRelease(withAssets(all), abi: Abi.macosArm64)!;
+      expect(r.dmgUrl, endsWith('-macos-arm64.dmg'));
+      expect(r.sha256Url, endsWith('-macos-arm64.dmg.sha256'));
+    });
+
+    test('Intel 下 x64 那份', () {
+      final r = UpdateService.parseRelease(withAssets(all), abi: Abi.macosX64)!;
+      expect(r.dmgUrl, endsWith('-macos-x64.dmg'));
+      expect(r.sha256Url, endsWith('-macos-x64.dmg.sha256'));
+    });
+
+    test('发布里只有通用包时（0.4.14 及更早）仍能拿到包', () {
+      final onlyUniversal = withAssets(const [
+        'Deck-Desktop-0.5.0-macos.dmg',
+        'Deck-Desktop-0.5.0-macos.dmg.sha256',
+      ]);
+      final r = UpdateService.parseRelease(onlyUniversal, abi: Abi.macosArm64)!;
+      expect(r.dmgUrl, endsWith('-macos.dmg'));
+    });
+
+    test('架构包缺 sha256 时退回通用包，不装没校验的包', () {
+      final json = withAssets(const [
+        'Deck-Desktop-0.5.0-macos-arm64.dmg',
+        'Deck-Desktop-0.5.0-macos.dmg',
+        'Deck-Desktop-0.5.0-macos.dmg.sha256',
+      ]);
+      final r = UpdateService.parseRelease(json, abi: Abi.macosArm64)!;
+      expect(r.dmgUrl, endsWith('-macos.dmg'));
+      expect(r.sha256Url, endsWith('-macos.dmg.sha256'));
+    });
+
+    test('架构名对得上（Intel 才用 x64）', () {
+      expect(UpdateService.macAssetSuffix(abi: Abi.macosX64), 'x64');
+      expect(UpdateService.macAssetSuffix(abi: Abi.macosArm64), 'arm64');
     });
   });
 

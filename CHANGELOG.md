@@ -2,6 +2,31 @@
 
 格式按 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号按语义化版本。
 
+## [0.4.15] - 2026-12-26
+
+### 新增
+
+- 安装包按芯片/架构分开下，不再让所有人拉一个全能包：
+  - macOS：Apple 芯片 `-macos-arm64.dmg`（约 13 MB）、Intel `-macos-x64.dmg`（约 18 MB），
+    原来的通用包（约 27 MB）保留，不确定架构或给旧版本用户升级时用
+  - Android：`-android-arm64.apk`（约 22 MB，2017 年以后的手机）、
+    `-android-armv7.apk`（约 20 MB，32 位老机器），原来一个 63 MB
+- 「检查更新」按本机架构选对应的 macOS 包，不会再在 Apple 芯片上下 Intel 包
+
+### 修复
+
+- 拆分后校验更严：单架构包必须比通用包小、主程序与 App/FlutterMacOS 框架架构必须对得上，
+  对不上就让打包失败
+- 切架构时删掉只给 Intel 用的 Swift 运行时 dylib（约 11 MB），arm64 包不再背这坨
+
+### 工程
+
+- 新增 `tools/thin-app.sh`：一次通用构建，按需切出单架构 `.app` 并重新 ad-hoc 签名
+- `tools/make-dmg.sh` 支持架构后缀；`.app` 名字强制与源一致（改名会装出第二个应用）
+- 发版检查四平台资产改成按架构文件名判断；Release 正文的安装说明按架构重写
+- 自建 F-Droid 仓库改取 arm64 APK，versionCode 改从 APK 读取（拆包后带架构位）
+- 新增按架构选包的测试 5 例
+
 ## [0.4.14] - 2026-12-26
 
 ### 新增
