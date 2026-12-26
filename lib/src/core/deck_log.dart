@@ -57,8 +57,7 @@ class DeckLogLine {
   /// 落盘形态：`2026-12-26T20:41:03.412 INFO  sync  message`。
   ///
   /// 单行一条，换行（堆栈）压成 `⏎`：读的时候不用拼多行，坏一行也只坏一条。
-  String get encoded =>
-      '${_stamp(at)} ${level.tag.padRight(5)} $tag  $message';
+  String get encoded => '${_stamp(at)} ${level.tag.padRight(5)} $tag  $message';
 
   static String _stamp(DateTime t) => '${t.year.toString().padLeft(4, '0')}-'
       '${t.month.toString().padLeft(2, '0')}-'
@@ -149,6 +148,7 @@ class DeckLog {
 
   DeckLogConfig _config = const DeckLogConfig();
   Directory? _dir;
+
   /// 待写缓冲：行已经编码好，等「攒够条数 / 攒够字节 / 到点」再一次性 append。
   final List<String> _pending = [];
   int _pendingBytes = 0;
@@ -246,6 +246,9 @@ class DeckLog {
   /// 裁剪间隔：跨天必裁，平时每 5 分钟最多一次。
   static const Duration _pruneInterval = Duration(minutes: 5);
 
+  /// 裁剪的延迟：落盘之后隔这么久再扫目录。启动那几秒 IO 很挤，晚一点无妨。
+  static const Duration _pruneDelay = Duration(seconds: 20);
+
   /// 攒一下再写：一屏看板刷新会连着打好几条，逐条 open/append 太浪费。
   void _scheduleFlush() {
     if (_flushTimer != null) return;
@@ -256,7 +259,15 @@ class DeckLog {
   }
 
   /// 落盘 + 裁剪。写失败只丢这一批，不重试、不冒泡。
-  Future<void> flush() async {
+  ///
+  /// [fsync] 为真才强制刷到磁盘（fsync）。平时落盘**不要**开它：一次 fsync
+  /// 在这台机器上实测 300ms 级，会把 UI 线程按在地上摩擦；进程退出、切后台
+  /// 这类「马上可能断电/被杀」的场合才用 [flushNow]。
+  ///
+  /// 裁剪**不在这条路上做**：它要列目录、删文件，赶上启动那会儿（sqlite 开库、
+  /// 通知初始化都在抢 IO）能把一次「写一行」拖到 190ms、裁剪再拖 110ms。
+  /// 现在只排一个延迟任务，等应用闲下来再裁。
+  Future<void> flush({bool fsync = false}) async {
     if (_flushing) return;
     final dir = _dir;
     if (dir == null || !_config.enabled) return;
@@ -270,21 +281,37 @@ class DeckLog {
         await file.writeAsString(
           '${lines.join('\n')}\n',
           mode: FileMode.append,
-          flush: true,
+          flush: fsync,
         );
       }
-      if (_shouldPrune()) {
-        await _prune(dir);
-        _prunedAt = DateTime.now();
-      }
+      _schedulePrune(dir);
     } catch (e) {
       // 写失败就把这一批塞回队头（有上限），下次一起再试，不逐条重试。
-      _pending.insertAll(0, lines.length > 200 ? lines.sublist(lines.length - 200) : lines);
+      _pending.insertAll(
+          0, lines.length > 200 ? lines.sublist(lines.length - 200) : lines);
       _pendingBytes = _pending.fold<int>(0, (sum, l) => sum + l.length);
       debugPrint('日志写入失败：$e');
     } finally {
       _flushing = false;
     }
+  }
+
+  Timer? _pruneTimer;
+
+  /// 排一次延迟裁剪：到点再扫目录删过期/超额文件，别挡在当前这帧上。
+  void _schedulePrune(Directory dir) {
+    if (!_shouldPrune()) return;
+    // 先记时间，避免每次落盘都重置这个任务（也就不会永远等不到执行）。
+    _prunedAt = DateTime.now();
+    if (_pruneTimer != null) return;
+    _pruneTimer = Timer(_pruneDelay, () {
+      _pruneTimer = null;
+      final target = _dir;
+      if (target == null || !_config.enabled) return;
+      unawaited(_prune(target).catchError((Object e) {
+        debugPrint('日志裁剪失败：$e');
+      }));
+    });
   }
 
   /// 要不要顺手裁一次目录：跨天、或离上次超过 5 分钟。
@@ -296,14 +323,14 @@ class DeckLog {
     return now.difference(last) >= _pruneInterval;
   }
 
-  /// 立刻把缓冲写下去：退出、切后台、导出前都调它。
+  /// 立刻把缓冲写下去并刷到磁盘：退出、切后台、导出前都调它。
   ///
-  /// 和 [flush] 的区别是把那个 800ms 的定时器提前掐掉——进程马上就要没了，
-  /// 不能再等下一次触发。
+  /// 和 [flush] 的区别有两个：把那个 800ms 的定时器提前掐掉（进程马上就要
+  /// 没了，不能再等下一次触发），以及带上 fsync。
   Future<void> flushNow() async {
     _flushTimer?.cancel();
     _flushTimer = null;
-    await flush();
+    await flush(fsync: true);
   }
 
   /// 读最近的日志，新的在前。
@@ -374,15 +401,13 @@ class DeckLog {
         final parts = text.split('\n');
         pending = utf8.encode(parts.first);
         // 块内也是新的在后：倒着遍历。
-        for (var i = parts.length - 1;
-            i >= 1 && out.length < limit;
-            i--) {
+        for (var i = parts.length - 1; i >= 1 && out.length < limit; i--) {
           _accept(parts[i], out, minLevel, needle);
         }
       }
       if (pos == 0 && pending.isNotEmpty && out.length < limit) {
-        _accept(utf8.decode(pending, allowMalformed: true), out, minLevel,
-            needle);
+        _accept(
+            utf8.decode(pending, allowMalformed: true), out, minLevel, needle);
       }
     } catch (_) {
       // 读不了这份（被占用、权限）就跳过，不影响其余文件。
@@ -456,9 +481,8 @@ class DeckLog {
   static Future<int> _countLines(File file, FileStat st) async {
     final stamp = st.modified.millisecondsSinceEpoch;
     final cached = _tallies[file.path];
-    final unchanged = cached != null &&
-        cached.bytes == st.size &&
-        cached.stamp == stamp;
+    final unchanged =
+        cached != null && cached.bytes == st.size && cached.stamp == stamp;
     if (unchanged) return cached.lines;
     if (cached != null && st.size >= cached.bytes) {
       cached.newlines += await _countNewlines(file, cached.bytes, st.size);
@@ -540,8 +564,7 @@ class DeckLog {
 
   // ------------------------------------------------------------- 内部
 
-  static const String tag_header =
-      'flutter-nc-deck log（已脱敏：不含密码、应用密码与正文）';
+  static const String tag_header = 'flutter-nc-deck log（已脱敏：不含密码、应用密码与正文）';
 
   static String _fileName(DateTime day) => 'deck-'
       '${day.year.toString().padLeft(4, '0')}-'

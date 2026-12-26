@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Ian Zhi
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import 'package:flutter_nc_deck/src/core/local_reminders.dart' show NotificationTarget;
+import 'package:flutter_nc_deck/src/core/local_reminders.dart'
+    show NotificationTarget;
 import 'package:flutter_nc_deck/src/core/notification_inbox.dart';
 import 'package:flutter_nc_deck/src/core/platform.dart' show isDesktopPlatform;
 import 'package:flutter_nc_deck/src/core/server_notifications.dart';
@@ -85,7 +86,7 @@ class NotificationsView extends ConsumerWidget {
             : context.s.notificationsEmptyDetail,
       );
     } else {
-      final groups = groupByDay(inbox.entries);
+      final rows = ref.watch(notificationRowsProvider);
       // 「等你处理」和已读是两回事：看过不代表处理了，动作没点之前一直算待办；
       // 点过动作的那条按钮已经锁上，也不再计数。
       final pending = inbox.pending;
@@ -99,15 +100,19 @@ class NotificationsView extends ConsumerWidget {
             padding: DeckSpace.listPage,
             // 第 0 项是页面级摘要（有询问式通知时才加）：询问式条目混在时间流
             // 里很容易被划过去，顶部点一下就当定位提示。
-            itemCount: groups.length + (pending > 0 ? 1 : 0),
+            itemCount: rows.length + (pending > 0 ? 1 : 0),
             itemBuilder: (context, index) {
               if (pending > 0 && index == 0) {
                 return _PendingHint(count: pending);
               }
-              return _DayGroup(
-                group: groups[index - (pending > 0 ? 1 : 0)],
-                onOpen: (entry) => _open(context, ref, entry),
-              );
+              // 每行一个 item：以前一个 item 就是一整天，一天几十条时第一帧
+              // 要把当天的行全建完；现在滚到哪儿建哪儿。
+              final row = rows[index - (pending > 0 ? 1 : 0)];
+              return switch (row) {
+                _DayHeaderRow(:final day) => _DayLabel(day: day),
+                _EntryRow(:final entry) => _NotificationRow(
+                    entry: entry, onOpen: (e) => _open(context, ref, e)),
+              };
             },
           ),
         ),
@@ -166,8 +171,10 @@ class NotificationsView extends ConsumerWidget {
           child: DeckPageHeader(
             title: context.s.notifications,
             subtitle: null,
-            leading: Icon(Icons.notifications_none, size: 16, color: DeckPalette.accent),
-            padding: const EdgeInsets.fromLTRB(DeckSpace.xxl, 0, DeckSpace.xxl, 0),
+            leading: Icon(Icons.notifications_none,
+                size: 16, color: DeckPalette.accent),
+            padding:
+                const EdgeInsets.fromLTRB(DeckSpace.xxl, 0, DeckSpace.xxl, 0),
             actions: [
               if (inbox.unread > 0) ...[
                 UnreadBadge(count: inbox.unread),
@@ -210,11 +217,44 @@ class _OffBar extends StatelessWidget {
   }
 }
 
-class _DayGroup extends StatelessWidget {
-  const _DayGroup({required this.group, required this.onOpen});
+/// 扁平行：日期头 + 每条通知。
+///
+/// 分组的语义没变（按天聚、天与天之间插日期头），只是把「一天一个 item」
+/// 拆成「一行一个 item」，ListView 才真的只建看得见的那几行。
+sealed class _InboxRow {
+  const _InboxRow();
+}
 
-  final InboxDay group;
-  final void Function(InboxEntry entry) onOpen;
+class _DayHeaderRow extends _InboxRow {
+  const _DayHeaderRow(this.day);
+
+  final DateTime day;
+}
+
+class _EntryRow extends _InboxRow {
+  const _EntryRow(this.entry);
+
+  final InboxEntry entry;
+}
+
+/// entries 变了才重算分组与扁平化：以前是在 build 里每次重跑一遍。
+final notificationRowsProvider = Provider<List<_InboxRow>>((ref) {
+  final entries = ref.watch(notificationInboxProvider.select((s) => s.entries));
+  final rows = <_InboxRow>[];
+  for (final group in groupByDay(entries)) {
+    rows.add(_DayHeaderRow(group.day));
+    for (final entry in group.entries) {
+      rows.add(_EntryRow(entry));
+    }
+  }
+  return rows;
+});
+
+/// 一天一条日期头（今天 / 昨天 / 具体日期）。
+class _DayLabel extends StatelessWidget {
+  const _DayLabel({required this.day});
+
+  final DateTime day;
 
   String _label(BuildContext context, DateTime day, DateTime now) {
     final today = DateTime(now.year, now.month, now.day);
@@ -227,24 +267,16 @@ class _DayGroup extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final now = DateTime.now();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(0, DeckSpace.lg, 0, DeckSpace.sm),
-          child: Text(
-            _label(context, group.day, now),
-            style: TextStyle(
-              fontSize: DeckType.caption,
-              fontWeight: FontWeight.w700,
-              color: DeckPalette.sub,
-            ),
-          ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(0, DeckSpace.lg, 0, DeckSpace.sm),
+      child: Text(
+        _label(context, day, now),
+        style: TextStyle(
+          fontSize: DeckType.caption,
+          fontWeight: FontWeight.w700,
+          color: DeckPalette.sub,
         ),
-        for (final entry in group.entries)
-          _NotificationRow(entry: entry, onOpen: onOpen),
-        const SizedBox(height: 6),
-      ],
+      ),
     );
   }
 }
@@ -345,7 +377,8 @@ class _NotificationActionsState extends ConsumerState<_NotificationActions> {
         ),
         child: Row(
           children: [
-            Icon(Icons.check_circle_outline, size: 13, color: DeckPalette.faint),
+            Icon(Icons.check_circle_outline,
+                size: 13, color: DeckPalette.faint),
             const SizedBox(width: DeckSpace.sm),
             Text(
               entry.handledAt == null
@@ -467,7 +500,9 @@ class _NotificationRowState extends ConsumerState<_NotificationRow> {
           Padding(
             padding: const EdgeInsets.only(top: 3),
             child: Icon(
-              entry.read ? Icons.notifications_none : Icons.notifications_active,
+              entry.read
+                  ? Icons.notifications_none
+                  : Icons.notifications_active,
               size: 16,
               color: entry.read ? DeckPalette.faint : DeckPalette.accent,
             ),
@@ -485,8 +520,7 @@ class _NotificationRowState extends ConsumerState<_NotificationRow> {
                   style: TextStyle(
                     fontSize: DeckType.body,
                     height: DeckType.line,
-                    fontWeight:
-                        entry.read ? FontWeight.w400 : FontWeight.w600,
+                    fontWeight: entry.read ? FontWeight.w400 : FontWeight.w600,
                     color: entry.read ? DeckPalette.sub : DeckPalette.text,
                   ),
                 ),
@@ -530,9 +564,9 @@ class _NotificationRowState extends ConsumerState<_NotificationRow> {
                 if (note.hasActions)
                   _NotificationActions(
                     entry: entry,
-                    onDone: () =>
-                        ref.read(notificationInboxProvider.notifier)
-                            .markHandled(note.id),
+                    onDone: () => ref
+                        .read(notificationInboxProvider.notifier)
+                        .markHandled(note.id),
                   ),
               ],
             ),

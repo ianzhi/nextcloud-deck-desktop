@@ -28,6 +28,18 @@ class _LogSettingsGroupState extends ConsumerState<LogSettingsGroup> {
   static const List<int> _retentionDays = [1, 3, 7, 30];
   static const List<int> _capMegabytes = [2, 10, 50];
 
+  /// 这一组默认在设置页的折叠下方，统计要扫一遍日志目录。
+  /// 先让这一帧画完再去扫：本行没有数字只是一瞬，页面不该为它等一个磁盘扫描。
+  bool _statsReady = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() => _statsReady = true);
+    });
+  }
+
   Future<void> _pickRetention(int current) async {
     final picked = await showDeckChoice<int>(
       context: context,
@@ -65,8 +77,7 @@ class _LogSettingsGroupState extends ConsumerState<LogSettingsGroup> {
     _refreshStats();
   }
 
-  void _refreshStats() =>
-      ref.read(logRevisionProvider.notifier).state++;
+  void _refreshStats() => ref.read(logRevisionProvider.notifier).state++;
 
   Future<void> _clear() async {
     final ok = await confirm(
@@ -96,7 +107,7 @@ class _LogSettingsGroupState extends ConsumerState<LogSettingsGroup> {
   @override
   Widget build(BuildContext context) {
     final settings = ref.watch(settingsProvider).valueOrNull;
-    final stats = ref.watch(logStatsProvider).valueOrNull;
+    final stats = _statsReady ? ref.watch(logStatsProvider).valueOrNull : null;
     final enabled = settings?.logEnabled ?? true;
     final retention = settings?.logRetentionDays ?? 7;
     final cap = settings?.logMaxMegabytes ?? 10;
@@ -124,7 +135,8 @@ class _LogSettingsGroupState extends ConsumerState<LogSettingsGroup> {
           chevron: true,
           trailing: Text(
             context.s.logDays(retention),
-            style: TextStyle(fontSize: DeckType.caption, color: DeckPalette.sub),
+            style:
+                TextStyle(fontSize: DeckType.caption, color: DeckPalette.sub),
           ),
           onTap: () => _pickRetention(retention),
         ),
@@ -135,7 +147,8 @@ class _LogSettingsGroupState extends ConsumerState<LogSettingsGroup> {
           chevron: true,
           trailing: Text(
             context.s.logMegabytes(cap),
-            style: TextStyle(fontSize: DeckType.caption, color: DeckPalette.sub),
+            style:
+                TextStyle(fontSize: DeckType.caption, color: DeckPalette.sub),
           ),
           onTap: () => _pickCap(cap),
         ),
@@ -148,7 +161,8 @@ class _LogSettingsGroupState extends ConsumerState<LogSettingsGroup> {
             stats == null
                 ? ''
                 : context.s.logStatsLabel(stats.entries, stats.sizeLabel),
-            style: TextStyle(fontSize: DeckType.caption, color: DeckPalette.faint),
+            style:
+                TextStyle(fontSize: DeckType.caption, color: DeckPalette.faint),
           ),
           onTap: _openViewer,
         ),

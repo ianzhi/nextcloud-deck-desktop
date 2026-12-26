@@ -46,6 +46,11 @@ class NotificationInbox extends StateNotifier<NotificationInboxState> {
   static String _storageKey(String accountKey) =>
       'notifications.inbox.$accountKey';
 
+  /// 内存里上次解出来的列表（按账号键）。回到同一个账号时先拿它顶上，
+  /// 不必等 SharedPreferences 那一轮异步读完——那一轮常常跨过一两帧，
+  /// 看起来就是「切过去先转个圈」。
+  static final Map<String, List<InboxEntry>> _memory = {};
+
   /// 按当前账号换列表。账号没变就直接返回。
   ///
   /// [accountKey] 由调用方给出（和通知去重账本用同一个键）。
@@ -54,13 +59,27 @@ class NotificationInbox extends StateNotifier<NotificationInboxState> {
     _key = accountKey;
     if (accountKey == null) {
       state = const NotificationInboxState(entries: [], loading: false);
+      _remember();
       return;
     }
-    state = const NotificationInboxState();
+    final warm = _memory[accountKey];
+    if (warm != null) {
+      // 先上旧快照（同一账号自己的、上一轮的），再读盘校正。
+      state = NotificationInboxState(entries: warm, loading: false);
+    } else {
+      state = const NotificationInboxState();
+    }
     final prefs = await SharedPreferences.getInstance();
-    if (_disposed) return;
+    if (_disposed || _key != accountKey) return;
     final entries = decodeInbox(prefs.getString(_storageKey(accountKey)));
+    _memory[accountKey] = entries;
     state = NotificationInboxState(entries: entries, loading: false);
+  }
+
+  /// 状态一变就把内存副本跟上：下次回到这个账号直接用它起屏。
+  void _remember() {
+    final key = _key;
+    if (key != null) _memory[key] = state.entries;
   }
 
   /// 拉回来一批通知：并进列表并落盘。
@@ -73,6 +92,7 @@ class NotificationInbox extends StateNotifier<NotificationInboxState> {
     if (items.isEmpty) return;
     final merged = mergeInbox(state.entries, items, markRead: markRead);
     state = state.copyWith(entries: merged, loading: false);
+    _remember();
     await _persist();
   }
 
@@ -82,6 +102,7 @@ class NotificationInbox extends StateNotifier<NotificationInboxState> {
       entries: [for (final e in state.entries) e.asRead()],
       loading: false,
     );
+    _remember();
     await _persist();
   }
 
@@ -93,6 +114,7 @@ class NotificationInbox extends StateNotifier<NotificationInboxState> {
       ],
       loading: false,
     );
+    _remember();
     await _persist();
   }
 
@@ -106,18 +128,22 @@ class NotificationInbox extends StateNotifier<NotificationInboxState> {
       ],
       loading: false,
     );
+    _remember();
     await _persist();
   }
 
-  Future<void> remove(int id) async {    state = state.copyWith(
+  Future<void> remove(int id) async {
+    state = state.copyWith(
       entries: withoutEntry(state.entries, id),
       loading: false,
     );
+    _remember();
     await _persist();
   }
 
   Future<void> clear() async {
     state = const NotificationInboxState(entries: [], loading: false);
+    _remember();
     await _persist();
   }
 

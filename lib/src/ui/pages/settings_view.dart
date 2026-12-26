@@ -45,173 +45,178 @@ class SettingsView extends ConsumerWidget {
       'v$appVersion',
     ].join(' · ');
 
-    return SingleChildScrollView(
-      padding:
-          compact ? const EdgeInsets.fromLTRB(16, 18, 16, 30) : DeckSpace.page,
-      // 设置页跟「内容宽度」走：定宽居中、全宽拉满，和列表页同一口径。
-      child: DeckPageWidth(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // 文档型页面（设置、许可协议这些）用 20 号页标题 + 同行灰字说明，
-            // 和看板/列表页那条 56 高的横带区分开：层级不同，规格才不同。
-            DeckPaneHeader(
-              title: context.s.settings,
-              subtitle: meta,
-              padding: const EdgeInsets.only(bottom: DeckSpace.lg),
-            ),
-
-            DeckGroup(
-              label: context.s.themeSection,
-              hint: context.s.settingsGroupAppearance,
-              top: 18,
-              children: [
-                _PickRow<DeckThemeMode>(
-                  icon: Icons.dark_mode_outlined,
-                  title: context.s.settingsRowTheme,
-                  value: settings?.themeMode ?? DeckThemeMode.system,
-                  options: DeckThemeMode.values,
-                  labelOf: (context, mode) => switch (mode) {
-                    DeckThemeMode.system => context.s.themeSystem,
-                    DeckThemeMode.light => context.s.themeLight,
-                    DeckThemeMode.dark => context.s.themeDark,
-                  },
-                  onChanged: (mode) =>
-                      ref.read(accountActionsProvider).setThemeMode(mode),
-                ),
-                DeckRow(
-                  icon: Icons.palette_outlined,
-                  title: context.s.accentSection,
-                  trailing: _Swatches(
-                    value: settings?.accent ?? DeckAccent.blue,
-                    onChanged: (accent) =>
-                        ref.read(accountActionsProvider).setAccent(accent),
-                  ),
-                ),
-                DeckRow(
-                  icon: Icons.view_agenda_outlined,
-                  title: context.s.contentWidthSection,
-                  hint: context.s.settingsContentWidthRowHint,
-                  trailing: DeckSegmented<DeckContentWidth>(
-                    values: DeckContentWidth.values,
-                    value: settings?.contentWidth ?? DeckContentWidth.fixed,
-                    labelOf: (context, width) => switch (width) {
-                      DeckContentWidth.fixed => context.s.contentWidthFixed,
-                      DeckContentWidth.full => context.s.contentWidthFull,
-                    },
-                    onChanged: (width) =>
-                        ref.read(accountActionsProvider).setContentWidth(width),
-                  ),
-                ),
-                _PickRow<DeckTextSize>(
-                  icon: Icons.format_size,
-                  title: context.s.textSizeSection,
-                  // 桌面端没有系统字号，不列「跟随系统」；存量配置里存的是
-                  // system 时按标准显示，选一遍就落成标准。
-                  value: (settings?.textSize ?? DeckTextSize.system)
-                      .resolved(systemScalesText: isMobilePlatform),
-                  options: [
-                    for (final size in DeckTextSize.values)
-                      if (isMobilePlatform || size != DeckTextSize.system) size,
-                  ],
-                  labelOf: (context, size) => switch (size) {
-                    DeckTextSize.system => context.s.textSizeSystem,
-                    DeckTextSize.small => context.s.textSizeSmall,
-                    DeckTextSize.standard => context.s.textSizeStandard,
-                    DeckTextSize.large => context.s.textSizeLarge,
-                    DeckTextSize.xlarge => context.s.textSizeXLarge,
-                  },
-                  onChanged: (size) =>
-                      ref.read(accountActionsProvider).setTextSize(size),
-                ),
-              ],
-            ),
-
-            DeckGroup(
-              label: context.s.languageSection,
-              hint: context.s.settingsGroupLanguage,
-              children: [
-                _PickRow<DeckLanguage>(
-                  icon: Icons.translate,
-                  title: context.s.settingsRowLanguage,
-                  value: settings?.language ?? DeckLanguage.system,
-                  options: DeckLanguage.values,
-                  labelOf: (context, language) => switch (language) {
-                    DeckLanguage.system => context.s.languageSystem,
-                    DeckLanguage.en => context.s.languageEnglish,
-                    DeckLanguage.zh => context.s.languageChinese,
-                  },
-                  onChanged: (language) =>
-                      ref.read(accountActionsProvider).setLanguage(language),
-                ),
-              ],
-            ),
-
-            const NotificationSettingsBody(),
-
-            const CalendarSettingsGroup(),
-
-            const LogSettingsGroup(),
-
-            const _SyncSection(),
-
-            DeckGroup(
-              label: context.s.feedbackSection,
-              hint: context.s.settingsGroupFeedback,
-              children: [
-                DeckRow(
-                  icon: Icons.bug_report_outlined,
-                  title: context.s.feedbackSubmit,
-                  hint: context.s.feedbackIntro,
-                  trailing: Icon(Icons.open_in_new,
-                      size: 14, color: DeckPalette.faint),
-                  onTap: () => showFeedback(context),
-                ),
-                DeckRow(
-                  icon: Icons.forum_outlined,
-                  title: context.s.feedbackExisting,
-                  chevron: true,
-                  onTap: () => launchUrl(feedbackIssuesUri(),
-                      mode: LaunchMode.externalApplication),
-                ),
-              ],
-            ),
-
-            DeckGroup(
-              label: context.s.aboutSection,
-              hint: '$appName $appVersion',
-              children: [
-                DeckRow(
-                  icon: Icons.article_outlined,
-                  title: context.s.licenseLabel,
-                  chevron: true,
-                  onTap: () => ref.read(panelViewProvider.notifier).state =
-                      PanelView.licenses,
-                ),
-                DeckRow(
-                  icon: Icons.extension_outlined,
-                  title: context.s.thirdPartyLabel,
-                  hint: context.s.thirdPartyCount(thirdPartyPackages.length),
-                  chevron: true,
-                  onTap: () => ref.read(panelViewProvider.notifier).state =
-                      PanelView.thirdParty,
-                ),
-                DeckRow(
-                  icon: Icons.coffee_outlined,
-                  title: context.s.donateSection,
-                  hint: context.s.donateDetail,
-                  chevron: true,
-                  onTap: () => showDonateDialog(context),
-                ),
-              ],
-            ),
-
-            if (supportsSelfUpdate) const UpdateSection(),
-            const SizedBox(height: 30),
-          ],
-        ),
+    // 一页九组，全量构建要 150ms 以上——第一屏其实只看得见页头和前一两组。
+    // 改成 ListView 分项挂载：滚到哪儿建哪儿，没进视口的分组连 provider 都
+    // 还没被 watch（日志统计那种「首帧后立刻扫盘」的开销就跟着推后了）。
+    // 分组内容、顺序、间距都不变，变的只是构建时机。
+    final sections = <Widget>[
+      // 文档型页面（设置、许可协议这些）用 20 号页标题 + 同行灰字说明，
+      // 和看板/列表页那条 56 高的横带区分开：层级不同，规格才不同。
+      DeckPaneHeader(
+        title: context.s.settings,
+        subtitle: meta,
+        padding: const EdgeInsets.only(bottom: DeckSpace.lg),
       ),
+
+      DeckGroup(
+        label: context.s.themeSection,
+        hint: context.s.settingsGroupAppearance,
+        top: 18,
+        children: [
+          _PickRow<DeckThemeMode>(
+            icon: Icons.dark_mode_outlined,
+            title: context.s.settingsRowTheme,
+            value: settings?.themeMode ?? DeckThemeMode.system,
+            options: DeckThemeMode.values,
+            labelOf: (context, mode) => switch (mode) {
+              DeckThemeMode.system => context.s.themeSystem,
+              DeckThemeMode.light => context.s.themeLight,
+              DeckThemeMode.dark => context.s.themeDark,
+            },
+            onChanged: (mode) =>
+                ref.read(accountActionsProvider).setThemeMode(mode),
+          ),
+          DeckRow(
+            icon: Icons.palette_outlined,
+            title: context.s.accentSection,
+            trailing: _Swatches(
+              value: settings?.accent ?? DeckAccent.blue,
+              onChanged: (accent) =>
+                  ref.read(accountActionsProvider).setAccent(accent),
+            ),
+          ),
+          DeckRow(
+            icon: Icons.view_agenda_outlined,
+            title: context.s.contentWidthSection,
+            hint: context.s.settingsContentWidthRowHint,
+            trailing: DeckSegmented<DeckContentWidth>(
+              values: DeckContentWidth.values,
+              value: settings?.contentWidth ?? DeckContentWidth.fixed,
+              labelOf: (context, width) => switch (width) {
+                DeckContentWidth.fixed => context.s.contentWidthFixed,
+                DeckContentWidth.full => context.s.contentWidthFull,
+              },
+              onChanged: (width) =>
+                  ref.read(accountActionsProvider).setContentWidth(width),
+            ),
+          ),
+          _PickRow<DeckTextSize>(
+            icon: Icons.format_size,
+            title: context.s.textSizeSection,
+            // 桌面端没有系统字号，不列「跟随系统」；存量配置里存的是
+            // system 时按标准显示，选一遍就落成标准。
+            value: (settings?.textSize ?? DeckTextSize.system)
+                .resolved(systemScalesText: isMobilePlatform),
+            options: [
+              for (final size in DeckTextSize.values)
+                if (isMobilePlatform || size != DeckTextSize.system) size,
+            ],
+            labelOf: (context, size) => switch (size) {
+              DeckTextSize.system => context.s.textSizeSystem,
+              DeckTextSize.small => context.s.textSizeSmall,
+              DeckTextSize.standard => context.s.textSizeStandard,
+              DeckTextSize.large => context.s.textSizeLarge,
+              DeckTextSize.xlarge => context.s.textSizeXLarge,
+            },
+            onChanged: (size) =>
+                ref.read(accountActionsProvider).setTextSize(size),
+          ),
+        ],
+      ),
+
+      DeckGroup(
+        label: context.s.languageSection,
+        hint: context.s.settingsGroupLanguage,
+        children: [
+          _PickRow<DeckLanguage>(
+            icon: Icons.translate,
+            title: context.s.settingsRowLanguage,
+            value: settings?.language ?? DeckLanguage.system,
+            options: DeckLanguage.values,
+            labelOf: (context, language) => switch (language) {
+              DeckLanguage.system => context.s.languageSystem,
+              DeckLanguage.en => context.s.languageEnglish,
+              DeckLanguage.zh => context.s.languageChinese,
+            },
+            onChanged: (language) =>
+                ref.read(accountActionsProvider).setLanguage(language),
+          ),
+        ],
+      ),
+
+      const NotificationSettingsBody(),
+
+      const CalendarSettingsGroup(),
+
+      const LogSettingsGroup(),
+
+      const _SyncSection(),
+
+      DeckGroup(
+        label: context.s.feedbackSection,
+        hint: context.s.settingsGroupFeedback,
+        children: [
+          DeckRow(
+            icon: Icons.bug_report_outlined,
+            title: context.s.feedbackSubmit,
+            hint: context.s.feedbackIntro,
+            trailing:
+                Icon(Icons.open_in_new, size: 14, color: DeckPalette.faint),
+            onTap: () => showFeedback(context),
+          ),
+          DeckRow(
+            icon: Icons.forum_outlined,
+            title: context.s.feedbackExisting,
+            chevron: true,
+            onTap: () => launchUrl(feedbackIssuesUri(),
+                mode: LaunchMode.externalApplication),
+          ),
+        ],
+      ),
+
+      DeckGroup(
+        label: context.s.aboutSection,
+        hint: '$appName $appVersion',
+        children: [
+          DeckRow(
+            icon: Icons.article_outlined,
+            title: context.s.licenseLabel,
+            chevron: true,
+            onTap: () =>
+                ref.read(panelViewProvider.notifier).state = PanelView.licenses,
+          ),
+          DeckRow(
+            icon: Icons.extension_outlined,
+            title: context.s.thirdPartyLabel,
+            hint: context.s.thirdPartyCount(thirdPartyPackages.length),
+            chevron: true,
+            onTap: () => ref.read(panelViewProvider.notifier).state =
+                PanelView.thirdParty,
+          ),
+          DeckRow(
+            icon: Icons.coffee_outlined,
+            title: context.s.donateSection,
+            hint: context.s.donateDetail,
+            chevron: true,
+            onTap: () => showDonateDialog(context),
+          ),
+        ],
+      ),
+
+      if (supportsSelfUpdate) const UpdateSection(),
+      const SizedBox(height: 30),
+    ];
+
+    final padding =
+        compact ? const EdgeInsets.fromLTRB(16, 18, 16, 30) : DeckSpace.page;
+    // 设置页跟「内容宽度」走：定宽居中、全宽拉满，和列表页同一口径。
+    // 宽度夹在每一项上（而不是套整个列表），才能保持懒挂载。
+    final result = ListView.builder(
+      padding: padding,
+      itemCount: sections.length,
+      itemBuilder: (context, index) => DeckPageWidth(child: sections[index]),
     );
+    return result;
   }
 }
 

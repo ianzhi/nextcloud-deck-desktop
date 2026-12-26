@@ -36,9 +36,11 @@ class LogService {
         log.warn('app', '日志目录不可用：$e');
         return;
       }
-      log.info('app', 'log started（retain ${settings.logRetentionDays}d / '
-          'cap ${settings.logMaxMegabytes}MB / '
-          '${settings.logEnabled ? 'on' : 'off'}）');
+      log.info(
+          'app',
+          'log started（retain ${settings.logRetentionDays}d / '
+              'cap ${settings.logMaxMegabytes}MB / '
+              '${settings.logEnabled ? 'on' : 'off'}）');
       return;
     }
     log.configure(_configOf(settings));
@@ -50,10 +52,12 @@ class LogService {
         maxMegabytes: settings.logMaxMegabytes,
       );
 
-  Future<DeckLogStats> stats() async {
-    await log.flush();
-    return log.stats();
-  }
+  /// 磁盘占用统计。
+  ///
+  /// **不先 flush**：这一行只是给用户看个大概（「N 条 · X MB」），为了几十条
+  /// 还没落盘的日志去触发一次写盘不值当——实测这一下能把那一帧的尾时间拖到
+  /// 300ms 以上。要看刚落的那几条，翻日志查看器就行。
+  Future<DeckLogStats> stats() => log.stats();
 
   Future<List<DeckLogLine>> read({
     int limit = 200,
