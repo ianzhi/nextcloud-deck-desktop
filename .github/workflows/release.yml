@@ -98,8 +98,12 @@ jobs:
         continue-on-error: true
         run: flutter test
 
+      # xcconfig 默认 ARCHS=arm64（本地构建单架构），这里显式改回双架构，
+      # 因为下面的 thin-app.sh 要从 universal 里切出 arm64 / x86_64 两份。
       - name: 构建（Release, Universal）
-        run: flutter build macos --release
+        run: |
+          printf 'ARCHS = arm64 x86_64\n' > macos/Runner/Configs/LocalOverrides.xcconfig
+          flutter build macos --release
 
       - name: 打包 DMG + 校验和
         id: pack
