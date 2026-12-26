@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter_nc_deck/src/core/app_identity.dart';
+import 'package:flutter_nc_deck/src/core/deck_log.dart';
 import 'package:flutter_nc_deck/src/core/platform.dart';
 import 'package:flutter_nc_deck/src/i18n/deck_strings.dart';
 import 'package:flutter_nc_deck/src/providers/providers.dart';
@@ -54,7 +55,14 @@ class ShellController {
     _windowListener = _window!.addListener(_onWindowEvent);
     // 窗口属性设好再 show，不用再等一个 readyToShow 回调。
     unawaited(_setupWindow());
+  }
+
+  /// 托盘在首帧之后再挂：它只是「快速唤出」的辅助入口，
+  /// 原生托盘创建（读图标、建菜单）没必占着启动时间。重复调用是安全的。
+  Future<void> attachTray() async {
+    if (!isDesktopPlatform || _tray != null) return;
     await _setupTray();
+    DeckLog.instance.info('app', 'tray attached（${_tray == null ? '不可用' : 'ok'}）');
   }
 
   /// 读回上次的窗口矩形。尺寸比最小尺寸还小、或者坐标明显不合理就当没有。

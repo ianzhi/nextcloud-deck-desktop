@@ -27,6 +27,9 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 Future<void> main() async {
+  // 量一把「进程起来 → 首帧画出来」的耗时，写进日志。启动慢了能一眼看出来，
+  // 也方便以后改完对比。
+  final bootClock = Stopwatch()..start();
   WidgetsFlutterBinding.ensureInitialized();
 
   // 内核负责依赖装配：备份/迁移、配置、钥匙串、客户端缓存都挂在它的服务里。
@@ -87,14 +90,33 @@ Future<void> main() async {
     container.read(panelViewProvider.notifier).state = PanelView.settings;
   }
 
-  // 设置读出来之后再按用户设置（开关/跨度/上限）对齐一次，并记下启动现场。
-  await container.read(logServiceProvider).start();
-  DeckLog.instance.info(
-      'app', 'start $appVersion · ${Platform.operatingSystem} '
-      '${Platform.operatingSystemVersion}');
-  DeckLog.instance.info('app',
-      'accounts=${initial.accounts.length} · theme=${initial.themeMode.id} · '
-      'lang=${initial.language.id}');
+  // 记一笔：从进程起来到「该画的东西都备齐、交给 runApp」花了多久。
+  DeckLog.instance.info('app', 'runApp at ${bootClock.elapsedMilliseconds}ms');
+  runApp(
+    UncontrolledProviderScope(
+      container: container,
+      child: const DeckApp(),
+    ),
+  );
+
+  // 到这里为止只做了「窗口能画出来就必须做」的事：binding、语言、内核装配
+  // （含数据迁移）、窗口属性、设置读取。剩下的都不紧急，等首帧出来再说。
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    _afterFirstFrame(container, initial, bootClock);
+  });
+}
+
+/// 首帧之后的顺手活。
+///
+/// 顺序按「越不紧急越靠后」排：托盘、日志、窗口标题先跟上，然后是后台同步类
+/// 任务。这些以前都堆在 runApp 前后同步发起，会和首帧抢主线程与网络。
+void _afterFirstFrame(
+  ProviderContainer container,
+  DeckSettings initial,
+  Stopwatch bootClock,
+) {
+  // 托盘只是「快速唤出」的辅助入口，晚一点挂上去没人看得出来。
+  unawaited(shell.attachTray());
 
   // 看板数据变化时同步窗口标题 / 托盘提示。
   container.listen(
@@ -103,29 +125,63 @@ Future<void> main() async {
     fireImmediately: true,
   );
 
-  runApp(
-    UncontrolledProviderScope(
-      container: container,
-      child: const DeckApp(),
-    ),
-  );
+  // 日志按用户设置（开关/跨度/上限）对齐一次，并记下启动现场。
+  // 主进程早先已经 attach 过目录，这里的 configure 只是改配置，
+  // 所以慢一步不影响「闪退前那几行」还能落盘。
+  unawaited(() async {
+    await container.read(logServiceProvider).start();
+    DeckLog.instance.info('app', 'first frame ${bootClock.elapsedMilliseconds}ms');
+    DeckLog.instance.info(
+        'app', 'start $appVersion · ${Platform.operatingSystem} '
+        '${Platform.operatingSystemVersion}');
+    DeckLog.instance.info('app',
+        'accounts=${initial.accounts.length} · theme=${initial.themeMode.id} · '
+        'lang=${initial.language.id}');
+  }());
 
-  // 启动后静默查一次有没有新版本；查到只在设置页标出来，不弹窗、不自动下载。
-  // 更新只针对桌面安装包，移动端走应用商店，不查。
-  if (supportsSelfUpdate) {
-    unawaited(container.read(updateControllerProvider.notifier).checkOnStart());
-  }
-
-  // 上次退出前没发出去的写操作，启动后补发一次（网络不通就留着）。
-  if (initial.hasAccounts) {
-    unawaited(container.read(syncControllerProvider.notifier).flush());
-    // 服务器通知：有 notify_push 就走长连接，没有就定时轮询。
-    unawaited(container.read(serverNotificationServiceProvider).restart());
-  }
-
-  // 系统日历双向同步的读回时机：启动一次、切回前台一次（60 秒内不重复）。
-  unawaited(container.read(calendarSyncProvider).pullChanges());
+  // 系统日历的读回：启动后对一次，之后每次切回前台对一次（60 秒内不重复）。
   CalendarSyncResumeWatcher(container).attach();
+
+  // 下面这些都要联网或碰系统能力，先把实例取出来（纯构造，不发请求），
+  // 再错开一点时间发起，别和首帧抢。
+  final sync = container.read(syncControllerProvider.notifier);
+  final updater = supportsSelfUpdate
+      ? container.read(updateControllerProvider.notifier)
+      : null;
+  final serverNotifications = initial.hasAccounts
+      ? container.read(serverNotificationServiceProvider)
+      : null;
+  final calendar = container.read(calendarSyncProvider);
+
+  // 上次退出前没发出去的写操作，补发一次（网络不通就留着）。
+  if (initial.hasAccounts) {
+    unawaited(Future<void>.delayed(const Duration(milliseconds: 600), () async {
+      await sync.flush();
+    }));
+  }
+
+  // 服务器通知：有 notify_push 就走长连接，没有就定时轮询。
+  if (serverNotifications != null) {
+    unawaited(Future<void>.delayed(
+      const Duration(milliseconds: 1200),
+      () => serverNotifications.restart(),
+    ));
+  }
+
+  // 静默查一次有没有新版本；查到只在通知里/设置页标出来，不弹窗、不自动下载。
+  // 更新只针对桌面安装包，移动端走应用商店，不查。
+  if (updater != null) {
+    unawaited(Future<void>.delayed(
+      const Duration(seconds: 3),
+      () => updater.checkOnStart(),
+    ));
+  }
+
+  // 系统日历对账要读一遍系统日历，放到最后。
+  unawaited(Future<void>.delayed(
+    const Duration(milliseconds: 2500),
+    () => calendar.pullChanges(),
+  ));
 }
 
 /// 只在应用重新回到前台时才对一次日历：日程改动都发生在应用外面，
