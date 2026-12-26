@@ -48,7 +48,11 @@ def hasReleaseSigning = releaseStorePath != null &&
 
 android {
     namespace = "com.ianzhi.flutter_nc_deck"
-    compileSdk = flutter.compileSdkVersion
+    // Flutter 3.50 默认给的是 36，但 flutter_local_notifications 23 起依赖
+    // androidx.core 1.19.0，那个 AAR 的元数据要求编译期 API 37，否则 Gradle
+    // 直接报「requires compile against version 37 or later」。这里显式抬到 37；
+    // targetSdk 仍跟 Flutter 走，运行期行为不变。
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
