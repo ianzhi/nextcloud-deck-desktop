@@ -271,14 +271,6 @@ abstract class DeckClientBase {
   static String basicAuthHeader(String username, String appPassword) =>
       'Basic ${base64Encode(utf8.encode('$username:$appPassword'))}';
 
-  /// OCS 里的用户信息：只用来取显示名（账号切换菜单里显示），失败返回 null，
-  /// 不影响任何业务数据。
-  /// 服务器有没有「看板成员」这个接口。null = 还没试过。
-  ///
-  /// 有的 Deck 部署根本没挂这个路由（现在这台就每次都回 405），如果不能
-  /// 记住这一点，每开一次板就要白跑一次请求加一次握手。
-  bool? _boardUsersSupported;
-
   static String _cleanLabelColor(String color) {
     final hex = color.replaceAll('#', '').trim().toUpperCase();
     if (hex.length == 8) return hex.substring(2);

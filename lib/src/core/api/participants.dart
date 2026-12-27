@@ -4,29 +4,6 @@
 part of '../deck_client.dart';
 
 mixin DeckParticipantsApi on DeckClientBase {
-  Future<List<DeckBoardParticipant>> fetchParticipants(int boardId) async {
-    if (_boardUsersSupported == false) return const [];
-    try {
-      final data = await _get('/boards/$boardId/users');
-      _boardUsersSupported = true;
-      return DeckClientBase._asList(data)
-          .map((e) => DeckBoardParticipant.fromJson(DeckClientBase._asMap(e)))
-          .where((p) => p.uid.isNotEmpty)
-          .toList();
-    } on DeckException catch (e) {
-      final status = e.statusCode ?? 0;
-      if (status == 404 || status == 405) {
-        _boardUsersSupported = false;
-        DeckLog.instance.info(
-          'http',
-          '这台服务器没有看板成员接口（$status），负责人候选留空',
-        );
-        return const [];
-      }
-      rethrow;
-    }
-  }
-
   /// 指派 / 取消指派负责人。Deck 没有"设置负责人"的通用字段，
   /// 只有这两个独立动作（重复指派会 400）。
   Future<void> assignUser({

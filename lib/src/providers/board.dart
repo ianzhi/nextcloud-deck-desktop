@@ -380,20 +380,23 @@ final attachmentsProvider =
   }
 });
 
-/// 看板成员（只读，服务器为准）。离线时退回空列表：负责人只能改在线，
-/// 显示上宁可少一行，也不要拿过期名单去指派。
+/// 看板可指派成员（只读）。
+///
+/// Deck 没有独立的成员列表路由：`users` / `acl` / `owner` 都内嵌在看板详情
+/// 里，由 [DeckBoard.assignableParticipants] 汇总。以前这里单独请求
+/// `GET /boards/{id}/users`（更早是 `/participants`），该路由并不存在，
+/// 服务器回 405 后候选被永久置空，负责人选择、筛选人名和卡片头像全都拿不到
+/// 数据。这里改为纯本地派生，离线缓存里的名单也能正常显示。
 final boardParticipantsProvider =
     FutureProvider.autoDispose.family<List<DeckBoardParticipant>, int>(
         (ref, boardId) async {
-  final client = ref.watch(deckClientProvider);
-  if (client == null) return const [];
-  try {
-    final items = await client.fetchParticipants(boardId);
-    ref.read(syncControllerProvider.notifier).markOnline();
-    return items;
-  } on DeckException {
-    return const [];
+  final current = ref.watch(boardProvider).valueOrNull;
+  if (current != null && current.id == boardId) {
+    return current.assignableParticipants;
   }
+  // family 也可能被非当前打开的看板调用（如通知跳转预览），退回该板缓存。
+  final stored = await ref.watch(localStoreProvider)?.readBoard(boardId);
+  return stored?.board.assignableParticipants ?? const [];
 });
 
 /// 活动流，按 [limit] 取一份。

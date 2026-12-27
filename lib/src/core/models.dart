@@ -53,7 +53,9 @@ class DeckLabel {
 }
 
 /// Deck 卡片。字段与 Deck 的 card 结构一一对应，不做业务化包装。
-/// 看板成员（`GET /boards/{id}/participants`）。卡片的负责人就是这里的 uid。
+/// 看板成员。Deck 没有独立的成员列表路由，名单来自看板详情的
+/// `users` / `acl` / `owner`（见 [DeckBoard.assignableParticipants]）。
+/// 卡片负责人存的是这里的 uid。
 class DeckBoardParticipant {
   const DeckBoardParticipant({
     required this.uid,
@@ -603,6 +605,44 @@ class DeckBoard {
   bool get canManage => permissions.manage;
   bool get canShare => permissions.share;
   bool get canEdit => permissions.edit;
+
+  /// 可指派到卡片的成员：服务端 `users` 为主，用户型 ACL 与 owner 补漏，
+  /// 按 uid 去重并修正 owner 标记。
+  ///
+  /// 组（[DeckAclType.group]）和 Circle 是共享主体，但不能作为单个负责人
+  /// 指派给卡片，因此不在此列；它们的具体成员由服务端在 `users` 中展开。
+  List<DeckBoardParticipant> get assignableParticipants {
+    final byUid = <String, DeckBoardParticipant>{};
+
+    void put(String uid, String displayName, {bool owner = false}) {
+      if (uid.isEmpty) return;
+      final old = byUid[uid];
+      final incoming = displayName.trim();
+      final oldName = old?.displayName ?? '';
+      // 兜底来源常把 uid 当名字传入：只有拿到「不等于 uid 的真实昵称」才
+      // 覆盖，否则保留已有名字，最后才回落到 uid。
+      final name = (incoming.isNotEmpty && incoming != uid)
+          ? incoming
+          : (oldName.isNotEmpty ? oldName : uid);
+      final isOwner = owner || uid == ownerUid || (old?.owner ?? false);
+      byUid[uid] = DeckBoardParticipant(
+        uid: uid,
+        displayName: name,
+        owner: isOwner,
+      );
+    }
+
+    for (final m in members) {
+      put(m.uid, m.displayName, owner: m.owner);
+    }
+    for (final a in acl) {
+      if (a.type == DeckAclType.user) {
+        put(a.participantUid, a.displayName, owner: a.isOwner);
+      }
+    }
+    if (ownerUid.isNotEmpty) put(ownerUid, ownerUid, owner: true);
+    return byUid.values.toList(growable: false);
+  }
 
   /// Deck 删看板是软删除，`deletedAt` 有值就表示它躺在服务器回收站里。
   /// 正常清单里的看板恒为 null。

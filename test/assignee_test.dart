@@ -9,10 +9,9 @@ import 'package:flutter_nc_deck/src/core/models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _FakeAdapter implements HttpClientAdapter {
-  _FakeAdapter(this.body, {this.status = 200});
+  _FakeAdapter(this.body);
 
   final Object body;
-  final int status;
   final List<RequestOptions> seen = [];
 
   @override
@@ -24,7 +23,7 @@ class _FakeAdapter implements HttpClientAdapter {
     seen.add(options);
     return ResponseBody.fromString(
       jsonEncode(body),
-      status,
+      200,
       headers: {
         Headers.contentTypeHeader: [Headers.jsonContentType],
       },
@@ -43,45 +42,53 @@ DeckClient _client(HttpClientAdapter adapter) => DeckClient(
     );
 
 void main() {
-  test('看板成员解析：participant 里嵌 uid / displayname', () async {
-    final adapter = _FakeAdapter([
-      {
-        'participant': {
-          'primaryKey': 'ianzhi',
-          'uid': 'ianzhi',
-          'displayname': 'Ian'
+  test('可指派成员来自看板详情的 users/acl/owner，而不是独立接口', () {
+    final board = DeckBoard.fromJson({
+      'id': 2,
+      'owner': {'uid': 'ianzhi', 'displayname': 'Ian'},
+      'users': [
+        // 服务端在 users 里给 owner 的 owner 标记可能是 false，要按 owner 修正。
+        {'primaryKey': 'ianzhi', 'uid': 'ianzhi', 'displayname': 'Ian'},
+        {'primaryKey': 'amy', 'uid': 'amy', 'displayname': ''},
+      ],
+      'acl': [
+        {
+          'id': 1,
+          'type': 0,
+          'owner': false,
+          'participant': {'uid': 'bob', 'displayname': 'Bob'},
         },
-        'type': 0,
-        'owner': true,
-        'boardId': 2,
-      },
-      {
-        'participant': {'primaryKey': 'amy', 'uid': 'amy', 'displayname': ''},
-        'type': 0,
-        'owner': false,
-        'boardId': 2,
-      },
-    ]);
+        // 组是共享主体，不能直接指派成卡片负责人，应被过滤。
+        {
+          'id': 2,
+          'type': 1,
+          'owner': false,
+          'participant': {'uid': 'staff', 'displayname': 'Staff'},
+        },
+      ],
+    });
 
-    final participants = await _client(adapter).fetchParticipants(2);
-    // Deck 1.19 起 `/participants` 返回 405，成员走 `/users`。
-    expect(adapter.seen.single.uri.path,
-        '/index.php/apps/deck/api/v1.0/boards/2/users');
-    expect(participants.map((p) => p.uid), ['ianzhi', 'amy']);
-    expect(participants.first.displayName, 'Ian');
-    expect(participants.first.owner, isTrue);
+    final participants = board.assignableParticipants;
+    expect(participants.map((p) => p.uid), ['ianzhi', 'amy', 'bob']);
+    final byUid = {for (final p in participants) p.uid: p};
+    expect(byUid['ianzhi']!.displayName, 'Ian');
+    expect(byUid['ianzhi']!.owner, isTrue);
     // 没有 displayname 时回落到 uid，不要显示成空白。
-    expect(participants.last.displayName, 'amy');
+    expect(byUid['amy']!.displayName, 'amy');
+    expect(byUid.containsKey('staff'), isFalse);
   });
 
-  test('服务器没有成员接口（405）时返回空列表，且不再重复请求', () async {
-    final adapter = _FakeAdapter({'message': 'no such route'}, status: 405);
-    final client = _client(adapter);
+  test('owner 不在 users/acl 里时也补进候选', () {
+    final board = DeckBoard.fromJson({
+      'id': 3,
+      'owner': {'uid': 'solo', 'displayname': 'Solo'},
+      'users': <dynamic>[],
+      'acl': <dynamic>[],
+    });
 
-    expect(await client.fetchParticipants(2), isEmpty);
-    // 撞过一次 405 就记住，别每次进看板都再试一遍。
-    expect(await client.fetchParticipants(2), isEmpty);
-    expect(adapter.seen, hasLength(1));
+    final participants = board.assignableParticipants;
+    expect(participants.single.uid, 'solo');
+    expect(participants.single.owner, isTrue);
   });
 
   test('指派与取消指派走独立的两个动作', () async {
