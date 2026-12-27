@@ -85,6 +85,22 @@ class _NewBoardDialogState extends ConsumerState<_NewBoardDialog> {
       icon: Icons.add,
       width: DeckDialogWidth.md,
       maxHeightFactor: 0.9,
+      note: s.boardCreateNote,
+      actions: [
+        DeckButton(
+          label: s.cancel,
+          kind: DeckButtonKind.ghost,
+          dense: true,
+          onTap: _busy ? null : () => Navigator.of(context).pop(),
+        ),
+        DeckButton(
+          label: s.createBoardAction,
+          kind: DeckButtonKind.primary,
+          dense: true,
+          busy: _busy,
+          onTap: _canSubmit ? _submit : null,
+        ),
+      ],
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -178,22 +194,6 @@ class _NewBoardDialogState extends ConsumerState<_NewBoardDialog> {
           ),
         ],
       ),
-      note: s.boardCreateNote,
-      actions: [
-        DeckButton(
-          label: s.cancel,
-          kind: DeckButtonKind.ghost,
-          dense: true,
-          onTap: _busy ? null : () => Navigator.of(context).pop(),
-        ),
-        DeckButton(
-          label: s.createBoardAction,
-          kind: DeckButtonKind.primary,
-          dense: true,
-          busy: _busy,
-          onTap: _canSubmit ? _submit : null,
-        ),
-      ],
     );
   }
 }

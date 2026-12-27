@@ -299,10 +299,10 @@ class _CardDetailDialogState extends ConsumerState<CardDetailDialog>
                         isDense: true,
                       ),
                     ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
+                    const Padding(
+                      padding: EdgeInsets.symmetric(
                           vertical: DeckSpace.md),
-                      child: const DeckHairline(),
+                      child: DeckHairline(),
                     ),
                     // 描述是 Markdown（Deck 网页端就是按 Markdown 存/渲染的），
                     // 这里给一个带工具条的编辑器，写的时候不用记语法。

@@ -434,8 +434,8 @@ class DeckLog {
   /// 导出一份纯文本（新的在前），调用方负责写到文件。
   Future<String> exportText() async {
     final lines = await read(limit: 5000);
-    final head = '# $tag_header\n';
-    return head + lines.map((l) => l.encoded).join('\n') + '\n';
+    const head = '# $tagHeader\n';
+    return '$head${lines.map((l) => l.encoded).join('\n')}\n';
   }
 
   /// 当前占用情况：条数、字节、文件数、最早/最新日期。
@@ -564,7 +564,7 @@ class DeckLog {
 
   // ------------------------------------------------------------- 内部
 
-  static const String tag_header = 'flutter-nc-deck log（已脱敏：不含密码、应用密码与正文）';
+  static const String tagHeader = 'flutter-nc-deck log（已脱敏：不含密码、应用密码与正文）';
 
   static String _fileName(DateTime day) => 'deck-'
       '${day.year.toString().padLeft(4, '0')}-'

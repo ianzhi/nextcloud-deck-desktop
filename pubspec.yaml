@@ -50,6 +50,7 @@ dependencies:
   timezone: ^0.11.2
   flutter_markdown_plus: ^1.1.0
 
+  markdown: any
 dev_dependencies:
   flutter_test:
     sdk: flutter

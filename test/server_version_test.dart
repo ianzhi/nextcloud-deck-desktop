@@ -5,7 +5,6 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_nc_deck/src/core/config.dart';
-import 'package:flutter_nc_deck/src/core/deck_client.dart';
 import 'package:flutter_nc_deck/src/i18n/deck_strings.dart';
 import 'package:flutter_nc_deck/src/i18n/strings_scope.dart';
 import 'package:flutter_nc_deck/src/providers/providers.dart';

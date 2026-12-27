@@ -63,12 +63,6 @@ class _QuickAddDialogState extends State<_QuickAddDialog> {
       icon: Icons.add_task,
       width: DeckDialogWidth.sm,
       onClose: () => Navigator.of(context).pop(),
-      child: DeckField(
-        controller: _controller,
-        autofocus: true,
-        hint: context.s.addCardHint,
-        onSubmitted: (_) => _submit(),
-      ),
       actions: [
         DeckButton(
           label: context.s.cancel,
@@ -82,6 +76,12 @@ class _QuickAddDialogState extends State<_QuickAddDialog> {
           onTap: _submit,
         ),
       ],
+      child: DeckField(
+        controller: _controller,
+        autofocus: true,
+        hint: context.s.addCardHint,
+        onSubmitted: (_) => _submit(),
+      ),
     );
   }
 }

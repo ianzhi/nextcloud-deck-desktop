@@ -42,9 +42,6 @@ Future<bool> confirm(
       icon: icon ?? (danger ? Icons.warning_amber_rounded : null),
       iconTone: danger ? DeckDialogTone.danger : DeckDialogTone.accent,
       onClose: () => Navigator.of(context).pop(false),
-      child: detail == null
-          ? null
-          : Text(detail, style: DeckText.body(color: DeckPalette.sub)),
       actions: [
         DeckButton(
           label: context.s.cancel,
@@ -59,6 +56,9 @@ Future<bool> confirm(
           onTap: () => Navigator.of(context).pop(true),
         ),
       ],
+      child: detail == null
+          ? null
+          : Text(detail, style: DeckText.body(color: DeckPalette.sub)),
     ),
   );
   return result ?? false;
@@ -85,16 +85,6 @@ Future<String?> promptText(
       subtitle: subtitle,
       width: DeckDialogWidth.sm,
       onClose: () => Navigator.of(context).pop(),
-      child: DeckField(
-        controller: controller,
-        autofocus: true,
-        hint: hint,
-        maxLines: maxLines,
-        minLines: maxLines > 1 ? 3 : null,
-        onSubmitted: maxLines > 1
-            ? null
-            : (value) => Navigator.of(context).pop(value.trim()),
-      ),
       actions: [
         DeckButton(
           label: context.s.cancel,
@@ -108,6 +98,16 @@ Future<String?> promptText(
           onTap: () => Navigator.of(context).pop(controller.text.trim()),
         ),
       ],
+      child: DeckField(
+        controller: controller,
+        autofocus: true,
+        hint: hint,
+        maxLines: maxLines,
+        minLines: maxLines > 1 ? 3 : null,
+        onSubmitted: maxLines > 1
+            ? null
+            : (value) => Navigator.of(context).pop(value.trim()),
+      ),
     ),
   );
   controller.dispose();
@@ -142,6 +142,14 @@ Future<T?> showDeckChoice<T>({
       flushContent: true,
       contentPadding: const EdgeInsets.fromLTRB(
           DeckSpace.sm, DeckSpace.md, DeckSpace.sm, DeckSpace.md),
+      actions: [
+        DeckButton(
+          label: context.s.cancel,
+          kind: DeckButtonKind.ghost,
+          dense: true,
+          onTap: () => Navigator.of(context).pop(),
+        ),
+      ],
       child: Flexible(
         child: SingleChildScrollView(
           child: Column(
@@ -160,14 +168,6 @@ Future<T?> showDeckChoice<T>({
           ),
         ),
       ),
-      actions: [
-        DeckButton(
-          label: context.s.cancel,
-          kind: DeckButtonKind.ghost,
-          dense: true,
-          onTap: () => Navigator.of(context).pop(),
-        ),
-      ],
     ),
   );
 }
@@ -198,6 +198,21 @@ Future<String?> pickBoardColor(
         title: context.s.boardColor,
         width: DeckDialogWidth.sm,
         onClose: () => Navigator.of(context).pop(),
+        actions: [
+          DeckButton(
+            label: context.s.cancel,
+            kind: DeckButtonKind.ghost,
+            dense: true,
+            onTap: () => Navigator.of(context).pop(),
+          ),
+          DeckButton(
+            label: context.s.save,
+            dense: true,
+            onTap: selected == null
+                ? null
+                : () => Navigator.of(context).pop(selected),
+          ),
+        ],
         child: Wrap(
           spacing: 12,
           runSpacing: 12,
@@ -228,21 +243,6 @@ Future<String?> pickBoardColor(
               ),
           ],
         ),
-        actions: [
-          DeckButton(
-            label: context.s.cancel,
-            kind: DeckButtonKind.ghost,
-            dense: true,
-            onTap: () => Navigator.of(context).pop(),
-          ),
-          DeckButton(
-            label: context.s.save,
-            dense: true,
-            onTap: selected == null
-                ? null
-                : () => Navigator.of(context).pop(selected),
-          ),
-        ],
       ),
     ),
   );

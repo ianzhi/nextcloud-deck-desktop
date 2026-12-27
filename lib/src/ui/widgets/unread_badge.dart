@@ -54,7 +54,7 @@ class UnreadBadge extends ConsumerWidget {
         ),
         child: Text(
           count > max ? '$max+' : '$count',
-          style: TextStyle(
+          style: const TextStyle(
             fontSize: DeckType.micro,
             fontWeight: FontWeight.w600,
             color: Colors.white,

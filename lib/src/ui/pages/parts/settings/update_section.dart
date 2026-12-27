@@ -269,9 +269,9 @@ class _PickRowState<T> extends State<_PickRow<T>> {
       style: MenuStyle(
         alignment: Alignment.bottomRight,
         backgroundColor: WidgetStatePropertyAll(DeckPalette.surface),
-        surfaceTintColor: WidgetStatePropertyAll(Colors.transparent),
-        elevation: WidgetStatePropertyAll(12),
-        padding: WidgetStatePropertyAll(EdgeInsets.all(4)),
+        surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+        elevation: const WidgetStatePropertyAll(12),
+        padding: const WidgetStatePropertyAll(EdgeInsets.all(4)),
         shape: WidgetStatePropertyAll(
           RoundedRectangleBorder(borderRadius: DeckRadius.lgAll),
         ),

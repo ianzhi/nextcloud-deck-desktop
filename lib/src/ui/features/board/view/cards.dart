@@ -507,6 +507,14 @@ class _ArchivedCardsDialog extends ConsumerWidget {
       onClose: () => Navigator.of(context).pop(),
       flushContent: true,
       contentPadding: const EdgeInsets.symmetric(vertical: DeckSpace.md),
+      actions: [
+        DeckButton(
+          label: context.s.close,
+          kind: DeckButtonKind.ghost,
+          dense: true,
+          onTap: () => Navigator.of(context).pop(),
+        ),
+      ],
       child: groups.isEmpty
             ? Text(
                 context.s.archivedCardsEmpty,
@@ -558,14 +566,6 @@ class _ArchivedCardsDialog extends ConsumerWidget {
                   ],
                 ),
               ),
-      actions: [
-        DeckButton(
-          label: context.s.close,
-          kind: DeckButtonKind.ghost,
-          dense: true,
-          onTap: () => Navigator.of(context).pop(),
-        ),
-      ],
     );
   }
 }

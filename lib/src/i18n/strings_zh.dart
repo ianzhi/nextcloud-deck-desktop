@@ -151,6 +151,7 @@ class ZhStrings extends DeckStrings {
   String get boardTrash => '看板回收站';
   @override
   String get boardTrashDetail => '可恢复';
+  @override
   String get boardTrashEmpty => '回收站是空的';
   @override
   String restoredBoard(String title) => '已恢复「$title」';
@@ -220,8 +221,10 @@ class ZhStrings extends DeckStrings {
   String get notificationYesterday => '昨天';
   @override
   String get serverNotificationsEnabled => '服务器通知';
+  @override
   String get serverNotificationsHint =>
       '卡片到期、被指派、有人评论时由服务器推给你。服务器装了 Notify Push 就是实时的，没装就每隔一分多钟查一次。';
+  @override
   String get remindersHint => '在卡片到期日发本地通知；只选了日期的卡片在当天 9:00 提醒。';
   @override
   String get remindersEnabled => '开启到期提醒';
@@ -278,6 +281,7 @@ class ZhStrings extends DeckStrings {
   String get viewTimeline => '时间线';
   @override
   String get filter => '筛选';
+  @override
   String get filterLabels => '标签';
   @override
   String get filterAssignees => '负责人';
@@ -361,11 +365,16 @@ class ZhStrings extends DeckStrings {
   String doneAt(String when) => '完成于 $when';
   @override
   String get myDay => '我的一天';
+  @override
   String get myDayAssigned => '指派给我';
+  @override
   String get myDayEmpty => '今天没有你的事';
+  @override
   String get myDayEmptyHint => '卡片到期在今天、已经逾期，或者有人指派给你，就会出现在这里。';
+  @override
   String myDaySummary(int overdue, int today) =>
       overdue == 0 && today == 0 ? '今天没有到期的卡片' : '$overdue 条已逾期，$today 条今天到期';
+  @override
   String get markDone => '标记完成';
   @override
   String get markUndone => '取消完成';
@@ -398,21 +407,37 @@ class ZhStrings extends DeckStrings {
   String get labelsField => '标签';
   @override
   String get noLabelsInBoard => '这个看板还没有标签，可在网页端创建。';
+  @override
   String get boardSettings => '看板设置';
+  @override
   String get boardSettingsEllipsis => '看板设置…';
+  @override
   String get labelsSection => '标签';
+  @override
   String get newLabel => '新建标签';
+  @override
   String get editLabel => '编辑标签';
+  @override
   String get labelNameHint => '标签名称';
+  @override
   String get labelColorHint => '颜色，例如 FF7A66';
+  @override
   String deleteLabelTitle(String title) => '删除标签「$title」？';
+  @override
   String get deleteLabelDetail => '所有卡片都会去掉这个标签，删除后无法恢复。';
+  @override
   String get membersSection => '成员与权限';
+  @override
   String get addMember => '添加成员';
+  @override
   String get memberSearchHint => '搜用户名、组或 Circle';
+  @override
   String get permissionEdit => '可编辑';
+  @override
   String get permissionShare => '可再分享';
+  @override
   String get permissionManage => '可管理';
+  @override
   String get noMembersInBoard => '除了拥有者还没有别的成员。';
 
   // 板级设置（config）
@@ -432,12 +457,19 @@ class ZhStrings extends DeckStrings {
   String get boardCalendarLabel => '同步到日历';
   @override
   String get boardCalendarHint => '开启后卡片会作为任务出现在你的日历里。';
+  @override
   String get shareeUser => '用户';
+  @override
   String get shareeGroup => '组';
+  @override
   String get shareeCircle => 'Circle';
+  @override
   String get memberOwner => '拥有者';
+  @override
   String removeMemberTitle(String name) => '移除「$name」？';
+  @override
   String get removeMemberDetail => '移除后对方将无法再访问这个看板。';
+  @override
   String get memberNoResult => '没有匹配的用户或组。';
   @override
   String get statusField => '状态';
@@ -581,6 +613,7 @@ class ZhStrings extends DeckStrings {
   String get back => '返回';
   @override
   String get addAccount => '添加账号';
+  @override
   String get addAccountDetail => '连另一台 Nextcloud，加完后可以在侧栏账号菜单里随时切换。';
   @override
   String get newAccount => '新账号';
@@ -602,24 +635,42 @@ class ZhStrings extends DeckStrings {
   String get themeHint => '跟随系统时会随着系统的亮暗设置自动切换。';
   @override
   String get feedbackChannel => 'GitHub Issues';
+  @override
   String get feedbackSection => '反馈与建议';
+  @override
   String get feedbackIntro =>
       '写点东西，提交时会打开 GitHub 的新建 issue 页，标题和正文已经填好。只会带上版本、平台和语言，不会带你的服务器地址、账号或看板内容。';
+  @override
   String get feedbackHint => '哪里不对、想要什么功能，说清楚就好';
+  @override
   String get feedbackSubmit => '在 GitHub 提交';
+  @override
   String get feedbackCopy => '复制内容';
+  @override
   String get feedbackCopied => '已复制，可以粘到任何地方';
+  @override
   String get feedbackNeedsGithub => '提交需要 GitHub 账号；没有的话先复制内容也行。';
+  @override
   String get feedbackLaunchFailed => '打不开浏览器，改用「复制内容」试试';
+  @override
   String get feedbackExisting => '看看已有反馈';
+  @override
   String get accentSection => '主题色';
+  @override
   String get accentHint => '按钮、链接和选中态用这个颜色。底色明暗仍由上面的主题决定。';
+  @override
   String get accentBlue => '蓝色';
+  @override
   String get accentTeal => '青色';
+  @override
   String get accentGreen => '绿色';
+  @override
   String get accentAmber => '橙色';
+  @override
   String get accentPurple => '紫色';
+  @override
   String get accentPink => '粉色';
+  @override
   String get textSizeSection => '文字大小';
   @override
   String get textSizeSystem => '跟随系统';
@@ -654,71 +705,132 @@ class ZhStrings extends DeckStrings {
   String get settingsGroupNotifications => '到期提醒与推送';
 
   // --- 日志 ---
+  @override
   String get logSection => '日志';
+  @override
   String get settingsGroupLog => '出问题时把日志发给开发者排查';
+  @override
   String get logEnabledLabel => '记录日志';
+  @override
   String get logEnabledHint => '记接口请求、同步、日历与报错；关掉即停写，已有日志保留';
+  @override
   String get logRetentionLabel => '保留时间';
+  @override
   String get logRetentionHint => '超过跨度的日志在下次写入时自动删掉';
+  @override
   String get logRetentionTitle => '保留时间';
+  @override
   String logDays(int days) => '$days 天';
+  @override
   String get logKeep1Hint => '只看今天，最省空间';
+  @override
   String get logKeep3Hint => '短期排查';
+  @override
   String get logKeep7Hint => '默认：够对照一周内的异常';
+  @override
   String get logKeep30Hint => '长期留证，配合更大的上限';
+  @override
   String get logMaxLabel => '存储上限';
+  @override
   String get logMaxHint => '超了就按最旧的先删，不会撑爆磁盘';
+  @override
   String get logMaxTitle => '存储上限';
+  @override
   String logMegabytes(int megabytes) => '$megabytes MB';
+  @override
   String get logCap2Hint => '只留最近一点';
+  @override
   String get logCap10Hint => '默认：正常用几周也到不了';
+  @override
   String get logCap50Hint => '排查期用，占空间较多';
+  @override
   String get logViewLabel => '查看日志';
+  @override
   String get logViewHint => '按级别筛、搜索、跟着最新滚';
+  @override
   String get logClearLabel => '清理日志';
+  @override
   String get logClearHint => '删掉当前全部日志，不影响设置与缓存';
+  @override
   String get logClearTitle => '清理日志';
+  @override
   String get logClearConfirm => '全部日志会被删掉，已导出的文件不受影响。';
+  @override
   String get logClearAction => '清理';
+  @override
   String get logCleared => '日志已清理';
+  @override
   String logStatsLabel(int count, String size) => '$count 条 · $size';
+  @override
   String get logViewerTitle => '日志';
+  @override
   String logViewerSubtitle(int days, int count) => '最近 $days 天 · $count 条';
+  @override
   String get logFilterAll => '全部';
+  @override
   String get logFilterWarn => '警告';
+  @override
   String get logFilterError => '错误';
+  @override
   String get logFollow => '跟随最新';
+  @override
   String get logFollowOff => '暂停';
+  @override
   String get logSearchHint => '搜索路径、状态码或关键字';
+  @override
   String get logEmpty => '还没有日志';
+  @override
   String get logLoadMore => '加载更早的日志';
+  @override
   String get logEarliest => '已经是最早的日志了';
+  @override
   String get logEmptyDetail => '用一会儿再回来，或确认「记录日志」是开着的。';
+  @override
   String get logExportTooltip => '导出日志';
+  @override
   String logExported(String path) => '已导出到 $path';
+  @override
   String get logExportFailed => '导出失败，日志目录不可用';
+  @override
   String get logClearTooltip => '清空日志';
+  @override
   String logFooter(int days, int megabytes, String size) =>
       '保留 $days 天 · 上限 $megabytes MB · 当前 $size';
+  @override
   String logLocation(String path) => '位置 $path';
 
   // --- 应用内通知 ---
+  @override
   String inAppNoticeMany(int count) => '$count 条新通知';
+  @override
   String inAppDueTitle(int count) => '今天有 $count 张卡到期';
+  @override
   String get inAppDueBody => '点这里看「我的一天」';
 
   // --- 系统日历 ---
+  @override
   String get calendarSection => '日历';
+  @override
   String get settingsGroupCalendar => '到期日写进系统日历';
+  @override
   String get calendarSyncLabel => '同步到系统日历';
+  @override
   String get calendarSyncHint => '卡片到期日和系统日历双向同步：在日历里改日期会写回卡片，删掉日程会清空到期日';
+  @override
   String get calendarUnsupported => '这个平台不支持写系统日历';
+  @override
   String get calendarDenied => '没有日历权限，无法同步';
+  @override
   String get calendarTargetLabel => '写入哪个日历';
+  @override
   String get calendarTargetHint => '默认写进应用自己建的 Deck Desktop 日历';
+  @override
   String get calendarTargetDefault => 'Deck Desktop';
+  @override
   String get calendarPickTitle => '选择日历';
+  @override
   String get calendarSyncNow => '立即同步';
+  @override
   String get calendarSynced => '日历已同步';
 
   @override
@@ -971,14 +1083,23 @@ class ZhStrings extends DeckStrings {
   String get removeAccount => '移除账号';
   @override
   String get donateSection => '请我喝咖啡';
+  @override
   String get donateDetail => '赞赏支持';
+  @override
   String get donateThanks => '觉得有用的话，请我喝杯咖啡';
+  @override
   String get donateHint => '用手机扫码，金额随意，一分也是心意。';
+  @override
   String get donateSave => '保存收款码';
+  @override
   String get donatesaving => '保存中…';
+  @override
   String get donateSaved => '已保存';
+  @override
   String donateSaveFailed(String error) => '保存失败：$error';
+  @override
   String get donateFooter => '赞赏是纯自愿的。这不会解锁任何功能，也不会改变你在应用里的任何东西。';
+  @override
   String get aboutSection => '关于';
   @override
   String get updateFailedPlain => '更新失败。';

@@ -218,7 +218,7 @@ class _AccountMenuButton extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final open = (Offset position) => _openMenu(context, ref, position);
+    Future<void> open(Offset position) => _openMenu(context, ref, position);
 
     if (compact) {
       return Tooltip(

@@ -440,9 +440,9 @@ class _LogRowView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = TextStyle(
+    const style = TextStyle(
       fontFamily: 'Menlo',
-      fontFamilyFallback: const ['SF Mono', 'Consolas', 'monospace'],
+      fontFamilyFallback: ['SF Mono', 'Consolas', 'monospace'],
       fontSize: DeckType.caption,
       height: DeckType.line,
     );

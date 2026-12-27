@@ -52,6 +52,14 @@ class _BoardSettingsDialog extends ConsumerWidget {
       maxHeightFactor: 0.88,
       contentPadding: const EdgeInsets.fromLTRB(
           DeckSpace.xl, DeckSpace.md, DeckSpace.xl, DeckSpace.xxl),
+      actions: [
+        DeckButton(
+          label: context.s.close,
+          kind: DeckButtonKind.ghost,
+          dense: true,
+          onTap: () => Navigator.of(context).pop(),
+        ),
+      ],
       child: SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -76,14 +84,6 @@ class _BoardSettingsDialog extends ConsumerWidget {
           ],
         ),
       ),
-      actions: [
-        DeckButton(
-          label: context.s.close,
-          kind: DeckButtonKind.ghost,
-          dense: true,
-          onTap: () => Navigator.of(context).pop(),
-        ),
-      ],
     );
   }
 }
@@ -198,21 +198,6 @@ Future<(String, String)?> _showLabelEditor(
       icon: Icons.label_outline,
       width: DeckDialogWidth.sm,
       onClose: () => Navigator.of(context).pop(),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          DeckField(
-            controller: titleController,
-            autofocus: true,
-            hint: context.s.labelNameHint,
-          ),
-          const SizedBox(height: DeckSpace.lg),
-          DeckField(
-            controller: colorController,
-            hint: context.s.labelColorHint,
-          ),
-        ],
-      ),
       actions: [
         DeckButton(
           label: context.s.cancel,
@@ -232,6 +217,21 @@ Future<(String, String)?> _showLabelEditor(
           },
         ),
       ],
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          DeckField(
+            controller: titleController,
+            autofocus: true,
+            hint: context.s.labelNameHint,
+          ),
+          const SizedBox(height: DeckSpace.lg),
+          DeckField(
+            controller: colorController,
+            hint: context.s.labelColorHint,
+          ),
+        ],
+      ),
     ),
   );
   titleController.dispose();
@@ -595,6 +595,14 @@ class _MemberSearchDialogState extends ConsumerState<_MemberSearchDialog> {
       icon: Icons.person_search_outlined,
       width: DeckDialogWidth.md,
       onClose: () => Navigator.of(context).pop(),
+      actions: [
+        DeckButton(
+          label: context.s.cancel,
+          kind: DeckButtonKind.ghost,
+          dense: true,
+          onTap: () => Navigator.of(context).pop(),
+        ),
+      ],
       child: SizedBox(
         width: double.infinity,
         child: Column(
@@ -651,14 +659,6 @@ class _MemberSearchDialogState extends ConsumerState<_MemberSearchDialog> {
           ],
         ),
       ),
-      actions: [
-        DeckButton(
-          label: context.s.cancel,
-          kind: DeckButtonKind.ghost,
-          dense: true,
-          onTap: () => Navigator.of(context).pop(),
-        ),
-      ],
     );
   }
 }

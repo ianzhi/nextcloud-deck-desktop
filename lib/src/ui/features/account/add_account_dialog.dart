@@ -76,9 +76,6 @@ class _AddAccountDialogState extends ConsumerState<_AddAccountDialog> {
       width: DeckDialogWidth.sm,
       onClose: () => Navigator.of(context).pop(),
       maxHeightFactor: 0.9,
-      child: SingleChildScrollView(
-        child: LoginPanel(login: _login, dense: true),
-      ),
       actions: [
         DeckButton(
           label: context.s.close,
@@ -87,6 +84,9 @@ class _AddAccountDialogState extends ConsumerState<_AddAccountDialog> {
           onTap: () => Navigator.of(context).pop(),
         ),
       ],
+      child: SingleChildScrollView(
+        child: LoginPanel(login: _login, dense: true),
+      ),
     );
   }
 }

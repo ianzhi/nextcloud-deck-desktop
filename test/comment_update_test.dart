@@ -30,7 +30,7 @@ void main() {
     expect(canEditComment(comment(actor: 'ianzhi'), ''), isFalse);
     expect(
         canEditComment(
-            DeckComment(
+            const DeckComment(
               id: 2,
               cardId: 9,
               message: 'x',

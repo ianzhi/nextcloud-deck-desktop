@@ -166,6 +166,7 @@ class EnStrings extends DeckStrings {
   String get boardTrash => 'Board trash';
   @override
   String get boardTrashDetail => 'Restorable';
+  @override
   String get boardTrashEmpty => 'Trash is empty';
   @override
   String restoredBoard(String title) => 'Restored “$title”';
@@ -241,8 +242,10 @@ class EnStrings extends DeckStrings {
   String get notificationToday => 'Today';
   @override
   String get notificationYesterday => 'Yesterday';
+  @override
   String get serverNotificationsHint =>
       'Card due dates, assignments and comments, pushed by your server. Real-time with Notify Push, otherwise checked every minute or so.';
+  @override
   String get remindersHint =>
       'Local notifications on the due date. Cards with a date only fire at 9:00 that day.';
   @override
@@ -306,6 +309,7 @@ class EnStrings extends DeckStrings {
   String get viewTimeline => 'Timeline';
   @override
   String get filter => 'Filter';
+  @override
   String get filterLabels => 'Labels';
   @override
   String get filterAssignees => 'Assignees';
@@ -390,13 +394,18 @@ class EnStrings extends DeckStrings {
   String doneAt(String when) => 'Completed $when';
   @override
   String get myDay => 'My Day';
+  @override
   String get myDayAssigned => 'Assigned to me';
+  @override
   String get myDayEmpty => 'Nothing on you today';
+  @override
   String get myDayEmptyHint =>
       'Cards due today, overdue, or assigned to you show up here.';
+  @override
   String myDaySummary(int overdue, int today) => overdue == 0 && today == 0
       ? 'Nothing due today'
       : '$overdue overdue, $today due today';
+  @override
   String get markDone => 'Mark as done';
   @override
   String get markUndone => 'Mark as not done';
@@ -649,6 +658,7 @@ class EnStrings extends DeckStrings {
   String get back => 'Back';
   @override
   String get addAccount => 'Add account';
+  @override
   String get addAccountDetail =>
       'Connect another Nextcloud server. Switch between accounts from the sidebar account menu.';
   @override
@@ -671,27 +681,45 @@ class EnStrings extends DeckStrings {
   String get themeHint => 'System follows the light/dark setting of your OS.';
   @override
   String get feedbackChannel => 'GitHub Issues';
+  @override
   String get feedbackSection => 'Feedback';
+  @override
   String get feedbackIntro =>
       'Write it down — submitting opens a new GitHub issue with the title and body filled in. Only version, platform and language are attached, never your server address, account or board contents.';
+  @override
   String get feedbackHint => 'What went wrong, or what would you like to see';
+  @override
   String get feedbackSubmit => 'Open on GitHub';
+  @override
   String get feedbackCopy => 'Copy text';
+  @override
   String get feedbackCopied => 'Copied — paste it anywhere';
+  @override
   String get feedbackNeedsGithub =>
       'Submitting needs a GitHub account. No account? Copy the text instead.';
+  @override
   String get feedbackLaunchFailed =>
       'Could not open the browser — try "Copy text" instead';
+  @override
   String get feedbackExisting => 'See existing feedback';
+  @override
   String get accentSection => 'Accent colour';
+  @override
   String get accentHint =>
       'Used for buttons, links and selected states. Light or dark is still set by the theme above.';
+  @override
   String get accentBlue => 'Blue';
+  @override
   String get accentTeal => 'Teal';
+  @override
   String get accentGreen => 'Green';
+  @override
   String get accentAmber => 'Amber';
+  @override
   String get accentPurple => 'Purple';
+  @override
   String get accentPink => 'Pink';
+  @override
   String get textSizeSection => 'Text size';
   @override
   String get textSizeSystem => 'System';
@@ -727,78 +755,139 @@ class EnStrings extends DeckStrings {
   String get settingsGroupNotifications => 'Reminders and push';
 
   // --- Logs ---
+  @override
   String get logSection => 'Logs';
+  @override
   String get settingsGroupLog => 'Send them along when something breaks';
+  @override
   String get logEnabledLabel => 'Record logs';
+  @override
   String get logEnabledHint =>
       'Requests, sync, calendar and errors; turning it off stops writing, existing files stay';
+  @override
   String get logRetentionLabel => 'Keep for';
+  @override
   String get logRetentionHint => 'Anything older is deleted on the next write';
+  @override
   String get logRetentionTitle => 'Keep for';
+  @override
   String logDays(int days) => days == 1 ? '1 day' : '$days days';
+  @override
   String get logKeep1Hint => 'Today only, smallest footprint';
+  @override
   String get logKeep3Hint => 'Short-term troubleshooting';
+  @override
   String get logKeep7Hint => 'Default: covers a week of anomalies';
+  @override
   String get logKeep30Hint => 'Long-term evidence, pair with a bigger cap';
+  @override
   String get logMaxLabel => 'Size cap';
+  @override
   String get logMaxHint => 'Oldest files go first, so it never fills the disk';
+  @override
   String get logMaxTitle => 'Size cap';
+  @override
   String logMegabytes(int megabytes) => '$megabytes MB';
+  @override
   String get logCap2Hint => 'Only the most recent bit';
+  @override
   String get logCap10Hint => 'Default: hard to reach in normal use';
+  @override
   String get logCap50Hint => 'For deep troubleshooting, uses more space';
+  @override
   String get logViewLabel => 'View logs';
+  @override
   String get logViewHint => 'Filter by level, search, follow the tail';
+  @override
   String get logClearLabel => 'Clear logs';
+  @override
   String get logClearHint => 'Deletes all logs; settings and cache stay';
+  @override
   String get logClearTitle => 'Clear logs';
+  @override
   String get logClearConfirm =>
       'All log files will be deleted. Exported copies are untouched.';
+  @override
   String get logClearAction => 'Clear';
+  @override
   String get logCleared => 'Logs cleared';
+  @override
   String logStatsLabel(int count, String size) => '$count lines · $size';
+  @override
   String get logViewerTitle => 'Logs';
+  @override
   String logViewerSubtitle(int days, int count) =>
       'Last ${days == 1 ? 'day' : '$days days'} · $count lines';
+  @override
   String get logFilterAll => 'All';
+  @override
   String get logFilterWarn => 'Warnings';
+  @override
   String get logFilterError => 'Errors';
+  @override
   String get logFollow => 'Follow';
+  @override
   String get logFollowOff => 'Paused';
+  @override
   String get logSearchHint => 'Search path, status code or keyword';
+  @override
   String get logEmpty => 'No logs yet';
+  @override
   String get logLoadMore => 'Load earlier entries';
+  @override
   String get logEarliest => 'That is the oldest entry';
+  @override
   String get logEmptyDetail =>
       'Come back after using the app a bit, or check that recording is on.';
+  @override
   String get logExportTooltip => 'Export logs';
+  @override
   String logExported(String path) => 'Exported to $path';
+  @override
   String get logExportFailed => 'Export failed: log folder unavailable';
+  @override
   String get logClearTooltip => 'Clear logs';
+  @override
   String logFooter(int days, int megabytes, String size) =>
       'Keep $days d · cap $megabytes MB · now $size';
+  @override
   String logLocation(String path) => 'At $path';
 
   // --- In-app notices ---
+  @override
   String inAppNoticeMany(int count) => '$count new notifications';
+  @override
   String inAppDueTitle(int count) =>
       count == 1 ? '1 card due today' : '$count cards due today';
+  @override
   String get inAppDueBody => 'Open My Day to see them';
 
   // --- 系统日历 ---
+  @override
   String get calendarSection => 'Calendar';
+  @override
   String get settingsGroupCalendar => 'Due dates in your calendar';
+  @override
   String get calendarSyncLabel => 'Sync to system calendar';
+  @override
   String get calendarSyncHint =>
       'Two-way: due dates go into your calendar, and date changes or deletions in the calendar come back to the card';
+  @override
   String get calendarUnsupported => 'Writing to the system calendar is not supported on this platform';
+  @override
   String get calendarDenied => 'No calendar permission, cannot sync';
+  @override
   String get calendarTargetLabel => 'Calendar to write into';
+  @override
   String get calendarTargetHint =>
       "Defaults to the app's own Deck Desktop calendar";
+  @override
   String get calendarTargetDefault => 'Deck Desktop';
+  @override
   String get calendarPickTitle => 'Choose a calendar';
+  @override
   String get calendarSyncNow => 'Sync now';
+  @override
   String get calendarSynced => 'Calendar synced';
 
   @override
@@ -1079,16 +1168,25 @@ class EnStrings extends DeckStrings {
   String get removeAccount => 'Remove account';
   @override
   String get donateSection => 'Buy me a coffee';
+  @override
   String get donateDetail => 'Support development';
+  @override
   String get donateThanks => 'If this app helps you, buy me a coffee';
+  @override
   String get donateHint =>
       'Scan the code with your phone. Any amount is appreciated.';
+  @override
   String get donateSave => 'Save the code';
+  @override
   String get donatesaving => 'Saving…';
+  @override
   String get donateSaved => 'Saved';
+  @override
   String donateSaveFailed(String error) => 'Could not save: $error';
+  @override
   String get donateFooter =>
       'Purely optional. It unlocks nothing and changes nothing in the app.';
+  @override
   String get aboutSection => 'About';
   @override
   String get updateFailedPlain => 'Update failed.';

@@ -117,7 +117,7 @@ void main() {
     );
     expect(reminders.single.boardId, 1);
 
-    final target = NotificationTarget(boardId: 1, cardId: 7);
+    const target = NotificationTarget(boardId: 1, cardId: 7);
     final decoded = NotificationTarget.decode(target.encode());
     expect(decoded?.boardId, 1);
     expect(decoded?.cardId, 7);

@@ -118,11 +118,11 @@ void main() {
 
   test('断网把卡片移到另一列：本地换列，队列里是 reorder 请求', () async {
     final actions = container.read(deckActionsProvider);
-    final boardWithCard = DeckBoard(
+    const boardWithCard = DeckBoard(
       id: 7,
       title: '离线看板',
       stacks: [
-        DeckStack(id: 11, title: '待办', boardId: 7, order: 1, cards: const [
+        DeckStack(id: 11, title: '待办', boardId: 7, order: 1, cards: [
           DeckCard(
             id: 99,
             stackId: 11,
@@ -134,7 +134,7 @@ void main() {
             archived: false,
           ),
         ]),
-        const DeckStack(id: 12, title: '完成', boardId: 7, order: 2),
+        DeckStack(id: 12, title: '完成', boardId: 7, order: 2),
       ],
     );
     await store.writeBoard(boardWithCard);

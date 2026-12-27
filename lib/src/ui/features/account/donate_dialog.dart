@@ -45,7 +45,6 @@ class _DonateDialogState extends State<_DonateDialog> {
       icon: Icons.coffee_outlined,
       width: DeckDialogWidth.md,
       onClose: () => Navigator.of(context).pop(),
-      child: const DonateCard(bare: true, inDialog: true),
       actions: [
         DeckButton(
           label: _saving ? context.s.donatesaving : context.s.donateSave,
@@ -55,6 +54,7 @@ class _DonateDialogState extends State<_DonateDialog> {
           onTap: _saving ? null : () => saveDonateQr(context, onBusy: _setBusy),
         ),
       ],
+      child: const DonateCard(bare: true, inDialog: true),
     );
   }
 }

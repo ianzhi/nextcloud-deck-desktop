@@ -26,11 +26,11 @@ void main() {
 
   const board = DeckBoard(id: 7, title: 'Sprint');
   const label = DeckLabel(id: 3, title: 'Bug', color: 'FF7A66');
-  final boardWithLabel = DeckBoard(
+  const boardWithLabel = DeckBoard(
     id: 7,
     title: 'Sprint',
-    labels: const [label, DeckLabel(id: 4, title: 'Docs', color: '31CC7C')],
-    stacks: const [
+    labels: [label, DeckLabel(id: 4, title: 'Docs', color: '31CC7C')],
+    stacks: [
       DeckStack(
         id: 11,
         title: '待办',

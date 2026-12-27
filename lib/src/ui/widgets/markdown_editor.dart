@@ -13,7 +13,6 @@ import 'package:flutter_nc_deck/src/core/markdown_text.dart';
 import 'package:flutter_nc_deck/src/i18n/strings_scope.dart';
 import 'package:flutter_nc_deck/src/ui/design/components.dart';
 import 'package:flutter_nc_deck/src/ui/design/theme.dart';
-import 'package:flutter_nc_deck/src/ui/design/tokens.dart';
 
 /// 可复用的 Markdown 编辑器：一条工具条 + 写/预览两态，**存的是原样 Markdown 文本**。
 ///

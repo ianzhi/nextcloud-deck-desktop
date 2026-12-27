@@ -68,9 +68,9 @@ void main() {
 
     test('已经有 v3 配置时只补版本号，不动账号', () async {
       final prefs = await SharedPreferences.getInstance();
-      final settings = DeckSettings(
+      const settings = DeckSettings(
         accounts: [
-          const DeckAccount(
+          DeckAccount(
             id: 'https://a.example.com|bob',
             baseUrl: 'https://a.example.com',
             username: 'bob',
