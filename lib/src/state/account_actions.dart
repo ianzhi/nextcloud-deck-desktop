@@ -7,7 +7,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:flutter_nc_deck/src/core/config.dart';
 import 'package:flutter_nc_deck/src/core/deck_client.dart';
-import 'package:flutter_nc_deck/src/di/deck_kernel.dart';
 import 'package:flutter_nc_deck/src/providers/providers.dart';
 import 'package:flutter_nc_deck/src/core/login_flow.dart';
 import 'package:flutter_nc_deck/src/core/system_shell.dart';
@@ -75,8 +74,7 @@ class AccountActions {
     final settings = await _load();
     await _save(settings.withoutAccount(accountId));
     // 账号已从配置里摘掉；再把本地缓存副本清掉，磁盘上不留它的东西。
-    final stores =
-        _ref.read(appKernelProvider).services.get<LocalStoreFactory>();
+    final stores = _ref.read(appKernelProvider).stores;
     unawaited(stores.forAccount(accountId).wipe());
     stores.forget(accountId);
     _resetBoardSelection();
@@ -259,11 +257,8 @@ class AccountActions {
     final account = _find(settings.accounts, accountId);
     if (account == null || !account.hasCredentials) return;
     if (account.displayName != null && account.displayName!.isNotEmpty) return;
-    final client = _ref
-        .read(appKernelProvider)
-        .services
-        .get<DeckClientFactory>()
-        .create(account);
+    // 走池子里的那份，不要临时 create：那会多开一条连接且没人关。
+    final client = _ref.read(appKernelProvider).deckClients.clientFor(account);
     final name = await client.fetchDisplayName();
     if (name != null) await renameDisplayName(accountId, name);
   }
