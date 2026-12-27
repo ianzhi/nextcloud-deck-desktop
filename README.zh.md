@@ -45,7 +45,7 @@ xattr -dr com.apple.quarantine "/Applications/Deck Desktop.app"
 到同一个 Releases 页面下载 `Deck-Desktop-<版本>-android.apk`，在手机上打开安装
 （会提示允许浏览器 / 文件管理器安装应用）。要求 Android 5.0+（API 21）。
 
-APK 用的是公共调试签名，能直接侧载，但**不能上传 Google Play**；需要上架请自己签一份。
+本仓库 Releases 里的 APK 使用维护者自己的密钥签名：同密钥的新版本可以直接覆盖安装，但不能覆盖 debug 签名的构建（需先卸载）。F-Droid 版本由 F-Droid 从源码自行构建并签名，因此签名与 Release APK 不同。
 
 ### Windows
 
@@ -64,6 +64,25 @@ sudo apt install ./Deck-Desktop-<版本>-linux-amd64.deb
 
 需要 GTK3、libsqlite3 和 AppIndicator（`libayatana-appindicator3-1`，托盘图标用）。
 GNOME / KDE / XFCE 都能跑。升级走包管理器 `apt`，应用内的自更新仍然只有 macOS 有。
+
+## 隐私与更新检查
+
+应用只连接你登录的 Nextcloud 服务器，不含数据分析、广告、崩溃上报或任何追踪 SDK；
+看板内容、账号与应用密码只保存在本机和你自己的服务器上。
+
+**更新检查的实际行为**：目前只有 macOS 版会在启动后访问 GitHub Releases
+（`api.github.com` 与安装包下载地址）查询新版本。它只做查询并在设置/关于页提示，
+不会弹窗打断，也不会在未经你确认的情况下下载或安装；该请求不携带服务器地址、账号或看板数据。
+Windows、Linux 与 Android 版当前不做应用内更新检查（Windows/Linux 通过包管理器更新，
+Android 请从 GitHub Releases 或 F-Droid 更新）。仓库、问题反馈、发布页等链接，
+只在你主动点击时才交给系统浏览器打开。
+
+## 下载渠道与安装包安全
+
+官方安装包由本项目在 [GitHub Releases 页面](../../releases) 直接发布；除此之外的下载站、
+网盘或群文件均非官方渠道，那里的安装包可能被重新打包或植入内容，若非你明确信任的来源请勿安装。
+条件允许时请核对签名：Releases 中的 APK 使用维护者密钥签名，macOS 包为本地签名（未公证）。
+F-Droid 版本由 F-Droid 从源码独立构建并签名，与 GitHub 包签名不同，属于另一条分发渠道。
 
 ## 登录
 

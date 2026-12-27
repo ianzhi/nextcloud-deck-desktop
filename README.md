@@ -71,6 +71,31 @@ Release APKs from this repository are signed with the maintainer's own key: they
 over earlier releases of the same key, but not over debug-signed builds (uninstall those first).
 F-Droid builds and signs the APK itself from source, so its signature differs from the release APK.
 
+## Privacy and update checks
+
+The app talks only to the Nextcloud server you sign in to. It contains no analytics, advertising,
+crash-reporting, or tracking SDKs; your boards, credentials and app password stay on your device and
+your own server.
+
+**How update checks actually work:** currently only the macOS build contacts GitHub Releases
+(`api.github.com` and the download URLs) after launch to look for a newer version. It only queries
+and shows a hint in Settings/About — it never interrupts with a popup and never downloads or installs
+an update without your confirmation. The request carries no server address, account, or board data.
+The Windows, Linux and Android builds do not perform in-app update checks (Windows/Linux update
+through the package manager; on Android, update via GitHub Releases or F-Droid). Links to the
+repository, issue tracker, or release page are handed to your system browser only when you click
+them.
+
+## Download channels and package safety
+
+Official installers are published directly by this project on the
+[GitHub Releases page](../../releases). Download sites, mirrors, or shared files elsewhere are not
+official channels; packages there may have been repackaged or tampered with, so do not install them
+unless you explicitly trust the source. Verify signatures where possible: release APKs are signed
+with the maintainer's key, and the macOS app is locally signed (not notarized). The F-Droid build is
+built and signed independently by F-Droid from source and has a different signature — it is a
+separate distribution channel.
+
 ## Signing in
 
 1. The first launch opens the login screen; enter your server address (e.g. `https://cloud.example.com`).
