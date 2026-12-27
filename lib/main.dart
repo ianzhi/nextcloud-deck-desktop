@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'dart:async';
-import 'package:cupertino_ui/cupertino_ui.dart' show GlobalCupertinoLocalizations;
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show GlobalCupertinoLocalizations;
 import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
 import 'dart:io';
@@ -12,6 +13,7 @@ import 'package:flutter_nc_deck/src/core/app_paths.dart';
 import 'package:flutter_nc_deck/src/core/app_identity.dart';
 import 'package:flutter_nc_deck/src/core/config.dart';
 import 'package:flutter_nc_deck/src/core/deck_log.dart';
+import 'package:flutter_nc_deck/src/core/late_queue.dart';
 import 'package:flutter_nc_deck/src/core/perf.dart';
 import 'package:flutter_nc_deck/src/core/platform.dart';
 import 'package:flutter_nc_deck/src/core/schema_migrations.dart';
@@ -74,7 +76,7 @@ Future<void> main() async {
     DeckLog.instance.error(
       'crash',
       '${details.exceptionAsString()} ← ${details.library}'
-      '${details.context == null ? '' : '（${details.context}）'}',
+          '${details.context == null ? '' : '（${details.context}）'}',
     );
     previousOnError?.call(details);
   };
@@ -88,7 +90,8 @@ Future<void> main() async {
   await kernel.boot();
   final migration = kernel.services.get<DataMigrationReport>();
   kernelSpan.end(
-    note: migration.warnings.isEmpty ? null : '迁移警告 ${migration.warnings.length}',
+    note:
+        migration.warnings.isEmpty ? null : '迁移警告 ${migration.warnings.length}',
   );
 
   final containerSpan = Perf.span('boot.container');
@@ -116,7 +119,8 @@ Future<void> main() async {
     container.read(panelViewProvider.notifier).state = PanelView.settings;
   }
   settingsSpan.end(
-    note: '${initial.hasAccounts ? '已登录' : '未登录'} · ${initial.accounts.length} 账号',
+    note:
+        '${initial.hasAccounts ? '已登录' : '未登录'} · ${initial.accounts.length} 账号',
   );
 
   // 记一笔：到这里为止是「窗口能画出来之前必须做完」的全部代价。
@@ -138,50 +142,72 @@ Future<void> main() async {
 
 /// 首帧之后的顺手活。
 ///
-/// 顺序按「越不紧急越靠后」排：托盘、日志、窗口标题先跟上，然后是后台同步类
-/// 任务。这些以前都堆在 runApp 前后同步发起，会和首帧抢主线程与网络。
-/// 每一项都带一段 perf 计时，日志里能看出到底哪项把界面拖住了。
+/// 这些活单看都很便宜（建目录 1ms、开库几十毫秒），但以前是「各自带个延时、
+/// 谁到点谁发」，实测启动那 0.3~1 秒里它们会撞在一起：同一句 `create` 在
+/// 启动瞬间要 74~559ms、在安静时刻只要 1ms —— 差的是主 isolate 上排队的
+/// 完成回调，不是磁盘。
+///
+/// 所以改成两条错峰车道：车道内一次只跑一件，前一件跑完再等一会儿才发下一件。
+/// 碰本地磁盘/主线程的走 io 车道，要联网的走 net 车道，两条车道互不阻塞。
 void _afterFirstFrame(ProviderContainer container, DeckSettings initial) {
-  // 托盘只是「快速唤出」的辅助入口，晚一点挂上去没人看得出来。
-  final traySpan = Perf.span('late.tray');
-  unawaited(shell.attachTray().whenComplete(traySpan.end));
+  final io = LateQueue(name: 'io', gap: const Duration(milliseconds: 120));
+  // 网络车道晚 600ms 起步：先把界面上的活让开，再开始连服务器。
+  // 拆成两条：通知长连接的握手可能要一两秒，别把日历和更新检查一起堵在后面。
+  final net = LateQueue(
+    name: 'net',
+    gap: const Duration(milliseconds: 200),
+    startAfter: const Duration(milliseconds: 600),
+  );
+  final netBg = LateQueue(
+    name: 'net.bg',
+    gap: const Duration(milliseconds: 200),
+    startAfter: const Duration(milliseconds: 1400),
+  );
 
-  // 看板数据变化时同步窗口标题 / 托盘提示。
+  // 看板数据变化时同步窗口标题 / 托盘提示（纯监听，不占时间）。
   container.listen(
     boardProvider,
     (previous, next) => shell.updateTooltip(),
     fireImmediately: true,
   );
 
-  // 缓存库提前打开（不等结果）：开库是「取目录 + 隔离区 + WAL 恢复」三笔钱，
-  // 和首帧无关。这里先把它烧起来，用户点进看板时省掉这段等待。
-  unawaited(() async {
+  // 缓存库排在本地车道第一位：看板首屏数据要读它，而 ensureOpen 是单飞的，
+  // 先把它烧起来，看板那边 await 的是同一个 Future，不用自己再等一次开库。
+  io.add('cache.open', () async {
     final span = Perf.span('late.cache.open');
     await container.read(localStoreProvider)?.ensureOpen();
     span.end();
-  }());
+  });
 
   // 日志按用户设置（开关/跨度/上限）对齐一次，并记下启动现场。
   // 主进程早先已经 attach 过目录，这里的 configure 只是改配置，
   // 所以慢一步不影响「闪退前那几行」还能落盘。
-  unawaited(() async {
+  io.add('log-align', () async {
     final span = Perf.span('late.log-align');
     await container.read(logServiceProvider).start();
     span.end();
     Perf.flushBuffer();
     DeckLog.instance.info(
-        'app', 'start $appVersion · ${Platform.operatingSystem} '
-        '${Platform.operatingSystemVersion}');
-    DeckLog.instance.info('app',
+        'app',
+        'start $appVersion · ${Platform.operatingSystem} '
+            '${Platform.operatingSystemVersion}');
+    DeckLog.instance.info(
+        'app',
         'accounts=${initial.accounts.length} · theme=${initial.themeMode.id} · '
-        'lang=${initial.language.id}');
-  }());
+            'lang=${initial.language.id}');
+  });
+
+  // 托盘只是「快速唤出」的辅助入口，最后挂上去没人看得出来。
+  io.add('tray', () async {
+    final span = Perf.span('late.tray');
+    await shell.attachTray();
+    span.end();
+  });
 
   // 系统日历的读回：启动后对一次，之后每次切回前台对一次（60 秒内不重复）。
   CalendarSyncResumeWatcher(container).attach();
 
-  // 下面这些都要联网或碰系统能力，先把实例取出来（纯构造，不发请求），
-  // 再错开一点时间发起，别和首帧抢。
+  // 下面这些都要联网或碰系统能力，先把实例取出来（纯构造，不发请求）。
   final sync = container.read(syncControllerProvider.notifier);
   final updater = supportsSelfUpdate
       ? container.read(updateControllerProvider.notifier)
@@ -193,53 +219,43 @@ void _afterFirstFrame(ProviderContainer container, DeckSettings initial) {
 
   // 上次退出前没发出去的写操作，补发一次（网络不通就留着）。
   if (initial.hasAccounts) {
-    unawaited(Future<void>.delayed(const Duration(milliseconds: 600), () async {
-      // 计时从「真正开始做」算起，不含前面故意错开的那段等待。
+    net.add('sync.flush', () async {
       final span = Perf.span('late.sync.flush');
       await sync.flush();
       span.end();
-    }));
+    });
   }
 
   // 服务器通知：有 notify_push 就走长连接，没有就定时轮询。
   if (serverNotifications != null) {
-    unawaited(Future<void>.delayed(
-      const Duration(milliseconds: 1200),
-      () async {
-        final span = Perf.span('late.notify.restart');
-        await serverNotifications.restart();
-        span.end();
-      },
-    ));
+    net.add('notify.restart', () async {
+      final span = Perf.span('late.notify.restart');
+      await serverNotifications.restart();
+      span.end();
+    });
   }
+
+  // 系统日历对账要读一遍系统日历，比更新检查更贴近日常使用，所以排在前面。
+  netBg.add('calendar.pull', () async {
+    final span = Perf.span('late.calendar.pull');
+    await calendar.pullChanges();
+    span.end();
+  });
 
   // 静默查一次有没有新版本；查到只在通知里/设置页标出来，不弹窗、不自动下载。
   // 更新只针对桌面安装包，移动端走应用商店，不查。
   if (updater != null) {
-    unawaited(Future<void>.delayed(
-      const Duration(seconds: 3),
-      () async {
-        final span = Perf.span('late.update.check');
-        await updater.checkOnStart();
-        span.end();
-      },
-    ));
+    netBg.add('update.check', () async {
+      final span = Perf.span('late.update.check');
+      await updater.checkOnStart();
+      span.end();
+    });
   }
 
   // 五秒后把启动链路压成一行：跨版本对比启动速度时只看这一行就够。
   unawaited(Future<void>.delayed(
     const Duration(seconds: 5),
     Perf.summary,
-  ));
-
-  // 系统日历对账要读一遍系统日历，放到最后。
-  unawaited(Future<void>.delayed(
-    const Duration(milliseconds: 2500),
-    () async {
-      final span = Perf.span('late.calendar.pull');
-      await calendar.pullChanges();
-      span.end();
-    },
   ));
 }
 
