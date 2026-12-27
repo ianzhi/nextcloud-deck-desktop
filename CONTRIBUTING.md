@@ -66,29 +66,33 @@ flutter test            # 全绿
 - 界面怎么做才对（文字层级、页面间距、列表行结构、空态与错误态、提交前自查）
   见 [docs/DESIGN.md](docs/DESIGN.md)，别凭手感改样式。
 
-## 依赖装配：服务容器内核
+## 依赖装配：一套 Riverpod
 
-`packages/app_kernel` 是一个不依赖 Flutter 的服务容器（注册 / 解析 / 释放 +
-服务提供者生命周期），可以单独拿去当别的应用的基底。应用侧的接线全在
-`lib/src/di/deck_kernel.dart`：
+只有一套 DI：**Riverpod 的 provider 图**。谁造对象、缓哪个实例、什么时候释放，
+全写在 `lib/src/providers/core.dart`；`lib/src/di/factories.dart` 里只有纯对象
+工厂（`LocalStoreFactory` / `DeckClientFactory` / `NextcloudFilesFactory`），
+不含注入。
 
 ```
-DeckStorageProvider   ConfigStore、LocalStoreFactory（SecretStore 只给迁移用）
-DeckNetworkProvider   DeckClientFactory（按账号缓存，凭据变了才换实例）
-DeckDataProvider      boot 阶段跑沙盒搬迁 + 数据版本迁移，报告注册进容器
+secretStoreProvider        钥匙串（只有数据迁移用）
+configStoreProvider        配置读写
+localStoreFactoryProvider  按账号一个本地库
+deckClientFactoryProvider  按账号池化 HTTP 客户端（LRU 4 份）
+filesClientFactoryProvider 按账号池化网盘客户端
+bootProvider               启动期的沙盒搬迁 + 数据版本迁移（main 先等它）
 ```
 
 几条约定：
 
-- **新的底层依赖先想清楚归哪个 provider**，不要在新代码里直接 `ConfigStore()`；
-  `lib/` 里除 `di/deck_kernel.dart` 外不应出现这些类的构造调用。
-- 状态层（Riverpod）只做 **状态与副作用**：`configStoreProvider` / `localStoreProvider`
-  / `deckClientProvider` 都是「从容器取」的薄桥，不自己建对象、不自己缓存。
-- 换实现（测试替身、以后的可选插件）就再挂一个 provider 或
-  `services.registerInstance<T>()`，后注册的覆盖先注册的。
-- 需要 IO 的初始化放 `boot()`，启动后再 `add()` 会被拒绝；释放顺序是
-  逆序 `shutdown` → 容器逆序释放服务。
-- 内核必须是纯 Dart：不要在 `packages/app_kernel` 里 import Flutter。
+- **不要在页面/控件里 new 这些服务**，也不要再引入第二套容器。要用就
+  `ref.read(xxxFactoryProvider)`；`lib/` 里除 `providers/core.dart` 与
+  `di/factories.dart` 外不应出现这些类的构造调用。
+- 换实现（测试替身、内存钥匙串）就 `override` 对应的 provider，
+  `ProviderContainer(overrides: [secretStoreProvider.overrideWithValue(...)])`。
+- 需要 IO 的启动初始化放进 `bootProvider`（或它下游的 FutureProvider），
+  并且必须早于任何 `SharedPreferences` 访问——`main()` 第一件事就是
+  `await container.read(bootProvider.future)`。
+- 缓存的实例自己给出释放钩子：`ref.onDispose(factory.reset)`，别指望调用方记得关。
 
 ## 本地数据与版本迁移
 

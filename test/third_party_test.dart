@@ -58,7 +58,7 @@ void main() {
       expect(names, isNot(contains(name)), reason: name);
     }
     // 仓库内的 path 依赖与 sdk 依赖也不算第三方。
-    for (final name in ['app_kernel', 'flutter', 'flutter_localizations']) {
+    for (final name in ['flutter', 'flutter_localizations']) {
       expect(names, isNot(contains(name)), reason: name);
     }
 

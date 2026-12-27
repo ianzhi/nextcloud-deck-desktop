@@ -179,11 +179,10 @@ lib/
     providers/                  Riverpod providers by domain (core / board / cards / my_day /
                                 notifications / sync / account / actions / ui): declarations only
     state/                      controllers and services: DeckActions, SyncController, CardFilters …
-                                (core services come from the kernel container; owns state only)
+                                (core services come from providers; owns state only)
     i18n/                       string tables (DeckStrings + en/zh implementations + context.s)
     ui/                         board view, card detail, settings, sidebar, theme
     window/shell.dart           window and tray lifecycle
-packages/app_kernel/            reusable service-container kernel (pure Dart, usable as a base for other apps)
 tools/                          mock server, dmg packaging, icon generation
 tools/mock-nextcloud.mjs        local fake Nextcloud (two fake accounts, no server needed)
 ```

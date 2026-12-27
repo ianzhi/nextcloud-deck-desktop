@@ -1,41 +1,66 @@
 // SPDX-FileCopyrightText: 2026 Ian Zhi
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import 'package:app_kernel/app_kernel.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:flutter_nc_deck/src/core/config.dart';
 import 'package:flutter_nc_deck/src/core/deck_client.dart';
 import 'package:flutter_nc_deck/src/core/local_store.dart';
+import 'package:flutter_nc_deck/src/core/migration.dart';
 import 'package:flutter_nc_deck/src/core/nextcloud_files.dart';
-import 'package:flutter_nc_deck/src/di/deck_kernel.dart';
+import 'package:flutter_nc_deck/src/core/schema_migrations.dart';
+import 'package:flutter_nc_deck/src/core/secret_store.dart';
+import 'package:flutter_nc_deck/src/di/factories.dart';
 
-/// 应用内核：启动时 boot 一次的服务容器。
+/// 服务图就是 Riverpod 本身。
 ///
-/// `main()` 用 `overrideWithValue` 把已经 boot 过的内核塞进来；只有在没有
-/// override 的场景（组件测试、单独起界面）才自己造一个，而且不 boot——
-/// 需要数据迁移、钥匙串的场景必须走 `main()`。
-final appKernelProvider = Provider<AppKernel>((ref) {
-  final kernel = createDeckKernel();
-  ref.onDispose(kernel.dispose);
-  return kernel;
+/// 原来这里还包了一层 `packages/app_kernel` 的服务容器：容器负责 register /
+/// boot / dispose，Riverpod 负责状态，两套 DI 各管一半，找「这个对象谁造的、
+/// 谁释放的」要在两边来回看。现在容器没了：造对象、缓实例、定生命周期都写在
+/// 下面的 provider 里，`main()` 只负责先跑一次 [bootProvider]。
+///
+/// 想换实现（测试里的内存钥匙串、固定的缓存目录）就 override 对应 provider，
+/// 跟自己写一个 provider 覆盖没区别。
+
+/// 钥匙串：只有数据迁移用得到，界面层不碰密码。
+final secretStoreProvider =
+    Provider<SecretStore>((ref) => KeychainSecretStore());
+
+/// 配置与本地存储：叶子依赖，其余 provider 都踩在它上面。
+final configStoreProvider = Provider<ConfigStore>((ref) => ConfigStore());
+
+/// 每个账号一个本地库（缓存 + 离线队列），工厂自己按账号缓存实例。
+final localStoreFactoryProvider = Provider<LocalStoreFactory>((ref) {
+  final factory = LocalStoreFactory();
+  ref.onDispose(factory.forgetAll);
+  return factory;
 });
 
-/// 服务容器里那几样东西的**唯一**取用入口。
-///
-/// 以前每个 provider / action 各自写 `services.get<X>()`，同一份「类型 ↔
-/// 用途」的对应关系散在好几处，换实现要挨个去翻。现在词表就这一张：
-/// 多一个服务在这里多一个 getter，其余代码只认名字。
-extension KernelServices on AppKernel {
-  ConfigStore get config => services.get<ConfigStore>();
-  DeckClientFactory get deckClients => services.get<DeckClientFactory>();
-  NextcloudFilesFactory get filesClients =>
-      services.get<NextcloudFilesFactory>();
-  LocalStoreFactory get stores => services.get<LocalStoreFactory>();
-}
+/// 按账号池化 HTTP 客户端；provider 释放时把连接全断掉。
+final deckClientFactoryProvider = Provider<DeckClientFactory>((ref) {
+  final factory = DeckClientFactory();
+  ref.onDispose(factory.reset);
+  return factory;
+});
 
-final configStoreProvider =
-    Provider<ConfigStore>((ref) => ref.watch(appKernelProvider).config);
+final filesClientFactoryProvider = Provider<NextcloudFilesFactory>((ref) {
+  final factory = NextcloudFilesFactory();
+  ref.onDispose(factory.reset);
+  return factory;
+});
+
+/// 启动期的本地数据迁移：任何 provider 读配置之前必须先等它跑完。
+///
+/// 以前这是内核的 boot 阶段；现在就是图里的一个 FutureProvider，`main()`
+/// 第一件事是 `await container.read(bootProvider.future)`，其余 provider
+/// 依赖 [configStoreProvider] 时天然排在它后面（因为只有 main 会先等它）。
+final bootProvider = FutureProvider<DataMigrationReport>((ref) async {
+  ref.watch(secretStoreProvider);
+  // 去沙盒后数据目录变了，先把老账号/老缓存搬过来；必须早于任何
+  // SharedPreferences 访问（NSUserDefaults 会缓存）。
+  await LegacyDataMigration().run();
+  return runDataMigrations(secrets: ref.watch(secretStoreProvider));
+});
 
 /// 所有账号 + 当前账号。空列表 = 没登录过。
 final settingsProvider = FutureProvider<DeckSettings>(
@@ -53,7 +78,7 @@ final activeAccountProvider = Provider<DeckAccount?>(
 final deckClientProvider = Provider<DeckClient?>((ref) {
   final account = ref.watch(activeAccountProvider);
   if (account == null || !account.hasCredentials) return null;
-  final client = ref.watch(appKernelProvider).deckClients.clientFor(account);
+  final client = ref.watch(deckClientFactoryProvider).clientFor(account);
   // ETag 台账落到本地库（按账号分库），下次启动还能拿它换 304。
   final store = ref.watch(localStoreProvider);
   if (store != null) {
@@ -77,12 +102,12 @@ final serverVersionsProvider = FutureProvider<ServerVersions?>((ref) async {
 final filesBrowserProvider = Provider<NextcloudFiles?>((ref) {
   final account = ref.watch(activeAccountProvider);
   if (account == null || !account.hasCredentials) return null;
-  return ref.watch(appKernelProvider).filesClients.forAccount(account);
+  return ref.watch(filesClientFactoryProvider).forAccount(account);
 });
 
 /// 当前账号的本地副本（看板缓存 + 离线队列）。切账号自动换目录。
 final localStoreProvider = Provider<LocalStore?>((ref) {
   final account = ref.watch(activeAccountProvider);
   if (account == null) return null;
-  return ref.watch(appKernelProvider).stores.forAccount(account.id);
+  return ref.watch(localStoreFactoryProvider).forAccount(account.id);
 });

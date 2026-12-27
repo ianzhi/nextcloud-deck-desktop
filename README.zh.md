@@ -139,11 +139,10 @@ lib/
     providers/                  Riverpod 提供者，按域分文件（core / board / cards / my_day /
                                 notifications / sync / account / actions / ui），只有声明与装配
     state/                      控制器与服务本体：DeckActions、SyncController、CardFilters …
-                                （从内核容器取 core 层服务，自己只管状态与副作用）
+                                （core 层服务从 provider 取，自己只管状态与副作用）
     i18n/                       文案表（DeckStrings + 中英实现 + context.s）
     ui/                         看板视图、卡片详情、设置页、侧栏、主题
     window/shell.dart           窗口与托盘的生命周期
-packages/app_kernel/            可复用的服务容器内核（纯 Dart，也能给别的应用当基底）
 tools/                          模拟服务器、打 dmg、生成图标
 tools/mock-nextcloud.mjs        本地假 Nextcloud（两个假账号，无服务器也能开发）
 ```

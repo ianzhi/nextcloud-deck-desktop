@@ -7,8 +7,8 @@
 //
 // 只列 pubspec.yaml 里 `dependencies:` 直接写下的生产级依赖，间接依赖不算：
 // 那份清单是给用户看「我直接用了谁」，几十个传递依赖只会淹掉重点。
-// sdk 依赖（flutter、flutter_localizations）和仓库内的 path 依赖（app_kernel）
-// 不是第三方，也跳过。
+// sdk 依赖（flutter、flutter_localizations）和仓库内的 path 依赖不是第三方，
+// 也跳过。
 //
 // 数据全部来自本地：pubspec.lock 定版本、pub 缓存里的 pubspec.yaml 提供
 // 仓库地址、LICENSE 文件用来认协议。不联网，所以谁都能跑、结果可复现。

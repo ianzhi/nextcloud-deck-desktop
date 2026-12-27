@@ -16,8 +16,6 @@ import 'package:flutter_nc_deck/src/core/deck_log.dart';
 import 'package:flutter_nc_deck/src/core/late_queue.dart';
 import 'package:flutter_nc_deck/src/core/perf.dart';
 import 'package:flutter_nc_deck/src/core/platform.dart';
-import 'package:flutter_nc_deck/src/core/schema_migrations.dart';
-import 'package:flutter_nc_deck/src/di/deck_kernel.dart';
 import 'package:flutter_nc_deck/src/i18n/deck_strings.dart';
 import 'package:flutter_nc_deck/src/i18n/strings_scope.dart';
 import 'package:flutter_nc_deck/src/providers/providers.dart';
@@ -85,20 +83,14 @@ Future<void> main() async {
     return false;
   };
 
-  final kernelSpan = Perf.span('boot.kernel');
-  final kernel = createDeckKernel();
-  await kernel.boot();
-  final migration = kernel.services.get<DataMigrationReport>();
-  kernelSpan.end(
+  // 容器先建，再让它自己把启动前必须完成的事（老数据搬家、结构迁移）
+  // 跑完——这些以前是内核的 boot 阶段，现在就是图里的一个 FutureProvider。
+  final containerSpan = Perf.span('boot.container');
+  final container = ProviderContainer();
+  final migration = await container.read(bootProvider.future);
+  containerSpan.end(
     note:
         migration.warnings.isEmpty ? null : '迁移警告 ${migration.warnings.length}',
-  );
-
-  final containerSpan = Perf.span('boot.container');
-  final container = ProviderContainer(
-    overrides: [
-      appKernelProvider.overrideWithValue(kernel),
-    ],
   );
   if (migration.warnings.isNotEmpty) {
     container.read(dataNoticeProvider.notifier).state =

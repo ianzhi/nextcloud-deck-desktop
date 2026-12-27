@@ -2,14 +2,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'dart:io';
-import 'package:app_kernel/app_kernel.dart';
+
 import 'package:flutter_nc_deck/src/core/config.dart';
 import 'package:flutter_nc_deck/src/core/deck_client.dart';
 import 'package:flutter_nc_deck/src/core/local_store.dart';
-import 'package:flutter_nc_deck/src/core/migration.dart';
 import 'package:flutter_nc_deck/src/core/nextcloud_files.dart';
-import 'package:flutter_nc_deck/src/core/schema_migrations.dart';
-import 'package:flutter_nc_deck/src/core/secret_store.dart';
+
+/// 这层只剩「怎么造对象」，不再管注入。
+///
+/// 谁拿哪一份、什么时候释放，全交给 Riverpod 的 provider（见
+/// `providers/core.dart`）；这里都是纯对象，方便单测里直接 new。
 
 /// 按账号缓存客户端：key 是「地址 + 用户名 + 应用密码」。
 ///
@@ -104,75 +106,7 @@ class LocalStoreFactory {
 
   /// 账号被移除后，别让它的库一直挂在内存里。
   void forget(String accountId) => _stores.remove(accountId);
-}
 
-/// 配置与本地存储：叶子依赖，其它 provider 都踩在它上面。
-class DeckStorageProvider extends ServiceProvider {
-  const DeckStorageProvider();
-
-  @override
-  void register(ServiceContainer container) {
-    container.register<SecretStore>((_) => KeychainSecretStore());
-    // 密码随配置保存，所以 ConfigStore 不再依赖 SecretStore；后者只留给
-    // 数据迁移把老钥匙串条目搬出来。
-    container.register<ConfigStore>((_) => ConfigStore());
-    container.register<LocalStoreFactory>((_) => LocalStoreFactory());
-  }
-}
-
-/// 网络层：客户端按账号现取现用。
-class DeckNetworkProvider extends ServiceProvider {
-  const DeckNetworkProvider();
-
-  @override
-  List<Type> get dependencies => const [DeckStorageProvider];
-
-  @override
-  void register(ServiceContainer container) {
-    container.register<DeckClientFactory>((_) => DeckClientFactory());
-    container.register<NextcloudFilesFactory>((_) => NextcloudFilesFactory());
-  }
-}
-
-/// 本地数据结构迁移：必须在读配置之前跑完，所以放在内核启动阶段。
-///
-/// 迁移报告注册进容器，界面层从这里取提示，不再靠 main 里传变量。
-class DeckDataProvider extends ServiceProvider {
-  const DeckDataProvider();
-
-  @override
-  List<Type> get dependencies => const [DeckStorageProvider];
-
-  @override
-  void register(ServiceContainer container) {
-    container.registerInstance<DataMigrationReport>(const DataMigrationReport(
-      from: deckDataVersion,
-      to: deckDataVersion,
-    ));
-  }
-
-  @override
-  Future<void> boot(ServiceContainer container) async {
-    // 去沙盒后数据目录变了，先把老账号/老缓存搬过来；必须早于任何
-    // SharedPreferences 访问（NSUserDefaults 会缓存）。
-    await LegacyDataMigration().run();
-    final report = await runDataMigrations(
-      secrets: container.get<SecretStore>(),
-    );
-    container.registerInstance<DataMigrationReport>(report);
-  }
-}
-
-/// 组装这个应用的内核。想换实现（比如测试用的内存钥匙串）就在启动前
-/// 用 `services.registerInstance` 覆盖，或者另写一个 provider 追加。
-AppKernel createDeckKernel({List<ServiceProvider> extraProviders = const []}) {
-  return AppKernel(
-    debugName: 'deck',
-    providers: [
-      const DeckStorageProvider(),
-      const DeckNetworkProvider(),
-      const DeckDataProvider(),
-      ...extraProviders,
-    ],
-  );
+  /// 整个工厂关掉时清空（provider 释放时调）。
+  void forgetAll() => _stores.clear();
 }

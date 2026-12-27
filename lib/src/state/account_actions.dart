@@ -74,7 +74,7 @@ class AccountActions {
     final settings = await _load();
     await _save(settings.withoutAccount(accountId));
     // 账号已从配置里摘掉；再把本地缓存副本清掉，磁盘上不留它的东西。
-    final stores = _ref.read(appKernelProvider).stores;
+    final stores = _ref.read(localStoreFactoryProvider);
     unawaited(stores.forAccount(accountId).wipe());
     stores.forget(accountId);
     _resetBoardSelection();
@@ -258,7 +258,7 @@ class AccountActions {
     if (account == null || !account.hasCredentials) return;
     if (account.displayName != null && account.displayName!.isNotEmpty) return;
     // 走池子里的那份，不要临时 create：那会多开一条连接且没人关。
-    final client = _ref.read(appKernelProvider).deckClients.clientFor(account);
+    final client = _ref.read(deckClientFactoryProvider).clientFor(account);
     final name = await client.fetchDisplayName();
     if (name != null) await renameDisplayName(accountId, name);
   }
