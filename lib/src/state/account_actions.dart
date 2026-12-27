@@ -81,6 +81,9 @@ class AccountActions {
     // 还惦记着上一次的提示。
     _ref.read(authInvalidAccountProvider.notifier).clear();
 
+    // 切账号不主动关旧库：旧账号可能还有一次 writeBoard / enqueue 在跑，关掉
+    // 会把那次本地写弄丢（尤其是离线写入）。旧库留着只是多一条连接，退出应用
+    // 或删账号时（factory.forget / forgetAll）会关掉。
     final sync = _ref.read(syncControllerProvider.notifier);
     unawaited(sync.reload());
 

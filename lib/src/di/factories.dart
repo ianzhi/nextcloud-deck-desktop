@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Ian Zhi
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_nc_deck/src/core/config.dart';
@@ -104,9 +105,31 @@ class LocalStoreFactory {
         () => LocalStore(accountId: accountId, root: _root),
       );
 
-  /// 账号被移除后，别让它的库一直挂在内存里。
-  void forget(String accountId) => _stores.remove(accountId);
+  /// 账号被移除后，别让它的库一直挂在内存里：连同那条 SQLite 连接一起放掉。
+  void forget(String accountId) {
+    final store = _stores.remove(accountId);
+    if (store != null) unawaited(store.close());
+  }
+
+  /// 只留下一个账号的库，其余关掉。
+  ///
+  /// 只能在确认那些库里没有在跑的写之后用（删账号、退出应用）。切账号时不要
+  /// 调：旧账号可能还有一次 writeBoard / enqueue 没写完，关掉就丢了。
+  void keepOnly(String? accountId) {
+    final stale = <String>[
+      for (final id in _stores.keys)
+        if (id != accountId) id,
+    ];
+    for (final id in stale) {
+      forget(id);
+    }
+  }
 
   /// 整个工厂关掉时清空（provider 释放时调）。
-  void forgetAll() => _stores.clear();
+  void forgetAll() {
+    for (final store in _stores.values) {
+      unawaited(store.close());
+    }
+    _stores.clear();
+  }
 }

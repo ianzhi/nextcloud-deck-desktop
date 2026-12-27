@@ -103,12 +103,15 @@ void main() {
       interval: const Duration(milliseconds: 20),
     );
     await session.start();
-    // 第一次续期给 404。
+    // 第一次续期给 404。等它**真的发出去**再放手：靠固定延时等异步请求，
+    // 在慢机器上会踩空（续期还没跑就切回 200，creates 永远只有 1 次）。
     status = 404;
-    await Future<void>.delayed(const Duration(milliseconds: 30));
+    await _waitFor(() => calls.any((c) => c.path.endsWith('/session/sync')));
     // 之后恢复，重新 create 应该再出现一次。
     status = 200;
-    await Future<void>.delayed(const Duration(milliseconds: 40));
+    await _waitFor(
+      () => calls.where((c) => c.path.endsWith('/session/create')).length >= 2,
+    );
     await session.close();
 
     final creates =
@@ -166,4 +169,21 @@ void main() {
       expect(call.body, {'title': '合同扫描件'});
     });
   });
+}
+
+/// 轮询等某个条件成立。
+///
+/// 这些用例等的是「请求真的发出去了」，用固定 `Future.delayed` 在慢机器上会
+/// 踩空：延时够了但事件还没轮到，断言就提前跑了。
+Future<void> _waitFor(
+  bool Function() ready, {
+  Duration timeout = const Duration(seconds: 3),
+}) async {
+  final deadline = DateTime.now().add(timeout);
+  while (!ready()) {
+    if (DateTime.now().isAfter(deadline)) {
+      fail('等不到条件成立（超过 ${timeout.inSeconds}s）');
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+  }
 }

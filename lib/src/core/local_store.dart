@@ -271,8 +271,14 @@ class LocalStore {
   /// 打不开缓存时的原因，给设置页/日志用。
   Object? get unavailableReason => _unavailableReason;
 
+  /// 已经退役（[close] 调过）：之后所有读写都是空操作，不再自动重开。
+  ///
+  /// 少了这一条，切账号时关掉的库会被一个还在跑的异步读写悄悄打开——新账号
+  /// 用新实例、旧实例又被重开，连接数反而多一条。
+  bool _closed = false;
+
   Future<Database?> _databaseOrNull() async {
-    if (_unavailable) return null;
+    if (_closed || _unavailable) return null;
     try {
       return await _database();
     } catch (e) {
@@ -1000,6 +1006,7 @@ class LocalStore {
 
   /// 释放连接（切账号、测试收尾、迁移前都要调）。
   Future<void> close() async {
+    _closed = true;
     final db = _db;
     _db = null;
     _opening = null;
