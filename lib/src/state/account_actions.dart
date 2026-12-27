@@ -46,7 +46,7 @@ class AccountActions {
     );
     final settings = await _load();
     await _save(settings.withAccount(account, activate: true));
-    _resetBoardSelection();
+    await _afterAccountChanged();
     // 显示名取不到也无所谓，别挡住登录。
     unawaited(_refreshDisplayName(account.id));
     return account;
@@ -63,10 +63,58 @@ class AccountActions {
     final settings = await _load();
     if (settings.active?.id == accountId) return;
     await _save(settings.copyWith(activeAccountId: accountId));
+    await _afterAccountChanged();
+  }
+
+  /// 当前账号换了（切账号、登录新账号、换凭证）之后要跟着换的东西，只在这里做。
+  ///
+  /// 以前这些事散在几处隐式兜底里：通知靠 AppShell 监听 settings 重生、提醒靠
+  /// 看板列表变化间接触发、日历只等回前台。结果是「谁在什么时候被重建」取决于
+  /// 哪个 widget 正好在跑，读代码读不出来。现在统一成一个显式序列，顺序也有
+  /// 讲究：先切界面状态（快），再让同步拿新账号的队列（读写都靠它），最后才是
+  /// 后台的推送、提醒、日历（都可失败、都只影响附加能力）。
+  Future<void> _afterAccountChanged() async {
     _ref.read(panelViewProvider.notifier).state = PanelView.board;
     _ref.read(panelErrorProvider.notifier).state = null;
     _resetBoardSelection();
-    unawaited(_ref.read(syncControllerProvider.notifier).reload());
+    // 凭证失效的标记按账号记，切过来自动失效；显式清一次免得切回坏账号时
+    // 还惦记着上一次的提示。
+    _ref.read(authInvalidAccountProvider.notifier).clear();
+
+    final sync = _ref.read(syncControllerProvider.notifier);
+    unawaited(sync.reload());
+
+    // 后台三项互不依赖，谁慢都不该挡谁；出错也只是附加能力降级。
+    unawaited(_restartNotificationChannel());
+    unawaited(_refreshDueReminders());
+    unawaited(_pullCalendar());
+  }
+
+  /// 通知长连接按新账号重建（开关关着时 restart 自己会停掉旧的）。
+  Future<void> _restartNotificationChannel() async {
+    try {
+      await _ref.read(serverNotificationServiceProvider).restart();
+    } catch (_) {
+      // 没有通知权限、服务器没有 notify_push 都算正常情况，不打扰用户。
+    }
+  }
+
+  /// 到期提醒重排：看板清单还没回来时它自己会等下一次。
+  Future<void> _refreshDueReminders() async {
+    try {
+      await _ref.read(dueReminderServiceProvider).sync();
+    } catch (_) {
+      // 同上：提醒是附加能力。
+    }
+  }
+
+  /// 日历同步把新账号的到期卡片补进系统日历（未开启时它是空操作）。
+  Future<void> _pullCalendar() async {
+    try {
+      await _ref.read(calendarSyncProvider).pullChanges();
+    } catch (_) {
+      // 没授权日历、或对方暂时连不上，都留给下一次。
+    }
   }
 
   Future<void> removeAccount(String accountId) async {
@@ -76,8 +124,7 @@ class AccountActions {
     final stores = _ref.read(localStoreFactoryProvider);
     unawaited(stores.forAccount(accountId).wipe());
     stores.forget(accountId);
-    _resetBoardSelection();
-    unawaited(_ref.read(syncControllerProvider.notifier).reload());
+    await _afterAccountChanged();
     if (!(await _load()).hasAccounts) {
       _ref.read(panelViewProvider.notifier).state = PanelView.settings;
     }
@@ -97,11 +144,17 @@ class AccountActions {
           baseUrl: baseUrl, username: username, appPassword: appPassword);
       return;
     }
-    await _save(settings.withAccount(old.copyWith(
+    final updated = old.copyWith(
       baseUrl: baseUrl,
       username: username,
       appPassword: appPassword,
-    )));
+    );
+    await _save(settings.withAccount(updated));
+    // 重新登录就是为了把 401 修好：凭证换掉之后立刻把失效标记清掉，
+    // 再让同步和推送按新凭证重新开工，不用用户再点一次「立即同步」。
+    _ref.read(authInvalidAccountProvider.notifier).clear();
+    unawaited(_ref.read(syncControllerProvider.notifier).reload());
+    unawaited(_restartNotificationChannel());
   }
 
   Future<void> renameDisplayName(String accountId, String displayName) async {

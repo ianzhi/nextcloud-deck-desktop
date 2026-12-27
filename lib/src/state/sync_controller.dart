@@ -174,6 +174,11 @@ class SyncController extends StateNotifier<SyncState> {
       } on DeckOfflineException {
         offline = true;
         break;
+      } on DeckAuthException {
+        // 凭证失效：这条和后面每一条都不可能成功，别把它们记成「冲突」——
+        // 等用户重新登录后这些改动仍然有效，原地留在队列里就行。
+        DeckLog.instance.warn('sync', 'replay 401 → 队列暂停，等待重新登录');
+        break;
       } on DeckException catch (e) {
         // 服务器明确拒绝（版本冲突、卡片已被删……）：这条原地重放不会成功，
         // 所以从现在起只留在「未能同步」列表里，由用户决定重推还是丢弃。
@@ -266,6 +271,10 @@ class SyncController extends StateNotifier<SyncState> {
       if (!mounted) return;
       state = state.copyWith(syncing: false, offline: true);
       _scheduleRetry();
+    } on DeckAuthException {
+      // 横幅已经说明「登录失效」，这里不再叠一条面板错误。
+      if (!mounted) return;
+      state = state.copyWith(syncing: false);
     } on DeckException catch (e) {
       if (!mounted) return;
       state = state.copyWith(syncing: false);

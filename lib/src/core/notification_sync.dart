@@ -126,6 +126,11 @@ class NotificationSync {
       _seeded = true;
       onFeed?.call(feed.items, firstSync: first);
       if (!first && fresh.isNotEmpty) onNew(fresh);
+    } on DeckAuthException {
+      // 凭证失效：轮询再多次也只会拿到 401，直接把这条连接停掉。重新登录后
+      // 由 ServerNotificationService.restart 重新起一条。
+      DeckLog.instance.warn('notify', '通知轮询 401 → 停止长连接');
+      await stop();
     } catch (e) {
       // 推送是锦上添花：网络抖动、服务器 500 都不该让应用出错。
       DeckLog.instance.warn('notify', '通知轮询失败：$e');

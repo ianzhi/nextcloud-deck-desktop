@@ -884,6 +884,11 @@ class EnStrings extends DeckStrings {
   String get errorUnauthorized =>
       'Authentication failed. Sign in again in Settings.';
   @override
+  String get authExpiredBanner =>
+      'This account is signed out. Tap here to sign in again.';
+  @override
+  String get authExpiredAction => 'Sign in again';
+  @override
   String get errorForbidden => 'You are not allowed to do that.';
   @override
   String get errorNotFound => 'The object does not exist or was deleted (404).';

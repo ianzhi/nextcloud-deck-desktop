@@ -531,6 +531,12 @@ abstract class DeckStrings {
   String get errorReadAccounts;
   String get errorOfflineLocalCache;
   String get errorUnauthorized;
+
+  /// 账号凭证失效时应用顶部那条横幅（点一下去重新登录）。
+  String get authExpiredBanner;
+
+  /// 上面那条横幅右侧的动作词。
+  String get authExpiredAction;
   String get errorForbidden;
   String get errorNotFound;
   String get errorConflict;

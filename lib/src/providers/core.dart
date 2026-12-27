@@ -11,6 +11,7 @@ import 'package:flutter_nc_deck/src/core/nextcloud_files.dart';
 import 'package:flutter_nc_deck/src/core/schema_migrations.dart';
 import 'package:flutter_nc_deck/src/core/secret_store.dart';
 import 'package:flutter_nc_deck/src/di/factories.dart';
+import 'package:flutter_nc_deck/src/providers/auth.dart';
 
 /// 服务图就是 Riverpod 本身。
 ///
@@ -79,6 +80,17 @@ final deckClientProvider = Provider<DeckClient?>((ref) {
   final account = ref.watch(activeAccountProvider);
   if (account == null || !account.hasCredentials) return null;
   final client = ref.watch(deckClientFactoryProvider).clientFor(account);
+  // 401 只在这里收口：客户端报告，状态层记账，界面据此提示重新登录。
+  // 客户端实例是池化复用的，反过来要在 provider 释放时把回调摘掉，免得一个
+  // 已经被丢弃的 ref 收到迟到的 401。
+  client.onUnauthorized = () {
+    try {
+      ref.read(authInvalidAccountProvider.notifier).mark(account.id);
+    } catch (_) {
+      // provider 已经释放（切账号、退出），这次 401 没人需要知道了。
+    }
+  };
+  ref.onDispose(() => client.onUnauthorized = null);
   // ETag 台账落到本地库（按账号分库），下次启动还能拿它换 304。
   final store = ref.watch(localStoreProvider);
   if (store != null) {

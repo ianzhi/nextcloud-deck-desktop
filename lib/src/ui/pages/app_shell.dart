@@ -220,6 +220,9 @@ class DeckShell extends ConsumerWidget {
     final unsynced = ref.watch(conflictsProvider);
     // 队列里还没发出去的改动：不用用户操心，但得让他知道「不会丢」。
     final queued = ref.watch(syncControllerProvider.select((s) => s.pending));
+    // 凭证失效走独立通道：它不是「这一次出错了」，而是这个账号整个不可用，
+    // 所以优先级最高，也不让用户随手关掉（关了下次还是 401）。
+    final signedOut = ref.watch(credentialsInvalidProvider);
 
     // 迁移警告优先显示：它关系到「账号还在不在」。
     final banner = notice ?? error;
@@ -266,10 +269,11 @@ class DeckShell extends ConsumerWidget {
       ref.read(dueReminderServiceProvider).scheduleSync();
     });
 
-    // 切账号、改开关都会让 settings 变一次：通知同步跟着重建。
+    // 改外观类设置也会让 settings 变一次：只同步图标角标。通知同步的重启
+    // 由 AccountActions 在切账号/改开关时显式做，不再靠这里隐式兜底——
+    // 否则改个文字大小也会把长连接拆掉重建一遍。
     ref.listen(settingsProvider, (previous, next) {
       if (!next.hasValue) return;
-      unawaited(ref.read(serverNotificationServiceProvider).restart());
       _syncAppIconBadge(ref);
     });
 
@@ -425,6 +429,15 @@ class DeckShell extends ConsumerWidget {
                     failed: unsynced.length,
                     queued: queued,
                     onOpen: () => showSyncConflicts(context, ref),
+                  ),
+                if (signedOut)
+                  SignedOutBanner(
+                    message: context.s.authExpiredBanner,
+                    onSignIn: () {
+                      ref.read(panelViewProvider.notifier).state =
+                          PanelView.settings;
+                      ref.read(sidebarDrawerProvider.notifier).state = false;
+                    },
                   ),
                 if (banner != null)
                   ErrorBanner(

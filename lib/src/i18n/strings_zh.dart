@@ -799,6 +799,10 @@ class ZhStrings extends DeckStrings {
   @override
   String get errorUnauthorized => '认证失败，登录可能已失效，去设置里重新登录。';
   @override
+  String get authExpiredBanner => '这个账号的登录已失效，点这里重新登录。';
+  @override
+  String get authExpiredAction => '重新登录';
+  @override
   String get errorForbidden => '没有权限执行这个操作。';
   @override
   String get errorNotFound => '对象不存在或已被删除（404）。';

@@ -97,6 +97,15 @@ class DeckException implements Exception {
   String toString() => message;
 }
 
+/// 401：账号凭证失效（改了密码、撤销了应用密码、会话被清）。
+///
+/// 和普通错误分开：这不是「这一次没成功」，而是「这个账号往后每一次都不会
+/// 成功」。收到它就该停掉后台重试与长连接，让界面统一提示重新登录，而不是
+/// 让每个操作各自报一遍认证失败。
+class DeckAuthException extends DeckException {
+  DeckAuthException(super.message) : super(statusCode: 401);
+}
+
 /// 409：卡片在别处被改过，[lastModified] 已过期。
 class DeckConflictException extends DeckException {
   DeckConflictException(super.message) : super(statusCode: 409);
@@ -180,6 +189,12 @@ class DeckClient {
   final Dio _dio;
 
   /// 断开连接池：账号被移除 / 被 LRU 挤出去时调用。
+  /// 收到 401 时通知外面「这个账号的凭证失效了」。
+  ///
+  /// 客户端本身不认识 Riverpod，也不该认识：它只负责报告事实，由 provider
+  /// 层决定停掉什么、界面决定怎么提示。
+  void Function()? onUnauthorized;
+
   void close() => _dio.close(force: true);
 
   /// 条件请求用的 ETag 台账（板清单、单板各一条）。
@@ -518,8 +533,8 @@ class DeckClient {
           statusCode: 400,
         );
       case 401:
-        return DeckException(DeckStrings.current.errorUnauthorized,
-            statusCode: 401);
+        onUnauthorized?.call();
+        return DeckAuthException(DeckStrings.current.errorUnauthorized);
       case 403:
         return DeckException(
           serverDetail == null

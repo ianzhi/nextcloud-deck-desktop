@@ -45,6 +45,62 @@ class ErrorBanner extends StatelessWidget {
   }
 }
 
+/// 凭证失效横幅：整个账号不能用时的唯一提示。
+///
+/// 和 [ErrorBanner] 的两点不同是有意的：
+/// - 不给关闭按钮。这条说的是「不重新登录，之后每个操作都会失败」，随手关掉
+///   只会让用户继续撞 401；
+/// - 整条可点，点一下直接去账号页重登（宽屏是设置页的账号组）。
+class SignedOutBanner extends StatelessWidget {
+  const SignedOutBanner({
+    super.key,
+    required this.message,
+    required this.onSignIn,
+  });
+
+  final String message;
+  final VoidCallback onSignIn;
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        onTap: onSignIn,
+        behavior: HitTestBehavior.opaque,
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.fromLTRB(14, 9, 14, 9),
+          color: DeckPalette.warn.withValues(alpha: 0.14),
+          child: Row(
+            children: [
+              Icon(Icons.lock_outline, size: 15, color: DeckPalette.warn),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  message,
+                  style: TextStyle(
+                    fontSize: DeckType.body,
+                    color: DeckPalette.text,
+                  ),
+                ),
+              ),
+              Text(
+                context.s.authExpiredAction,
+                style: TextStyle(
+                  fontSize: DeckType.body,
+                  color: DeckPalette.accent,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// 紧凑的图标按钮，工具栏和列头都用它。
 class IconBtn extends StatelessWidget {
   const IconBtn({
