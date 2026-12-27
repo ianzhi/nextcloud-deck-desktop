@@ -1115,13 +1115,38 @@ class DeckClient {
     });
   }
 
+  /// 服务器有没有「看板成员」这个接口。null = 还没试过。
+  ///
+  /// 有的 Deck 部署根本没挂这个路由（现在这台就每次都回 405），如果不能
+  /// 记住这一点，每开一次板就要白跑一次请求加一次握手。
+  bool? _boardUsersSupported;
+
   /// 看板成员列表：卡片的负责人只能是这块板上的人。
+  ///
+  /// 走 `/users`（Deck 的 BoardApiController::getUsers），这是官方文档里的
+  /// 路由；`/participants` 那版只在个别分支存在。服务器明确说没有（404/405）
+  /// 就记下来，本次会话不再问，负责人候选按空处理。
   Future<List<DeckBoardParticipant>> fetchParticipants(int boardId) async {
-    final data = await _get('/boards/$boardId/participants');
-    return _asList(data)
-        .map((e) => DeckBoardParticipant.fromJson(_asMap(e)))
-        .where((p) => p.uid.isNotEmpty)
-        .toList();
+    if (_boardUsersSupported == false) return const [];
+    try {
+      final data = await _get('/boards/$boardId/users');
+      _boardUsersSupported = true;
+      return _asList(data)
+          .map((e) => DeckBoardParticipant.fromJson(_asMap(e)))
+          .where((p) => p.uid.isNotEmpty)
+          .toList();
+    } on DeckException catch (e) {
+      final status = e.statusCode ?? 0;
+      if (status == 404 || status == 405) {
+        _boardUsersSupported = false;
+        DeckLog.instance.info(
+          'http',
+          '这台服务器没有看板成员接口（$status），负责人候选留空',
+        );
+        return const [];
+      }
+      rethrow;
+    }
   }
 
   /// 指派 / 取消指派负责人。Deck 没有"设置负责人"的通用字段，
