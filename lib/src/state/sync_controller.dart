@@ -66,13 +66,48 @@ class SyncState {
       );
 }
 
+/// 一趟重放的结果。
+///
+/// 调用方拿到它就知道「推上去几条 / 被服务器拒了几条 / 还留在队列里几条」，
+/// 不用再回头读一遍队列（那一次读可能读到正在被消费的中间态）。
+class FlushResult {
+  const FlushResult({
+    required this.pushed,
+    required this.failed,
+    required this.remaining,
+    this.created = const {},
+  });
+
+  const FlushResult.nothing()
+      : pushed = 0,
+        failed = 0,
+        remaining = 0,
+        created = const {};
+
+  /// 推上去（服务器已接受）的条数。
+  final int pushed;
+
+  /// 服务器明确拒绝、已经移进「未能同步」列表的条数。
+  final int failed;
+
+  /// 还留在队列里的条数：遇到断网或凭证失效就停在这里。
+  final int remaining;
+
+  /// 新建类操作换到的真 id：本地临时 id（负数）→ 服务端 id。
+  final Map<int, int> created;
+
+  /// 还有没推上去的（不算被拒的）。
+  bool get leftover => remaining > 0;
+}
+
 class SyncController extends StateNotifier<SyncState> {
   SyncController(this._ref) : super(const SyncState()) {
     unawaited(_loadPending());
   }
 
   final Ref _ref;
-  bool _flushing = false;
+  /// 正在跑的那趟重放。所有调用方共享同一个 Future（见 [flush]）。
+  Future<FlushResult>? _inflight;
   bool _syncing = false;
   Timer? _retry;
 
@@ -147,30 +182,50 @@ class SyncController extends StateNotifier<SyncState> {
   ///
   /// 碰到第一条发不出去的就停下（网络还是不通，后面不用试了），
   /// 但把已经成功的丢掉，避免下次重复创建。
-  Future<void> flush() async {
-    if (_flushing) return;
+  ///
+  /// 已经有一趟在跑时返回**那一趟**的结果，而不是直接返回：调用方（看板构建、
+  /// 评论流、写路径、手动同步、重试定时器）都要在 flush 之后读队列判断「还剩
+  /// 几条」，提前返回会让它们读到正在被消费的那批，误判成离线；两趟并行重放
+  /// 同一条 POST，还会把一张卡建成两张。
+  Future<FlushResult> flush() {
+    final inflight = _inflight;
+    if (inflight != null) return inflight;
+    final task = _runFlush();
+    _inflight = task;
+    unawaited(task.whenComplete(() {
+      if (identical(_inflight, task)) _inflight = null;
+    }));
+    return task;
+  }
+
+  Future<FlushResult> _runFlush() async {
     final store = _store;
     final client = _client;
-    if (store == null || client == null) return;
+    if (store == null || client == null) return const FlushResult.nothing();
+
     final ops = await store.readQueue();
     if (ops.isEmpty) {
-      if (state.pending != 0) state = state.copyWith(pending: 0);
-      return;
+      if (mounted && state.pending != 0) state = state.copyWith(pending: 0);
+      return const FlushResult.nothing();
     }
-    _flushing = true;
     if (mounted) state = state.copyWith(flushing: true);
 
-    var done = 0;
+    var pushed = 0;
+    var failed = 0;
     var offline = false;
-    // 只有「服务器是权威」的操作才需要回头重读：新建（POST）的本地临时 id
-    // 会换成服务端真 id，不重读界面就一直挂着一个负数 id。改和删是本地先写、
-    // 服务端照着写，推完手里那份就是最新的，再整板拉一次纯属白付一趟网络。
-    var created = false;
+    var newBoard = false;
+    final created = <int, int>{};
     for (final op in ops) {
-      if (op.method == 'POST') created = true;
       try {
-        await client.replay(op);
-        done++;
+        final response = await client.replay(op);
+        pushed++;
+        // 新建类操作：把服务端给的真 id 记下来，交给看板状态就地换掉。
+        final localId = op.localId;
+        if (localId != null && localId < 0) {
+          final id = _createdId(response);
+          if (id != null) created[localId] = id;
+        }
+        if (op.method == 'POST' && op.path == '/boards') newBoard = true;
       } on DeckOfflineException {
         offline = true;
         break;
@@ -181,17 +236,18 @@ class SyncController extends StateNotifier<SyncState> {
         break;
       } on DeckException catch (e) {
         // 服务器明确拒绝（版本冲突、卡片已被删……）：这条原地重放不会成功，
-        // 所以从现在起只留在「未能同步」列表里，由用户决定重推还是丢弃。
-        done++;
+        // 所以移出队列、记进「未能同步」列表，由用户决定重推还是丢弃。
+        failed++;
         DeckLog.instance
             .warn('sync', 'replay ${op.method} ${op.path} → ${e.message}');
         await _ref.read(conflictsProvider.notifier).record(op, e.message);
       }
     }
+    final done = pushed + failed;
 
     DeckLog.instance.info(
       'sync',
-      'replay ${ops.length} op(s) → $done ok · '
+      'replay ${ops.length} op(s) → $pushed ok · $failed rejected · '
       '${ops.length - done} kept${offline ? ' · offline' : ''}',
     );
 
@@ -202,8 +258,14 @@ class SyncController extends StateNotifier<SyncState> {
       await store.writeQueue(remaining);
     }
 
-    _flushing = false;
-    if (!mounted) return;
+    if (!mounted) {
+      return FlushResult(
+        pushed: pushed,
+        failed: failed,
+        remaining: remaining.length,
+        created: created,
+      );
+    }
     state = state.copyWith(
       flushing: false,
       pending: remaining.length,
@@ -216,10 +278,42 @@ class SyncController extends StateNotifier<SyncState> {
     } else if (offline) {
       _scheduleRetry();
     }
-    if (done > 0 && created) {
-      _ref.invalidate(boardsProvider);
-      _ref.invalidate(boardRemoteProvider);
+
+    // 新建的东西换到了真 id：就地换进当前看板，不重建、不重拉。
+    if (created.isNotEmpty) {
+      _ref.read(boardRemoteProvider.notifier).resolveLocalIds(created);
     }
+    // 只有「新建看板」会多出一整块板，清单得重拉一次；新建列/卡不需要。
+    if (newBoard) {
+      _ref.invalidate(boardsProvider);
+    }
+    return FlushResult(
+      pushed: pushed,
+      failed: failed,
+      remaining: remaining.length,
+      created: created,
+    );
+  }
+
+  /// 从 POST 响应里取新建对象的 id。
+  ///
+  /// Deck 的 POST 都回整份对象（带 id）；OCS 路由包了一层 `ocs.data`，
+  /// 老接口有的再包一层 `data`，这里一并剥掉。
+  static int? _createdId(dynamic response) {
+    var data = response;
+    if (data is Map && data['ocs'] is Map) {
+      final ocs = data['ocs'] as Map;
+      data = ocs['data'] ?? ocs;
+    }
+    if (data is Map) {
+      var item = data;
+      if (item['id'] == null && item['data'] is Map) {
+        item = item['data'] as Map;
+      }
+      final id = item['id'];
+      if (id is num && id > 0) return id.toInt();
+    }
+    return null;
   }
 
   /// 手动强制同步：先补发离线写操作，再把看板清单和当前看板整份从服务器拉一遍。

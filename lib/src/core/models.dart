@@ -190,6 +190,7 @@ class DeckCard {
   }
 
   DeckCard copyWith({
+    int? id,
     int? stackId,
     String? title,
     String? description,
@@ -207,7 +208,7 @@ class DeckCard {
     int? attachmentCount,
   }) {
     return DeckCard(
-      id: id,
+      id: id ?? this.id,
       stackId: stackId ?? this.stackId,
       title: title ?? this.title,
       description: description ?? this.description,
@@ -326,13 +327,14 @@ class DeckStack {
   }
 
   DeckStack copyWith({
+    int? id,
     String? title,
     int? order,
     bool? archived,
     List<DeckCard>? cards,
   }) =>
       DeckStack(
-        id: id,
+        id: id ?? this.id,
         title: title ?? this.title,
         boardId: boardId,
         order: order ?? this.order,

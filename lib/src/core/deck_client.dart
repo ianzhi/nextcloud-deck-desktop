@@ -496,16 +496,19 @@ abstract class DeckClientBase {
   ///
   /// 409 直接抛 [DeckConflictException]：说明这条操作基于的版本已经过期，
   /// 继续重试也没意义，交给上层提示用户。
-  Future<void> replay(PendingOp op) async {
+  ///
+  /// POST 的响应原样返回：新建卡片/列/看板之后，上层要拿服务端给的真 id
+  /// 把本地那个临时负数 id 换掉，否则队列里后续对它的改动都会打空。
+  Future<dynamic> replay(PendingOp op) async {
     switch (op.method) {
       case 'POST':
-        await _post(op.path, body: op.body, ocs: op.ocs);
+        return _post(op.path, body: op.body, ocs: op.ocs);
       case 'PUT':
-        await _put(op.path, body: op.body, ocs: op.ocs, legacy: op.legacy);
+        return _put(op.path, body: op.body, ocs: op.ocs, legacy: op.legacy);
       case 'DELETE':
-        await _delete(op.path, ocs: op.ocs);
+        return _delete(op.path, ocs: op.ocs);
       default:
-        await _get(op.path, ocs: op.ocs);
+        return _get(op.path, ocs: op.ocs);
     }
   }
 

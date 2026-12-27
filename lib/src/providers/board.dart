@@ -17,8 +17,6 @@ import 'package:flutter_nc_deck/src/providers/providers.dart';
 final selectedBoardIdProvider = StateProvider<int?>((ref) => null);
 
 /// 真正要展示的看板 id：显式选中的优先，否则回落到当前账号记住的那块。
-
-/// 真正要展示的看板 id：显式选中的优先，否则回落到当前账号记住的那块。
 final currentBoardIdProvider = Provider<int?>(
   (ref) =>
       ref.watch(selectedBoardIdProvider) ??
@@ -65,21 +63,14 @@ final boardsProvider = StreamProvider<List<DeckBoard>>((ref) async* {
   }
 });
 
-/// 当前看板详情（带列与卡片）。同样是「缓存先出、网络后到」。
 /// 一块板的设置（`notify-due` / `calendar` / …）。
 ///
 /// 板详情里不一定带 `settings` 段，所以单独去 config 路由拿；拿不到就返回
 /// null，界面退回板详情里那份（老服务端可能整段没有）。离线读失败不当错误，
 /// 设置页没必要因为断网整片报红。
-
-/// 当前看板详情（带列与卡片）。同样是「缓存先出、网络后到」。
-/// 一块板的设置（`notify-due` / `calendar` / …）。
-///
-/// 板详情里不一定带 `settings` 段，所以单独去 config 路由拿；拿不到就返回
-/// null，界面退回板详情里那份（老服务端可能整段没有）。离线读失败不当错误，
-/// 设置页没必要因为断网整片报红。
+// 跟着板设置面板/看板页走：关掉就释放，下次打开重拉。
 final boardConfigProvider =
-    FutureProvider.family<DeckBoardSettings?, int>((ref, boardId) async {
+    FutureProvider.autoDispose.family<DeckBoardSettings?, int>((ref, boardId) async {
   final client = ref.watch(deckClientProvider);
   if (client == null) return null;
   try {
@@ -154,11 +145,12 @@ class BoardNotifier extends AsyncNotifier<DeckBoard?> {
     }
 
     // 有没发出去的本地改动时，先把它们推上去再拉，否则服务器那份会盖掉本地。
+    // 用 flush 回来的结果判断还剩几条，别回头再读一遍队列：那一次读很可能
+    // 落在另一趟重放的中间，读到「还没消费完」的假象。
     final queued = await store?.readQueue() ?? const <PendingOp>[];
     if (queued.isNotEmpty) {
-      await sync.flush();
-      final left = await store?.readQueue() ?? const <PendingOp>[];
-      if (left.isNotEmpty) {
+      final flushed = await sync.flush();
+      if (flushed.leftover) {
         sync.markOffline();
         if (cached != null) return cached.board;
       }
@@ -192,8 +184,54 @@ class BoardNotifier extends AsyncNotifier<DeckBoard?> {
   /// 本地写入后的即时状态：界面保持原样，只换数据。
   void applyLocal(DeckBoard next) => state = AsyncData(next);
 
-  /// 服务器给了权威结果（建卡换到真 id、手动同步、板级设置保存完）时覆盖。
+  /// 服务器给了权威结果（手动同步、板级设置保存完）时覆盖。
   void adopt(DeckBoard next) => state = AsyncData(next);
+
+  /// 排队里的新建换到了服务端真 id：就地换掉。
+  ///
+  /// 以前这里是「整板 invalidate」：新建一张卡付 POST + 整板 GET + 清单 GET
+  /// 三次请求，界面还整页重建一遍。真答案只是一个 id，换掉就完了。
+  /// 新建列时，本列的卡也要跟着指向真列 id。
+  void resolveLocalIds(Map<int, int> map) {
+    if (map.isEmpty) return;
+    final current = state.valueOrNull;
+    if (current == null) return;
+
+    var changed = false;
+    final stacks = <DeckStack>[];
+    for (final stack in current.stacks) {
+      final realStackId = map[stack.id];
+      var cardsChanged = false;
+      final cards = <DeckCard>[];
+      for (final card in stack.cards) {
+        final realCardId = map[card.id];
+        if (realCardId == null) {
+          cards.add(card);
+          continue;
+        }
+        cardsChanged = true;
+        cards.add(card.copyWith(
+          id: realCardId,
+          stackId: realStackId ?? card.stackId,
+        ));
+      }
+      if (realStackId == null && !cardsChanged) {
+        stacks.add(stack);
+        continue;
+      }
+      changed = true;
+      stacks.add(stack.copyWith(
+        id: realStackId ?? stack.id,
+        cards: cards,
+      ));
+    }
+    if (!changed) return;
+
+    final next = current.copyWith(stacks: stacks);
+    state = AsyncData(next);
+    // 缓存里也不能留负数 id：下次冷启动会拿它显示，点进去就是 404。
+    unawaited(ref.read(localStoreProvider)?.writeBoard(next) ?? Future.value());
+  }
 }
 
 final boardRemoteProvider =
@@ -239,10 +277,11 @@ Future<List<DeckComment>> _pendingComments(
 }
 
 /// 某张卡片的评论：本地缓存 + 未同步的本地评论先出，再拉服务器。
-
-/// 某张卡片的评论：本地缓存 + 未同步的本地评论先出，再拉服务器。
+///
+/// autoDispose：评论是随卡片详情打开才需要的，关掉就释放。以前一张卡一条
+/// 永活流，翻过的卡越多，内存里挂着的实例越多。
 final commentsProvider =
-    StreamProvider.family<List<DeckComment>, int>((ref, cardId) async* {
+    StreamProvider.autoDispose.family<List<DeckComment>, int>((ref, cardId) async* {
   final client = ref.watch(deckClientProvider);
   final store = ref.watch(localStoreProvider);
   final sync = ref.read(syncControllerProvider.notifier);
@@ -277,15 +316,11 @@ final commentsProvider =
   }
 });
 
-/// Deck 活动流（只读，来自 Nextcloud 活动应用）。离线时只能报错，本地不存。
 /// 一块板里已归档的列。板详情的 `stacks` 不带它们，得单独拉一次。
 /// 只在展开「已归档列」时才读，不占首屏。
-
-/// Deck 活动流（只读，来自 Nextcloud 活动应用）。离线时只能报错，本地不存。
-/// 一块板里已归档的列。板详情的 `stacks` 不带它们，得单独拉一次。
-/// 只在展开「已归档列」时才读，不占首屏。
+// 面板关掉就释放，下次展开重拉（本来也是「不占首屏」的一次请求）。
 final archivedStacksProvider =
-    FutureProvider.family<List<DeckStack>, int>((ref, boardId) async {
+    FutureProvider.autoDispose.family<List<DeckStack>, int>((ref, boardId) async {
   final client = ref.watch(deckClientProvider);
   if (client == null) return const [];
   final sync = ref.read(syncControllerProvider.notifier);
@@ -301,32 +336,36 @@ final archivedStacksProvider =
 });
 
 /// 附件区是否显示已删除（软删）的附件。按卡片分开记，切换卡片不串。
-
-/// 附件区是否显示已删除（软删）的附件。按卡片分开记，切换卡片不串。
 final attachmentShowDeletedProvider =
-    StateProvider.family<bool, int>((ref, cardId) => false);
+    StateProvider.autoDispose.family<bool, int>((ref, cardId) => false);
 
 /// 卡片附件：直接读服务器，不做本地缓存（附件的真相在服务器上）。
-
-/// 卡片附件：直接读服务器，不做本地缓存（附件的真相在服务器上）。
+// autoDispose：一张卡一份，卡片详情关掉就释放。以前是永活 family，
+// 浏览过的每张卡都会在内存里留一条实例。
 final attachmentsProvider =
-    FutureProvider.family<List<DeckAttachment>, int>((ref, cardId) async {
+    FutureProvider.autoDispose.family<List<DeckAttachment>, int>((ref, cardId) async {
   final client = ref.watch(deckClientProvider);
   if (client == null) return const [];
-  final board = ref.read(boardProvider).valueOrNull;
-  var stackId = 0;
-  if (board != null) {
+  // watch + select：只关心「这张卡在哪块板的哪一列」。看板还在加载时先别问
+  // 服务器（以前拿 boardId=0 发出去，回来是空的、而且 read 不会随看板到达重算），
+  // 等它到了这里会自己重算；卡片换列也才会重拉。
+  final where = ref.watch(boardProvider.select((value) {
+    final board = value.valueOrNull;
+    if (board == null) return (0, 0);
     for (final stack in board.stacks) {
-      if (stack.cards.any((c) => c.id == cardId)) {
-        stackId = stack.id;
-        break;
+      if (stack.cards.any((card) => card.id == cardId)) {
+        return (board.id, stack.id);
       }
     }
-  }
+    return (board.id, 0);
+  }));
+  final boardId = where.$1;
+  if (boardId == 0) return const [];
+  final stackId = where.$2;
   try {
     final items = await client.fetchAttachments(
       cardId,
-      boardId: board?.id ?? 0,
+      boardId: boardId,
       stackId: stackId,
     );
     ref.read(syncControllerProvider.notifier).markOnline();
@@ -343,11 +382,8 @@ final attachmentsProvider =
 
 /// 看板成员（只读，服务器为准）。离线时退回空列表：负责人只能改在线，
 /// 显示上宁可少一行，也不要拿过期名单去指派。
-
-/// 看板成员（只读，服务器为准）。离线时退回空列表：负责人只能改在线，
-/// 显示上宁可少一行，也不要拿过期名单去指派。
 final boardParticipantsProvider =
-    FutureProvider.family<List<DeckBoardParticipant>, int>(
+    FutureProvider.autoDispose.family<List<DeckBoardParticipant>, int>(
         (ref, boardId) async {
   final client = ref.watch(deckClientProvider);
   if (client == null) return const [];
@@ -382,5 +418,3 @@ final activityProvider =
     rethrow;
   }
 });
-
-/// 账号层面的操作：添加、切换、删除、补显示名。
