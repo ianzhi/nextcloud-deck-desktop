@@ -20,10 +20,6 @@ final cardFiltersProvider =
 
 /// 负责人 uid → 显示名。只在用户点开负责人选择时填一次，
 /// 免得筛选条为了显示名字常驻一个成员请求。
-
-/// 负责人 uid → 显示名。只在用户点开负责人选择时填一次，
-/// 免得筛选条为了显示名字常驻一个成员请求。
 final personNamesProvider =
     StateProvider<Map<String, String>>((ref) => const {});
 
-/// 当前打开的看板。null 时回落到账号记忆的 lastBoardId。

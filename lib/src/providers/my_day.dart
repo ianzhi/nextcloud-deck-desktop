@@ -61,11 +61,6 @@ final myDayBoardsProvider = FutureProvider<List<DeckBoard>>((ref) async {
 ///
 /// 角标要是也走 [myDayBoardsProvider]，冷启动就得为它把每块看板拉一遍；
 /// 缓存本来就是上次同步的结果，拿来当个提示绰绰有余，进页面再拉新的。
-
-/// 侧栏角标：只读本地缓存算"今天要处理几条"。
-///
-/// 角标要是也走 [myDayBoardsProvider]，冷启动就得为它把每块看板拉一遍；
-/// 缓存本来就是上次同步的结果，拿来当个提示绰绰有余，进页面再拉新的。
 final myDayBadgeProvider = FutureProvider<int>((ref) async {
   final store = ref.watch(localStoreProvider);
   final account = ref.watch(activeAccountProvider);
@@ -83,8 +78,6 @@ final myDayBadgeProvider = FutureProvider<int>((ref) async {
     now: DateTime.now(),
   ).todayCount;
 });
-
-/// 「我的一天」页面是否已经打开过。没打开过就不挂它，省掉启动时的跨看板拉取。
 
 /// 「我的一天」的分组结果。日期从 [now] 算，避免跨零点后分组不刷新。
 final myDayProvider = FutureProvider<MyDay>((ref) async {

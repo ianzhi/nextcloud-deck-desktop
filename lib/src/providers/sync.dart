@@ -9,4 +9,3 @@ import 'package:flutter_nc_deck/src/state/sync_controller.dart';
 final syncControllerProvider = StateNotifierProvider<SyncController, SyncState>(
     (ref) => SyncController(ref));
 
-/// 全局横幅提示（连接失败、冲突等）。
