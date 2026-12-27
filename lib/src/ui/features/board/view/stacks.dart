@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Ian Zhi
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-part of '../board_view.dart';
+part of 'board_view.dart';
 
 /// 横向的列区域。
 ///

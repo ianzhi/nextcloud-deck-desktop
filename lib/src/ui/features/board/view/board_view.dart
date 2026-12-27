@@ -28,9 +28,9 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-part 'board_view_parts/stacks.dart';
-part 'board_view_parts/cards.dart';
-part 'board_view_parts/chrome.dart';
+part 'stacks.dart';
+part 'cards.dart';
+part 'chrome.dart';
 
 /// 看板主体：一列列 Stack，列里是卡片。
 class BoardView extends ConsumerWidget {

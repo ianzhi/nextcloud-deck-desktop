@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Ian Zhi
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-part of '../board_view.dart';
+part of 'board_view.dart';
 
 /// 顶部同步状态条：离线、待同步条数、上次同步时间。
 ///

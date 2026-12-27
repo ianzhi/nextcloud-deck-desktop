@@ -7,7 +7,7 @@ import 'package:flutter_nc_deck/src/providers/providers.dart';
 import 'package:flutter_nc_deck/src/ui/design/theme.dart';
 import 'package:flutter_nc_deck/src/ui/design/tokens.dart';
 import 'package:flutter_nc_deck/src/ui/features/board/board_settings.dart';
-import 'package:flutter_nc_deck/src/ui/pages/board_view.dart' show showArchivedCards;
+import 'package:flutter_nc_deck/src/ui/features/board/view/board_view.dart' show showArchivedCards;
 import 'package:flutter_nc_deck/src/ui/widgets/dialogs.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';

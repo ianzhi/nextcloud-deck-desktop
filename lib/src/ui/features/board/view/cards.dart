@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Ian Zhi
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-part of '../board_view.dart';
+part of 'board_view.dart';
 
 /// 拖卡片时跟手的那层薄虚影：只要标题和色条，不接手势、不订阅 provider。
 class _CardGhost extends StatelessWidget {

@@ -6,7 +6,7 @@ import 'package:flutter_nc_deck/src/core/config.dart';
 import 'package:flutter_nc_deck/src/core/local_store.dart';
 import 'package:flutter_nc_deck/src/core/models.dart';
 import 'package:flutter_nc_deck/src/providers/providers.dart';
-import 'package:flutter_nc_deck/src/ui/pages/board_view.dart';
+import 'package:flutter_nc_deck/src/ui/features/board/view/board_view.dart';
 import 'package:flutter_nc_deck/src/ui/widgets/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';

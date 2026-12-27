@@ -19,9 +19,9 @@ import 'package:flutter_nc_deck/src/ui/features/notifications/in_app_toast.dart'
 import 'package:flutter_nc_deck/src/ui/features/search/search_sheet.dart';
 import 'package:flutter_nc_deck/src/ui/features/sync/conflict_dialog.dart';
 import 'package:flutter_nc_deck/src/ui/pages/board_trash_view.dart';
-import 'package:flutter_nc_deck/src/ui/pages/board_view.dart';
+import 'package:flutter_nc_deck/src/ui/features/board/view/board_view.dart';
 import 'package:flutter_nc_deck/src/ui/pages/login_view.dart';
-import 'package:flutter_nc_deck/src/ui/pages/logs_page.dart';
+import 'package:flutter_nc_deck/src/ui/features/account/logs_page.dart';
 import 'package:flutter_nc_deck/src/ui/pages/me_view.dart';
 import 'package:flutter_nc_deck/src/ui/pages/my_day_view.dart';
 import 'package:flutter_nc_deck/src/ui/pages/notifications_view.dart';
