@@ -13,7 +13,7 @@ mixin ActionsBase {
       _ref.read(panelErrorProvider.notifier).state = message;
 
   void _refresh() {
-    _ref.invalidate(boardProvider);
+    _ref.invalidate(boardRemoteProvider);
     _ref.invalidate(boardsProvider);
   }
 
@@ -25,6 +25,12 @@ mixin ActionsBase {
   }
 
   /// 本地应用 + 排队 + 立刻尝试推送。
+  ///
+  /// 顺序是有讲究的：内存（乐观）→ 磁盘（本地副本）→ 队列（离线也不丢）→
+  /// 推送。以前这里在写盘之后还要 `_refresh()`（invalidate 整条看板流），
+  /// 于是改一张卡要连带「界面退回 loading、整板重读磁盘、再发一次整板 GET」。
+  /// 现在把结果直接塞回状态；只有真正需要服务器权威结果的操作（建卡换真 id、
+  /// 板级设置）才重拉，见 SyncController 与 _remote。
   Future<bool> _apply({
     required DeckBoard board,
     required DeckBoard Function(DeckBoard board) mutate,
@@ -36,11 +42,13 @@ mixin ActionsBase {
       return false;
     }
 
-    await store.writeBoard(mutate(board));
+    final next = mutate(board);
+    _publish(next);
+    await store.writeBoard(next);
+
     final pending = await store.enqueue(op);
     final sync = _ref.read(syncControllerProvider.notifier);
     await sync.setPending(pending);
-    _refresh();
 
     if (!_ref.read(syncControllerProvider).offline) {
       await sync.flush();
@@ -49,6 +57,17 @@ mixin ActionsBase {
       _banner(DeckStrings.current.errorSavedLocally);
     }
     return true;
+  }
+
+  /// 把改好的整板推给界面。
+  ///
+  /// 只在看板状态已经在内存里（打开着、已拉到）时才接；还在 loading 时不插手，
+  /// 让它拉完自然覆盖——否则会和那次拉取抢同一个 state。
+  void _publish(DeckBoard next) {
+    final current = _ref.read(boardRemoteProvider);
+    if (current.hasValue) {
+      _ref.read(boardRemoteProvider.notifier).applyLocal(next);
+    }
   }
 
   /// 看板级操作：必须联网，失败直接报错。

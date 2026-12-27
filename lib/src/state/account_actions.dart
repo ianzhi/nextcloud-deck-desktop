@@ -54,7 +54,7 @@ class AccountActions {
 
   /// 从 Login Flow 的结果直接建账号。
   Future<DeckAccount> addFromLogin(LoginFlowCredentials creds) => addAccount(
-        baseUrl: DeckClient.normalizeBaseUrl(creds.serverUrl),
+        baseUrl: DeckClientBase.normalizeBaseUrl(creds.serverUrl),
         username: creds.loginName,
         appPassword: creds.appPassword,
       );
@@ -318,6 +318,6 @@ class AccountActions {
   void _resetBoardSelection() {
     _ref.read(selectedBoardIdProvider.notifier).state = null;
     _ref.invalidate(boardsProvider);
-    _ref.invalidate(boardProvider);
+    _ref.invalidate(boardRemoteProvider);
   }
 }

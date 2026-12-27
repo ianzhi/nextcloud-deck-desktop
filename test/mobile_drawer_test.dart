@@ -10,6 +10,7 @@ import 'package:flutter_nc_deck/src/ui/widgets/mobile_title_bar.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'support/board_override.dart';
 
 const _account = DeckAccount(
   id: 'https://a.example.com|bob',
@@ -35,7 +36,7 @@ void main() {
         ),
       ),
       currentBoardIdProvider.overrideWith((ref) => 7),
-      boardProvider.overrideWith((ref) => Stream.value(_board)),
+      boardOverride(_board),
       boardsProvider.overrideWith((ref) => Stream.value(const [_board])),
     ]);
     addTearDown(c.dispose);

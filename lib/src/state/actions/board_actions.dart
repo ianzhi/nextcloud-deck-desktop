@@ -194,7 +194,7 @@ mixin BoardActions on ActionsBase {
       await _ref.read(accountActionsProvider).rememberBoard(account.id, null);
     }
     _ref.invalidate(boardsProvider);
-    _ref.invalidate(boardProvider);
+    _ref.invalidate(boardRemoteProvider);
     return true;
   }
 
@@ -225,7 +225,7 @@ mixin BoardActions on ActionsBase {
       _ref.read(syncControllerProvider.notifier).markOnline();
       _ref.invalidate(boardConfigProvider(board.id));
       // 顺带把板详情里的那份也刷新：日历/提醒会跟着语言之外的地方显示。
-      _ref.invalidate(boardProvider);
+      _ref.invalidate(boardRemoteProvider);
       return true;
     } on DeckException catch (e) {
       _banner(e.message);

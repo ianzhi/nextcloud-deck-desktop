@@ -218,7 +218,7 @@ class SyncController extends StateNotifier<SyncState> {
     }
     if (done > 0 && created) {
       _ref.invalidate(boardsProvider);
-      _ref.invalidate(boardProvider);
+      _ref.invalidate(boardRemoteProvider);
     }
   }
 
@@ -266,7 +266,7 @@ class SyncController extends StateNotifier<SyncState> {
         lastSyncedAt: DateTime.now(),
       );
       _ref.invalidate(boardsProvider);
-      _ref.invalidate(boardProvider);
+      _ref.invalidate(boardRemoteProvider);
     } on DeckOfflineException {
       if (!mounted) return;
       state = state.copyWith(syncing: false, offline: true);

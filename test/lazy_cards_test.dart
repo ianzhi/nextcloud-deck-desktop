@@ -11,6 +11,7 @@ import 'package:flutter_nc_deck/src/ui/widgets/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'support/board_override.dart';
 
 const _account = DeckAccount(
   id: 'https://offline.example|ianzhi',
@@ -79,9 +80,7 @@ void main() {
         ),
       ),
       localStoreProvider.overrideWithValue(store),
-      boardProvider.overrideWith((ref) async* {
-        yield board;
-      }),
+      boardOverride(board),
       currentBoardIdProvider.overrideWith((ref) => 7),
     ]);
     addTearDown(c.dispose);
@@ -112,9 +111,7 @@ void main() {
         ),
       ),
       localStoreProvider.overrideWithValue(store),
-      boardProvider.overrideWith((ref) async* {
-        yield board;
-      }),
+      boardOverride(board),
       currentBoardIdProvider.overrideWith((ref) => 7),
       // 卡片右下角要画负责人头像，这里不联网，直接给空成员表。
       boardParticipantsProvider(7).overrideWith((ref) async => const []),

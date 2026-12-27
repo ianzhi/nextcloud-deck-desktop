@@ -9,6 +9,7 @@ import 'package:flutter_nc_deck/src/ui/widgets/avatar.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'support/board_override.dart';
 
 /// 卡片右下角的负责人头像：一个人也显示，多人叠着排，超过 4 个收成「+N」。
 void main() {
@@ -55,7 +56,7 @@ void main() {
     addTearDown(tester.view.reset);
 
     final container = ProviderContainer(overrides: [
-      boardProvider.overrideWith((ref) => Stream.value(board)),
+      boardOverride(board),
       currentBoardIdProvider.overrideWith((ref) => 7),
       activeAccountProvider.overrideWith((ref) => account),
       boardParticipantsProvider(7).overrideWith((ref) async => participants),

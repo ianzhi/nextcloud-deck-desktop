@@ -53,7 +53,7 @@ Future<void> _openNotificationTarget(
 ) async {
   try {
     await ref.read(deckActionsProvider).selectBoard(target.boardId);
-    final board = await ref.read(boardProvider.future);
+    final board = await ref.read(boardRemoteProvider.future);
     DeckCard? card;
     for (final stack in board?.stacks ?? const <DeckStack>[]) {
       for (final c in stack.cards) {

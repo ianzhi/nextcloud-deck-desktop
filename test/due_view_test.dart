@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_nc_deck/src/state/card_filters.dart';
+import 'support/board_override.dart';
 
 /// 到期视图与筛选条：跨列按期限归组，筛选同时作用于两种视图。
 void main() {
@@ -73,7 +74,7 @@ void main() {
     addTearDown(tester.view.reset);
 
     final container = ProviderContainer(overrides: [
-      boardProvider.overrideWith((ref) => Stream.value(board)),
+      boardOverride(board),
       currentBoardIdProvider.overrideWith((ref) => 7),
       cardFiltersProvider.overrideWith((ref) => filters),
       boardViewModeProvider.overrideWith((ref) => BoardViewMode.due),

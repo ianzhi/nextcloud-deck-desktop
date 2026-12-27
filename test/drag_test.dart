@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_nc_deck/src/state/deck_actions.dart';
+import 'support/board_override.dart';
 
 /// 界面层的拖动：按住「待办」里的卡片 → 拖到右边「完成」列 → 松手，
 /// 看落点是不是 (完成列, 第 0 位)。
@@ -50,7 +51,7 @@ void main() {
 
     final calls = <String>[];
     final container = ProviderContainer(overrides: [
-      boardProvider.overrideWith((ref) => Stream.value(board)),
+      boardOverride(board),
       deckActionsProvider.overrideWith(
         (ref) => _RecordingActions(ref, calls),
       ),
@@ -97,7 +98,7 @@ void main() {
 
     final calls = <String>[];
     final container = ProviderContainer(overrides: [
-      boardProvider.overrideWith((ref) => Stream.value(board)),
+      boardOverride(board),
       deckActionsProvider.overrideWith(
         (ref) => _RecordingActions(ref, calls),
       ),
@@ -138,7 +139,7 @@ void main() {
 
     final calls = <String>[];
     final container = ProviderContainer(overrides: [
-      boardProvider.overrideWith((ref) => Stream.value(board)),
+      boardOverride(board),
       deckActionsProvider.overrideWith(
         (ref) => _RecordingActions(ref, calls),
       ),

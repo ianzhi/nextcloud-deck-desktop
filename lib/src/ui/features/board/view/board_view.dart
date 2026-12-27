@@ -107,7 +107,7 @@ class BoardView extends ConsumerWidget {
             dense: true,
             onTap: () {
               ref.read(panelErrorProvider.notifier).state = null;
-              ref.invalidate(boardProvider);
+              ref.invalidate(boardRemoteProvider);
             },
           ),
         ),

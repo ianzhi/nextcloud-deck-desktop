@@ -34,7 +34,7 @@ class _BoardSettingsDialog extends ConsumerWidget {
   /// 每次操作后重新拉一遍板详情：标签/权限的写接口都只回自己那一段，
   /// 与其在本地拼，不如让服务端说了算。
   Future<void> _afterChange(WidgetRef ref) async {
-    ref.invalidate(boardProvider);
+    ref.invalidate(boardRemoteProvider);
   }
 
   @override

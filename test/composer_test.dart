@@ -10,6 +10,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_nc_deck/src/state/deck_actions.dart';
+import 'support/board_override.dart';
 
 /// 「添加卡片」的输入框必须收得回去。
 ///
@@ -43,7 +44,7 @@ void main() {
     addTearDown(tester.view.reset);
 
     final container = ProviderContainer(overrides: [
-      boardProvider.overrideWith((ref) => Stream.value(board)),
+      boardOverride(board),
       deckActionsProvider.overrideWith((ref) => _SilentActions(ref)),
       currentBoardIdProvider.overrideWith((ref) => 7),
     ]);

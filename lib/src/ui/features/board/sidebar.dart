@@ -130,7 +130,7 @@ class _SidebarState extends ConsumerState<Sidebar> {
                               .read(syncControllerProvider.notifier)
                               .flush();
                           ref.invalidate(boardsProvider);
-                          ref.invalidate(boardProvider);
+                          ref.invalidate(boardRemoteProvider);
                         },
                       ),
                       IconBtn(

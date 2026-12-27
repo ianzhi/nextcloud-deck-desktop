@@ -26,7 +26,7 @@ Future<void> showCardSearch(BuildContext context, WidgetRef ref) async {
 
   final actions = ref.read(deckActionsProvider);
   await actions.selectBoard(hit.boardId);
-  final board = await ref.read(boardProvider.future);
+  final board = await ref.read(boardRemoteProvider.future);
   if (board == null || !context.mounted) return;
   DeckCard? card;
   for (final stack in board.stacks) {

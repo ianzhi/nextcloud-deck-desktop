@@ -26,8 +26,6 @@ final currentBoardIdProvider = Provider<int?>(
 );
 
 /// 看板清单：先出本地缓存（秒开、离线也能看），再出服务器结果。
-
-/// 看板清单：先出本地缓存（秒开、离线也能看），再出服务器结果。
 final boardsProvider = StreamProvider<List<DeckBoard>>((ref) async* {
   final client = ref.watch(deckClientProvider);
   final store = ref.watch(localStoreProvider);
@@ -99,13 +97,6 @@ final boardConfigProvider =
 /// 正好对应「打开登记、离开注销」；没被 watch 时什么都不做。
 /// 不放在 [boardProvider] 里面：那条流是懒启动的，`onDispose` 可能在 provider
 /// 已经销毁之后才被调用。
-
-/// 看板会话：谁在看这块板。
-///
-/// 界面（看板页）watch 它一下即可——provider 随当前看板重建、随页面销毁，
-/// 正好对应「打开登记、离开注销」；没被 watch 时什么都不做。
-/// 不放在 [boardProvider] 里面：那条流是懒启动的，`onDispose` 可能在 provider
-/// 已经销毁之后才被调用。
 final boardSessionProvider = Provider<void>((ref) {
   // widget 测试里不登记：这条请求是纯副作用的，进了测试就会留下一个
   // 跑不完的 dio 定时器，把「没有挂起定时器」的断言拱掉。
@@ -118,62 +109,111 @@ final boardSessionProvider = Provider<void>((ref) {
   ref.onDispose(() => unawaited(session.close()));
 });
 
-final boardProvider = StreamProvider<DeckBoard?>((ref) async* {
+/// 当前看板的磁盘缓存：只负责「首屏那一帧」。
+///
+/// 和 [boardRemoteProvider] 分开，是因为两者节奏差了一个数量级：读缓存是几
+/// 毫秒，拉网络是几百毫秒到几秒。合成一个必然有一边要等另一边，分开之后界面
+/// 可以先把缓存画出来，网络结果到了再无缝换上去。
+final cachedBoardProvider = FutureProvider<DeckBoard?>((ref) async {
   final boardId = ref.watch(currentBoardIdProvider);
-  final client = ref.watch(deckClientProvider);
   final store = ref.watch(localStoreProvider);
-  final sync = ref.read(syncControllerProvider.notifier);
-  if (client == null || boardId == null) {
-    yield null;
-    return;
-  }
+  if (boardId == null) return null;
+  final hit = await store?.readBoard(boardId);
+  return hit?.board;
+});
 
-  final cacheSpan = Perf.span('board.cache');
-  final cached = await store?.readBoard(boardId);
-  cacheSpan.end(note: cached == null ? 'miss' : 'hit');
-  if (cached != null) {
-    yield cached.board;
-  } else {
-    // 缓存里没有这块板：多半是刚被删掉，或者别的客户端删了它。
-    // 清单里已经没有这个 id 时，别再去服务器找，直接当作「没有当前看板」。
-    final list = await store?.readBoards();
-    if (list != null && list.boards.every((b) => b.id != boardId)) {
-      yield null;
-      return;
+/// 当前看板的权威状态：网络拉取 + 本地写入。
+///
+/// 以前这里是 StreamProvider（缓存 yield 一次、网络 yield 一次），换状态只能
+/// 靠 invalidate 重建整条流：改一张卡 → 界面瞬间回到 loading（列宽、滚动位置、
+/// 正在编辑的输入框全得重来）→ 磁盘整板重读 → 再打一次整板 GET。一次改动付
+/// 三份代价，而这份改动其实早就写进本地副本了。
+///
+/// 现在状态可以直接写：
+/// - [applyLocal]：本地改完立刻塞进来，界面只换数据、不重建、不闪；
+/// - [adopt]：拿到服务器权威结果（新建卡片、手动同步）时覆盖。
+class BoardNotifier extends AsyncNotifier<DeckBoard?> {
+  @override
+  Future<DeckBoard?> build() async {
+    final boardId = ref.watch(currentBoardIdProvider);
+    final client = ref.watch(deckClientProvider);
+    final store = ref.watch(localStoreProvider);
+    final sync = ref.read(syncControllerProvider.notifier);
+    if (client == null || boardId == null) return null;
+
+    final cacheSpan = Perf.span('board.cache');
+    final cached = await store?.readBoard(boardId);
+    cacheSpan.end(note: cached == null ? 'miss' : 'hit');
+    if (cached == null) {
+      // 缓存里没有这块板：多半是刚被删掉，或者别的客户端删了它。
+      // 清单里已经没有这个 id 时，别再去服务器找，直接当作「没有当前看板」。
+      final list = await store?.readBoards();
+      if (list != null && list.boards.every((b) => b.id != boardId)) {
+        return null;
+      }
     }
-  }
 
-  // 有没发出去的本地改动时，先把它们推上去再拉，否则服务器那份会盖掉本地。
-  final queued = await store?.readQueue() ?? const <PendingOp>[];
-  if (queued.isNotEmpty) {
-    await sync.flush();
-    final left = await store?.readQueue() ?? const <PendingOp>[];
-    if (left.isNotEmpty) {
+    // 有没发出去的本地改动时，先把它们推上去再拉，否则服务器那份会盖掉本地。
+    final queued = await store?.readQueue() ?? const <PendingOp>[];
+    if (queued.isNotEmpty) {
+      await sync.flush();
+      final left = await store?.readQueue() ?? const <PendingOp>[];
+      if (left.isNotEmpty) {
+        sync.markOffline();
+        if (cached != null) return cached.board;
+      }
+    }
+
+    final fetchSpan = Perf.span('board.fetch');
+    try {
+      final fresh = await client.fetchBoard(boardId, cached: cached?.board);
+      await store?.writeBoard(fresh);
+      sync.markOnline();
+      fetchSpan.end(
+          note: '${fresh.activeStacks.length} 列 / '
+              '${fresh.activeStacks.fold<int>(0, (n, s) => n + s.cards.length)} 卡');
+      return fresh;
+    } on DeckNotModified {
+      // 304：手里那份缓存就是最新的。
+      sync.markOnline();
+      return cached?.board;
+    } on DeckOfflineException {
       sync.markOffline();
-      if (cached != null) return;
+      if (cached == null) rethrow;
+      return cached.board;
+    } on DeckException catch (e) {
+      if (!e.isServerUnavailable) rethrow;
+      sync.markServerDown(e.statusCode!);
+      if (cached == null) rethrow;
+      return cached.board;
     }
   }
 
-  final fetchSpan = Perf.span('board.fetch');
-  try {
-    final fresh = await client.fetchBoard(boardId, cached: cached?.board);
-    await store?.writeBoard(fresh);
-    sync.markOnline();
-    fetchSpan.end(
-        note: '${fresh.activeStacks.length} 列 / '
-            '${fresh.activeStacks.fold<int>(0, (n, s) => n + s.cards.length)} 卡');
-    yield fresh;
-  } on DeckNotModified {
-    // 304：刚 yield 的缓存就是最新的。
-    sync.markOnline();
-  } on DeckOfflineException {
-    sync.markOffline();
-    if (cached == null) rethrow;
-  } on DeckException catch (e) {
-    if (!e.isServerUnavailable) rethrow;
-    sync.markServerDown(e.statusCode!);
-    if (cached == null) rethrow;
-  }
+  /// 本地写入后的即时状态：界面保持原样，只换数据。
+  void applyLocal(DeckBoard next) => state = AsyncData(next);
+
+  /// 服务器给了权威结果（建卡换到真 id、手动同步、板级设置保存完）时覆盖。
+  void adopt(DeckBoard next) => state = AsyncData(next);
+}
+
+final boardRemoteProvider =
+    AsyncNotifierProvider<BoardNotifier, DeckBoard?>(BoardNotifier.new);
+
+/// 界面与动作层真正读的那个：网络/写入优先，没有就用磁盘缓存垫着。
+///
+/// 名字仍然是 boardProvider，调用方不用改——它现在是「合并视图」，不再是数据
+/// 源本身。要重拉请 invalidate [boardRemoteProvider]。
+final boardProvider = Provider<AsyncValue<DeckBoard?>>((ref) {
+  final remote = ref.watch(boardRemoteProvider);
+  final cached = ref.watch(cachedBoardProvider);
+  if (remote.hasValue) return remote;
+  // 只有「缓存里真有这块板」才拿来垫：缓存返回 null 的意思是「本地没有」，
+  // 那不是数据，是没数据——直接当 AsyncData(null) 会让界面在拉取完成前
+  // 先闪一帧「没有看板」的空态。
+  final cachedBoard = cached.valueOrNull;
+  if (cachedBoard != null) return AsyncData<DeckBoard?>(cachedBoard);
+  if (remote.hasError) return remote;
+  return const AsyncLoading<DeckBoard?>();
 });
 
 /// 排队里还没推上去的本地评论（离线写的），按卡片过滤出来。

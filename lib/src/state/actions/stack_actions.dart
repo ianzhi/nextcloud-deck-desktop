@@ -162,7 +162,7 @@ mixin StackActions on ActionsBase {
     }
     _ref.read(syncControllerProvider.notifier).markOnline();
     _ref.invalidate(archivedStacksProvider(board.id));
-    _ref.invalidate(boardProvider);
+    _ref.invalidate(boardRemoteProvider);
     _ref.invalidate(boardsProvider);
     return true;
   }

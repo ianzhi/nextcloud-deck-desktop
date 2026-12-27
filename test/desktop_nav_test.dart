@@ -11,6 +11,7 @@ import 'package:flutter_nc_deck/src/ui/features/board/view/board_view.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'support/board_override.dart';
 
 const _account = DeckAccount(
   id: 'https://a.example.com|bob',
@@ -59,7 +60,7 @@ Future<ProviderContainer> _container({
   final c = ProviderContainer(overrides: [
     settingsProvider.overrideWith((ref) async => settings ?? _settings()),
     boardsProvider.overrideWith((ref) => Stream.value([_board])),
-    boardProvider.overrideWith((ref) => Stream.value(_board)),
+    boardOverride(_board),
     selectedBoardIdProvider.overrideWith((ref) => 7),
   ]);
   addTearDown(c.dispose);

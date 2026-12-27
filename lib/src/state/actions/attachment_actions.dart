@@ -116,7 +116,7 @@ mixin AttachmentActions on ActionsBase {
       );
     }
     _ref.invalidate(attachmentsProvider(card.id));
-    _ref.invalidate(boardProvider);
+    _ref.invalidate(boardRemoteProvider);
     _ref.invalidate(boardsProvider);
     return true;
   }
@@ -150,7 +150,7 @@ mixin AttachmentActions on ActionsBase {
     }
     _ref.read(syncControllerProvider.notifier).markOnline();
     _ref.invalidate(attachmentsProvider(card.id));
-    _ref.invalidate(boardProvider);
+    _ref.invalidate(boardRemoteProvider);
     return true;
   }
 }

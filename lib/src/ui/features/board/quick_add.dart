@@ -13,7 +13,7 @@ import 'package:material_ui/material_ui.dart';
 /// 落到当前看板的第一列（Deck 自己不提供"收件箱"概念），
 /// 提交后顺手把窗口切到那块看板，免得用户找不到刚建的东西。
 Future<void> showQuickAddCard(BuildContext context, WidgetRef ref) async {
-  final board = await ref.read(boardProvider.future);
+  final board = await ref.read(boardRemoteProvider.future);
   if (!context.mounted) return;
   if (board == null) return;
   final stacks = board.activeStacks;

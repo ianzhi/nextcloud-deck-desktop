@@ -10,6 +10,7 @@ import 'package:flutter_nc_deck/src/ui/widgets/mobile_title_bar.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'support/board_override.dart';
 
 /// 窄屏（手机）上的布局契约：列宽跟着屏宽走、卡片详情整页打开。
 void main() {
@@ -34,7 +35,7 @@ void main() {
 
   ProviderContainer container() {
     final c = ProviderContainer(overrides: [
-      boardProvider.overrideWith((ref) => Stream.value(board)),
+      boardOverride(board),
       currentBoardIdProvider.overrideWith((ref) => 7),
     ]);
     addTearDown(c.dispose);
@@ -54,6 +55,8 @@ void main() {
         ),
       ),
     );
+    // 第一帧是 loading（看板状态是异步的），第二帧才是数据那帧。
+    await tester.pump();
     await tester.pump();
   }
 

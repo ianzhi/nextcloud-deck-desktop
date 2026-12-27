@@ -219,7 +219,7 @@ class ShellController {
     _container.read(panelErrorProvider.notifier).state = null;
     await _container.read(syncControllerProvider.notifier).flush();
     _container.invalidate(boardsProvider);
-    _container.invalidate(boardProvider);
+    _container.invalidate(boardRemoteProvider);
     await updateTooltip();
   }
 
