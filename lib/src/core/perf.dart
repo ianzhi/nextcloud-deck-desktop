@@ -193,6 +193,48 @@ class PerfSpan {
   }
 }
 
+/// 一帧里某些 widget 的 build 耗时累计。
+///
+/// [PerfFrames] 只能告诉你「这一帧 build 花了 134ms」，分不出是列壳、卡片、
+/// 还是某个容器。这个探针按名字累加，帧后一行写清楚各层各占多少——只在
+/// 非 release 构建开着，生产包连 Stopwatch 都不建。
+class PerfBuild {
+  PerfBuild._();
+
+  static final Map<String, int> _us = {};
+  static int _frames = 0;
+  static bool _scheduled = false;
+
+  /// 把一次 build 记进 [name] 名下；关掉时直接执行，不留开销。
+  static T measure<T>(String name, T Function() body) {
+    if (!Perf.enabled) return body();
+    final sw = Stopwatch()..start();
+    try {
+      return body();
+    } finally {
+      sw.stop();
+      add(name, sw.elapsedMicroseconds);
+    }
+  }
+
+  static void add(String name, int micros) {
+    if (!Perf.enabled) return;
+    _us[name] = (_us[name] ?? 0) + micros;
+    _frames++;
+    if (_scheduled) return;
+    _scheduled = true;
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      final parts = _us.entries
+          .map((e) => '${e.key} ${(e.value / 1000).round()}ms')
+          .join(' · ');
+      Perf.write('build 分项 $_frames 次 · $parts');
+      _us.clear();
+      _frames = 0;
+      _scheduled = false;
+    });
+  }
+}
+
 /// 帧耗时统计：每秒汇总一次，只在「有超过 32ms 的帧」时才写一行。
 ///
 /// build 慢是 Dart 侧的问题（重建太多、列表太大），raster 慢是 GPU 侧

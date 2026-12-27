@@ -40,9 +40,12 @@ class LateQueue {
   void add(String label, Future<void> Function() task) {
     if (_disposed) return;
     _queued++;
+    // 车道里的第一件不用等间隔：startAfter 已经负责了「起步延时」，
+    // 再叠一个 gap 只会让第一位任务（通常是 cache.open）白等。
+    final first = _tail == null;
     _tail = (_tail ?? Future<void>.value()).then((_) async {
       if (_disposed) return;
-      if (gap > Duration.zero) await Future<void>.delayed(gap);
+      if (!first && gap > Duration.zero) await Future<void>.delayed(gap);
       if (_disposed) return;
       try {
         await task();

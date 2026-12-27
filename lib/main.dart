@@ -97,7 +97,6 @@ Future<void> main() async {
         migration.warnings.join('\n');
   }
   shell = ShellController(container);
-  containerSpan.end();
 
   // 窗口属性（尺寸/位置/标题栏样式）必须早于 runApp，否则会看到窗口先跳一下。
   final shellSpan = Perf.span('boot.window');
@@ -301,7 +300,7 @@ class DeckApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final span = Perf.spanOnce('frame.app');
-    final built = _build(context, ref);
+    final built = PerfBuild.measure('app.root', () => _build(context, ref));
     span?.end();
     return built;
   }

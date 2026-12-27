@@ -142,7 +142,10 @@ class _BoardBody extends ConsumerWidget {
   final DeckBoard board;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context, WidgetRef ref) =>
+      PerfBuild.measure('board.body', () => _build(context, ref));
+
+  Widget _build(BuildContext context, WidgetRef ref) {
     final stacks = board.activeStacks;
     final selectedCards = ref.watch(selectedCardsProvider);
 

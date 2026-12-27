@@ -362,7 +362,10 @@ class _StackColumnState extends ConsumerState<_StackColumn> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      PerfBuild.measure('board.column', () => _build(context));
+
+  Widget _build(BuildContext context) {
     final filters = ref.watch(cardFiltersProvider);
     _filtersActive = !filters.isEmpty;
     final unreadIds = unreadIdsFor(ref, widget.board, filters);
