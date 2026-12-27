@@ -3,7 +3,7 @@
 
 part of '../deck_client.dart';
 
-extension DeckNotificationsApi on DeckClient {
+mixin DeckNotificationsApi on DeckClientBase {
   // ------------------------------------------------------- 通知与推送
 
   /// 我这台服务器支持哪些推送能力。

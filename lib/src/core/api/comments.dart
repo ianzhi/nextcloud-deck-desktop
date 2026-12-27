@@ -3,7 +3,7 @@
 
 part of '../deck_client.dart';
 
-extension DeckCommentsApi on DeckClient {
+mixin DeckCommentsApi on DeckClientBase {
   // ---------------------------------------------------------------- 评论
   //
   // 注意前缀：评论走 OCS 组，`{baseUrl}/ocs/v2.php/apps/deck/api/v1.0/cards/{id}/comments`。
@@ -21,8 +21,8 @@ extension DeckCommentsApi on DeckClient {
   }) async {
     final data = _unwrapOcs(await _get('/cards/$cardId/comments',
         ocs: true, query: {'limit': limit, 'offset': offset}));
-    return DeckClient._asList(data)
-        .map((e) => DeckComment.fromJson(DeckClient._asMap(e), cardId: cardId))
+    return DeckClientBase._asList(data)
+        .map((e) => DeckComment.fromJson(DeckClientBase._asMap(e), cardId: cardId))
         .toList();
   }
 
@@ -37,7 +37,7 @@ extension DeckCommentsApi on DeckClient {
       body: {'message': message},
       ocs: true,
     ));
-    return DeckComment.fromJson(DeckClient._asMap(data), cardId: cardId);
+    return DeckComment.fromJson(DeckClientBase._asMap(data), cardId: cardId);
   }
 
   Future<DeckComment> createComment(
@@ -49,7 +49,7 @@ extension DeckCommentsApi on DeckClient {
     if (parentId != 0) body['parentId'] = parentId;
     final data = _unwrapOcs(
         await _post('/cards/$cardId/comments', body: body, ocs: true));
-    return DeckComment.fromJson(DeckClient._asMap(data), cardId: cardId);
+    return DeckComment.fromJson(DeckClientBase._asMap(data), cardId: cardId);
   }
 
   Future<void> deleteComment(int cardId, int commentId) async {

@@ -44,7 +44,7 @@ class LoginFlowCredentials {
 /// 轮询期间服务端返回 404 表示「还没授权」，不是错误。
 class NextcloudLoginFlow {
   NextcloudLoginFlow({required String serverUrl, Dio? dio})
-      : serverUrl = DeckClient.normalizeBaseUrl(serverUrl),
+      : serverUrl = DeckClientBase.normalizeBaseUrl(serverUrl),
         _dio = dio ?? Dio() {
     _dio.options
       ..connectTimeout = const Duration(seconds: 15)

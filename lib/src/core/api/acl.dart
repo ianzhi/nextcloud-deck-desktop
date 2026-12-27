@@ -3,7 +3,7 @@
 
 part of '../deck_client.dart';
 
-extension DeckAclApi on DeckClient {
+mixin DeckAclApi on DeckClientBase {
   // -------------------------------------------------------------- 成员与权限
 
   /// 分享候选：Deck 的 ACL 与文件分享共用身份体系，所以先走 sharees 检索。
@@ -25,8 +25,8 @@ extension DeckAclApi on DeckClient {
       path: '/sharees',
       ocs: true,
     );
-    final map = DeckClient._asMap(_unwrapOcs(res.data));
-    List<DeckSharee> pick(String key, DeckAclType type) => DeckClient._asList(map[key])
+    final map = DeckClientBase._asMap(_unwrapOcs(res.data));
+    List<DeckSharee> pick(String key, DeckAclType type) => DeckClientBase._asList(map[key])
         .whereType<Map>()
         .map((e) =>
             DeckSharee.fromJson(Map<String, dynamic>.from(e), type))
@@ -40,7 +40,7 @@ extension DeckAclApi on DeckClient {
   }
 
   /// 增删改 ACL 的响应都是「这块板的完整 ACL 数组」，直接整体替换本地那份。
-  List<DeckAcl> _parseAcl(dynamic data) => DeckClient._asList(_unwrapOcs(data))
+  List<DeckAcl> _parseAcl(dynamic data) => DeckClientBase._asList(_unwrapOcs(data))
       .whereType<Map>()
       .map((e) => DeckAcl.fromJson(Map<String, dynamic>.from(e)))
       .where((a) => a.participantUid.isNotEmpty)

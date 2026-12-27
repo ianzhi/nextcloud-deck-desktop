@@ -3,7 +3,7 @@
 
 part of '../deck_client.dart';
 
-extension DeckCardsApi on DeckClient {
+mixin DeckCardsApi on DeckClientBase {
   // ---------------------------------------------------------------- 卡片
 
   Future<DeckCard> createCard({
@@ -26,7 +26,7 @@ extension DeckCardsApi on DeckClient {
         if (dueDate != null) 'duedate': dueDate.toUtc().toIso8601String(),
       },
     );
-    return DeckCard.fromJson(DeckClient._asMap(data), fallbackStackId: stackId);
+    return DeckCard.fromJson(DeckClientBase._asMap(data), fallbackStackId: stackId);
   }
 
   /// 只发变化字段，其余用卡片现状补齐（Deck 的 PUT 是全量覆盖）。
@@ -79,7 +79,7 @@ extension DeckCardsApi on DeckClient {
         );
       }
     }
-    return DeckCard.fromJson(DeckClient._asMap(data), fallbackStackId: card.stackId);
+    return DeckCard.fromJson(DeckClientBase._asMap(data), fallbackStackId: card.stackId);
   }
 
   /// 换列 / 改顺序。目标列必须放在路径里：Deck 的路由带 `{stackId}`，

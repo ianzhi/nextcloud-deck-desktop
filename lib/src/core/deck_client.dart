@@ -150,8 +150,8 @@ class ServerVersions {
 /// 1. 每个请求都要带 `OCS-APIRequest: true`，不带直接 401，很容易被误判成密码错；
 /// 2. 更新卡片必须回传 `lastModified`，不匹配返回 409；
 /// 3. 更新是「全量覆盖」，所以每次把卡片当前字段一起发出去，避免把 description 清空。
-class DeckClient {
-  DeckClient({
+abstract class DeckClientBase {
+  DeckClientBase({
     required String baseUrl,
     required this.username,
     required String appPassword,
@@ -700,4 +700,37 @@ class _HttpLogInterceptor extends Interceptor {
     );
     handler.next(err);
   }
+}
+
+/// 对外的客户端类型：底层（连接、认证、错误映射、重试、日志）在
+/// [DeckClientBase]，各业务域的接口按域拆在 `core/api/*.dart` 里，
+/// 以 mixin 的形式混进来。
+///
+/// 为什么是 mixin 而不是 extension：extension 的方法在静态解析时绑定，
+/// 子类写同名方法**不会**覆盖它——测试里 `class _Fake extends DeckClient`
+/// 覆写 `fetchBoards` 会静默失效、照旧打真网络。混入的成员是真正的实例
+/// 方法，可以被覆写、可以被 mock，这是可测性的底线。
+class DeckClient extends DeckClientBase
+    with
+        DeckAclApi,
+        DeckActivityAttachmentsApi,
+        DeckAttachmentsApi,
+        DeckBoardConfigApi,
+        DeckBoardsApi,
+        DeckCardsApi,
+        DeckCommentsApi,
+        DeckImportApi,
+        DeckLabelsApi,
+        DeckNotificationsApi,
+        DeckParticipantsApi,
+        DeckSessionApi,
+        DeckStacksApi {
+  DeckClient({
+    required super.baseUrl,
+    required super.username,
+    required super.appPassword,
+    super.dio,
+    super.timeout,
+    super.etags,
+  });
 }

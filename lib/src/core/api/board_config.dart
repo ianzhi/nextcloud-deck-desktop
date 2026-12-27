@@ -3,14 +3,14 @@
 
 part of '../deck_client.dart';
 
-extension DeckBoardConfigApi on DeckClient {
+mixin DeckBoardConfigApi on DeckClientBase {
   // ---------------------------------------------------------- 板级设置（config）
 
   /// 读一块板的设置。返回服务端原始的那几个键，交给
   /// [DeckBoardSettings.fromJson] 容错解析。
   Future<Map<String, dynamic>> fetchBoardConfig(int boardId) async {
     final data = _unwrapOcs(await _get('/config/$boardId', ocs: true));
-    return DeckClient._asMap(data);
+    return DeckClientBase._asMap(data);
   }
 
   /// 改一项设置。Deck 的 config 路由把 key 直接拼在路径里，

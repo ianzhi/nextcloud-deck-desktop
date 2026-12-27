@@ -30,7 +30,7 @@ class _DownClient extends DeckClient {
   Future<List<DeckBoard>> fetchBoards({bool details = false}) async => throw _error;
 
   @override
-  Future<DeckBoard> fetchBoard(int boardId) async => throw _error;
+  Future<DeckBoard> fetchBoard(int boardId, {DeckBoard? cached}) async => throw _error;
 }
 
 void main() {

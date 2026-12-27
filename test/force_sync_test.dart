@@ -28,7 +28,7 @@ class _FakeClient extends DeckClient {
   }
 
   @override
-  Future<DeckBoard> fetchBoard(int boardId) async {
+  Future<DeckBoard> fetchBoard(int boardId, {DeckBoard? cached}) async {
     boardCalls++;
     return const DeckBoard(id: 7, title: '亚马逊运营');
   }

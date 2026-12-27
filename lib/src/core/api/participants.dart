@@ -3,14 +3,14 @@
 
 part of '../deck_client.dart';
 
-extension DeckParticipantsApi on DeckClient {
+mixin DeckParticipantsApi on DeckClientBase {
   Future<List<DeckBoardParticipant>> fetchParticipants(int boardId) async {
     if (_boardUsersSupported == false) return const [];
     try {
       final data = await _get('/boards/$boardId/users');
       _boardUsersSupported = true;
-      return DeckClient._asList(data)
-          .map((e) => DeckBoardParticipant.fromJson(DeckClient._asMap(e)))
+      return DeckClientBase._asList(data)
+          .map((e) => DeckBoardParticipant.fromJson(DeckClientBase._asMap(e)))
           .where((p) => p.uid.isNotEmpty)
           .toList();
     } on DeckException catch (e) {

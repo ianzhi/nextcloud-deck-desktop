@@ -3,7 +3,7 @@
 
 part of '../deck_client.dart';
 
-extension DeckAttachmentsApi on DeckClient {
+mixin DeckAttachmentsApi on DeckClientBase {
   Future<DeckAttachment> uploadAttachment({
     required int boardId,
     required int stackId,
@@ -25,12 +25,12 @@ extension DeckAttachmentsApi on DeckClient {
         data: form,
       );
       final data = _unwrapOcs(res.data);
-      final map = DeckClient._asMap(
+      final map = DeckClientBase._asMap(
         data is Map && data['attachment'] is Map ? data['attachment'] : data,
       );
       return DeckAttachment.fromJson(map);
     } on DioException catch (e) {
-      if (DeckClient._isOffline(e)) {
+      if (DeckClientBase._isOffline(e)) {
         throw DeckException(DeckStrings.current.errorNeedsNetwork);
       }
       throw _mapError(e);
@@ -59,7 +59,7 @@ extension DeckAttachmentsApi on DeckClient {
       );
       _checkShareResponse(res.data);
     } on DioException catch (e) {
-      if (DeckClient._isOffline(e)) {
+      if (DeckClientBase._isOffline(e)) {
         throw DeckException(DeckStrings.current.errorNeedsNetwork);
       }
       // 分享接口的报错在响应体里，比状态码有用得多（「不能分享给这个对象」等）。
@@ -100,8 +100,8 @@ extension DeckAttachmentsApi on DeckClient {
       path: '/deck',
     );
     final data = _unwrapOcs(res.data);
-    final list = DeckClient._asList(data)
-        .map((e) => DeckActivity.fromJson(DeckClient._asMap(e)))
+    final list = DeckClientBase._asList(data)
+        .map((e) => DeckActivity.fromJson(DeckClientBase._asMap(e)))
         .toList()
       ..sort((a, b) =>
           (b.datetime ?? DateTime(0)).compareTo(a.datetime ?? DateTime(0)));

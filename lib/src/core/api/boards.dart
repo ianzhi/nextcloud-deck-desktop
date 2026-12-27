@@ -3,7 +3,7 @@
 
 part of '../deck_client.dart';
 
-extension DeckBoardsApi on DeckClient {
+mixin DeckBoardsApi on DeckClientBase {
   // ---------------------------------------------------------------- 看板
 
   /// 看板清单。
@@ -20,8 +20,8 @@ extension DeckBoardsApi on DeckClient {
     );
     if (res == null) throw const DeckNotModified();
     final data = res.data;
-    final boards = DeckClient._asList(data)
-        .map(DeckClient._asMap)
+    final boards = DeckClientBase._asList(data)
+        .map(DeckClientBase._asMap)
         // Deck 删看板是软删除，`/boards` 仍然把回收站里的看板吐出来，
         // 只是 `deletedAt` 有值；不过滤的话删完一刷新又回来了。
         .where((m) {
@@ -40,8 +40,8 @@ extension DeckBoardsApi on DeckClient {
   /// `deletedAt`，这些记录仍然会随 `/boards` 一起返回，只是被上面过滤掉了。
   Future<List<DeckBoard>> fetchDeletedBoards() async {
     final data = await _get('/boards');
-    final boards = DeckClient._asList(data)
-        .map(DeckClient._asMap)
+    final boards = DeckClientBase._asList(data)
+        .map(DeckClientBase._asMap)
         .where((m) {
           final deleted = m['deletedAt'];
           return deleted != null && deleted != 0 && deleted != '0';
@@ -102,11 +102,11 @@ extension DeckBoardsApi on DeckClient {
     ]);
     final metaData = refilled[0];
     final stacksData = refilled[1];
-    final board = DeckBoard.fromJson(DeckClient._asMap(metaData), withStacks: false);
+    final board = DeckBoard.fromJson(DeckClientBase._asMap(metaData), withStacks: false);
 
     final stacks = <DeckStack>[
       ...board.stacks,
-      for (final item in DeckClient._asList(stacksData))
+      for (final item in DeckClientBase._asList(stacksData))
         if (item is Map)
           DeckStack.fromJson(Map<String, dynamic>.from(item), boardId: boardId),
     ];
@@ -135,7 +135,7 @@ extension DeckBoardsApi on DeckClient {
 
   Future<DeckBoard> createBoard(String title, {String color = '0082C9'}) async {
     final data = await _post('/boards', body: {'title': title, 'color': color});
-    return DeckBoard.fromJson(DeckClient._asMap(data), withStacks: false);
+    return DeckBoard.fromJson(DeckClientBase._asMap(data), withStacks: false);
   }
 
   Future<DeckBoard> updateBoard({
@@ -146,7 +146,7 @@ extension DeckBoardsApi on DeckClient {
   }) async {
     final data = await _put('/boards/$boardId',
         body: {'title': title, 'color': color, 'archived': archived});
-    return DeckBoard.fromJson(DeckClient._asMap(data), withStacks: false);
+    return DeckBoard.fromJson(DeckClientBase._asMap(data), withStacks: false);
   }
 
   Future<void> deleteBoard(int boardId) async {

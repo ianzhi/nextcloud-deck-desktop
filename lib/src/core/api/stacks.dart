@@ -3,7 +3,7 @@
 
 part of '../deck_client.dart';
 
-extension DeckStacksApi on DeckClient {
+mixin DeckStacksApi on DeckClientBase {
   // ---------------------------------------------------------------- 列
 
   Future<DeckStack> createStack({
@@ -13,14 +13,14 @@ extension DeckStacksApi on DeckClient {
   }) async {
     final data = await _post('/boards/$boardId/stacks',
         body: {'title': title, 'order': order});
-    return DeckStack.fromJson(DeckClient._asMap(data), boardId: boardId);
+    return DeckStack.fromJson(DeckClientBase._asMap(data), boardId: boardId);
   }
 
   /// 已归档的列：服务端单独一个路由，板详情的 `stacks` 里不带它们。
   Future<List<DeckStack>> fetchArchivedStacks(int boardId) async {
     final data = await _get('/boards/$boardId/stacks/archived');
-    return DeckClient._asList(data)
-        .map((e) => DeckStack.fromJson(DeckClient._asMap(e), boardId: boardId))
+    return DeckClientBase._asList(data)
+        .map((e) => DeckStack.fromJson(DeckClientBase._asMap(e), boardId: boardId))
         .toList();
   }
 
@@ -46,7 +46,7 @@ extension DeckStacksApi on DeckClient {
       'order': order ?? stack.order,
       'archived': archived ?? stack.archived,
     });
-    return DeckStack.fromJson(DeckClient._asMap(data), boardId: boardId);
+    return DeckStack.fromJson(DeckClientBase._asMap(data), boardId: boardId);
   }
 
   Future<void> deleteStack({required int boardId, required int stackId}) async {

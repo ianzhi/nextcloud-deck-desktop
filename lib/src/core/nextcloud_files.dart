@@ -51,7 +51,7 @@ class NextcloudFiles {
     required String appPassword,
     Dio? dio,
     Duration timeout = const Duration(seconds: 20),
-  })  : baseUrl = DeckClient.normalizeBaseUrl(baseUrl),
+  })  : baseUrl = DeckClientBase.normalizeBaseUrl(baseUrl),
         _dio = dio ?? Dio() {
     _dio.options
       ..connectTimeout = timeout

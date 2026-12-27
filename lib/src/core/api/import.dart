@@ -3,7 +3,7 @@
 
 part of '../deck_client.dart';
 
-extension DeckImportApi on DeckClient {
+mixin DeckImportApi on DeckClientBase {
   // ------------------------------------------------------------ 导入（Trello）
 
   /// 支持从哪些系统导入。服务端没有这个功能时返回空列表（404/405 也当没有）。
@@ -13,7 +13,7 @@ extension DeckImportApi on DeckClient {
   Future<List<String>> fetchImportSystems() async {
     try {
       final data = await _get('/boards/import/getSystems');
-      return DeckClient._asList(data).map((e) => '${e ?? ''}'.trim()).where((e) => e.isNotEmpty).toList();
+      return DeckClientBase._asList(data).map((e) => '${e ?? ''}'.trim()).where((e) => e.isNotEmpty).toList();
     } on DeckException {
       // DeckOfflineException 是 DeckException 的子类，断网也走这一条。
       return const [];
@@ -23,7 +23,7 @@ extension DeckImportApi on DeckClient {
   /// 某个导入系统的配置 schema（`GET /boards/import/config/system/{schema}`）。
   Future<Map<String, dynamic>> fetchImportConfig(String system) async {
     final data = await _get('/boards/import/config/system/$system');
-    return DeckClient._asMap(data);
+    return DeckClientBase._asMap(data);
   }
 
   /// 发起导入：`system` + `config` + `data` 三件套。

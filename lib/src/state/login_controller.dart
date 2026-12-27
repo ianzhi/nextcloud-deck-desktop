@@ -192,7 +192,7 @@ class LoginController extends ChangeNotifier {
   }
 
   Future<void> saveManual() async {
-    final baseUrl = DeckClient.normalizeBaseUrl(url.text);
+    final baseUrl = DeckClientBase.normalizeBaseUrl(url.text);
     final username = user.text.trim();
     final password = pass.text;
     if (baseUrl.isEmpty || username.isEmpty || password.isEmpty) {

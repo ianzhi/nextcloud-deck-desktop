@@ -3,7 +3,7 @@
 
 part of '../deck_client.dart';
 
-extension DeckActivityAttachmentsApi on DeckClient {
+mixin DeckActivityAttachmentsApi on DeckClientBase {
   // ---------------------------------------------------------------- 活动
 
   /// 卡片附件列表。
@@ -25,8 +25,8 @@ extension DeckActivityAttachmentsApi on DeckClient {
     );
     // 软删除的附件还在列表里（`deletedAt` 有值），要不要显示交给界面决定：
     // 这里全量返回，调用方自己按 [DeckAttachment.isDeleted] 过滤。
-    return DeckClient._asList(data)
-        .map((e) => DeckAttachment.fromJson(DeckClient._asMap(e)))
+    return DeckClientBase._asList(data)
+        .map((e) => DeckAttachment.fromJson(DeckClientBase._asMap(e)))
         .toList();
   }
 
@@ -89,7 +89,7 @@ extension DeckActivityAttachmentsApi on DeckClient {
       );
       return Uint8List.fromList(res.data ?? const <int>[]);
     } on DioException catch (e) {
-      if (DeckClient._isOffline(e)) {
+      if (DeckClientBase._isOffline(e)) {
         throw DeckException(DeckStrings.current.errorNeedsNetwork);
       }
       throw _mapError(e);
@@ -118,7 +118,7 @@ extension DeckActivityAttachmentsApi on DeckClient {
       v11: true,
     );
     final payload = _unwrapOcs(res);
-    final map = DeckClient._asMap(
+    final map = DeckClientBase._asMap(
       payload is Map && payload['attachment'] is Map
           ? payload['attachment']
           : payload,

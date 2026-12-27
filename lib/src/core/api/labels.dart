@@ -3,7 +3,7 @@
 
 part of '../deck_client.dart';
 
-extension DeckLabelsApi on DeckClient {
+mixin DeckLabelsApi on DeckClientBase {
   // -------------------------------------------------------------- 标签
 
   /// Deck 的标签颜色是 6 位十六进制、不带 `#`；服务端对长度和字符很挑，
@@ -16,9 +16,9 @@ extension DeckLabelsApi on DeckClient {
   }) async {
     final data = await _post('/boards/$boardId/labels', body: {
       'title': title.trim(),
-      'color': DeckClient._cleanLabelColor(color),
+      'color': DeckClientBase._cleanLabelColor(color),
     });
-    return DeckLabel.fromJson(DeckClient._asMap(data));
+    return DeckLabel.fromJson(DeckClientBase._asMap(data));
   }
 
   Future<DeckLabel> updateLabel({
@@ -29,9 +29,9 @@ extension DeckLabelsApi on DeckClient {
   }) async {
     final data = await _put('/boards/$boardId/labels/$labelId', body: {
       'title': title.trim(),
-      'color': DeckClient._cleanLabelColor(color),
+      'color': DeckClientBase._cleanLabelColor(color),
     });
-    return DeckLabel.fromJson(DeckClient._asMap(data));
+    return DeckLabel.fromJson(DeckClientBase._asMap(data));
   }
 
   Future<void> deleteLabel({

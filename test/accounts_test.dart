@@ -125,7 +125,7 @@ void main() {
     });
 
     test('Basic 认证头是 base64(user:appPassword)', () {
-      final header = DeckClient.basicAuthHeader('alice', 'pass');
+      final header = DeckClientBase.basicAuthHeader('alice', 'pass');
       expect(header, startsWith('Basic '));
       expect(
         utf8.decode(base64Decode(header.substring(6))),

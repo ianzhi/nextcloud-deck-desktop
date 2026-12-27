@@ -3,7 +3,7 @@
 
 part of '../deck_client.dart';
 
-extension DeckSessionApi on DeckClient {
+mixin DeckSessionApi on DeckClientBase {
   // -------------------------------------------------- 会话（谁在这块板上）
 
   /// 登记「我正在看这块板」，返回服务端给的会话 token。
@@ -14,7 +14,7 @@ extension DeckSessionApi on DeckClient {
     final data = _unwrapOcs(
       await _put('/session/create', body: {'boardId': boardId}, ocs: true),
     );
-    final map = DeckClient._asMap(data);
+    final map = DeckClientBase._asMap(data);
     final token = map['token'];
     return token is String && token.isNotEmpty ? token : null;
   }

@@ -11,17 +11,17 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   group('normalizeBaseUrl', () {
     test('补全协议并去掉结尾斜杠', () {
-      expect(DeckClient.normalizeBaseUrl('cloud.example.com/'),
+      expect(DeckClientBase.normalizeBaseUrl('cloud.example.com/'),
           'https://cloud.example.com');
     });
 
     test('粘贴 deck 应用地址也能收拢到根地址', () {
       expect(
-        DeckClient.normalizeBaseUrl(
+        DeckClientBase.normalizeBaseUrl(
             'https://cloud.example.com/index.php/apps/deck/#/board/1'),
         'https://cloud.example.com',
       );
-      expect(DeckClient.normalizeBaseUrl('https://cloud.example.com/nextcloud/'),
+      expect(DeckClientBase.normalizeBaseUrl('https://cloud.example.com/nextcloud/'),
           'https://cloud.example.com/nextcloud');
     });
   });
