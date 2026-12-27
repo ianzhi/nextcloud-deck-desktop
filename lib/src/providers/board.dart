@@ -7,7 +7,6 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:flutter_nc_deck/src/core/board_session.dart';
-import 'package:flutter_nc_deck/src/core/deck_client.dart';
 import 'package:flutter_nc_deck/src/core/local_store.dart';
 import 'package:flutter_nc_deck/src/core/models.dart';
 import 'package:flutter_nc_deck/src/core/perf.dart';
