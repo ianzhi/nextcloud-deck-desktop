@@ -1,8 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Ian Zhi
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import 'package:material_ui/material_ui.dart';
-
 DateTime? _parseDate(dynamic raw) {
   if (raw == null) return null;
   final text = raw.toString();
@@ -50,13 +48,6 @@ class DeckLabel {
         title: json['title'] as String? ?? '',
         color: json['color'] as String? ?? '',
       );
-
-  Color get uiColor {
-    final hex = color.replaceAll('#', '');
-    final value = int.tryParse(hex, radix: 16);
-    if (value == null) return const Color(0xFF8E8E93);
-    return Color(hex.length <= 6 ? 0xFF000000 | value : value);
-  }
 
   Map<String, dynamic> toJson() => {'id': id, 'title': title, 'color': color};
 }
@@ -292,15 +283,6 @@ class DeckCard {
         'color': color,
         'attachments': attachments.map((a) => a.toJson()).toList(),
       };
-
-  /// 卡片左上角色条用的颜色；没有设置时返回 null。
-  Color? get uiColor {
-    final raw = color?.replaceAll('#', '');
-    if (raw == null || raw.isEmpty) return null;
-    final value = int.tryParse(raw, radix: 16);
-    if (value == null) return null;
-    return Color(raw.length <= 6 ? 0xFF000000 | value : value);
-  }
 }
 
 /// Deck 的列（Stack）。列本身也能归档。
@@ -676,13 +658,6 @@ class DeckBoard {
       if (stack.id == id) return stack;
     }
     return null;
-  }
-
-  Color get uiColor {
-    final hex = color.replaceAll('#', '');
-    final value = int.tryParse(hex, radix: 16);
-    if (value == null) return const Color(0xFF4C8DFF);
-    return Color(hex.length <= 6 ? 0xFF000000 | value : value);
   }
 
   Map<String, dynamic> toJson() => {

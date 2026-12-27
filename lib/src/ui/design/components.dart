@@ -9,6 +9,7 @@ import 'package:flutter_nc_deck/src/ui/design/tokens.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+export 'model_colors.dart';
 export 'tokens.dart';
 
 part 'components/pages.dart';
