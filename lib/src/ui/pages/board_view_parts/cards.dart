@@ -99,6 +99,13 @@ class _CardTile extends ConsumerWidget {
   }
 
   Widget _build(BuildContext context, WidgetRef ref) {
+    // 卡片是带阴影 + 圆角描边的独立像素块：不隔离的话，一张卡 hover 变色、
+    // 旁边拖动的落点线一闪，整列二十几张卡都要跟着重绘一遍（阴影和圆角裁剪
+    // 在 raster 里都要开层）。包一层重绘边界，谁变谁重画。
+    return RepaintBoundary(child: _tile(context, ref));
+  }
+
+  Widget _tile(BuildContext context, WidgetRef ref) {
     final actions = ref.read(deckActionsProvider);
     // 只订阅「是否在多选」和「这张卡是否被选中」：否则勾掉一张卡，
     // 屏幕上所有卡片都会跟着重建一遍。

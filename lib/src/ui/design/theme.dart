@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Ian Zhi
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'dart:io';
+
 import 'package:cupertino_ui/cupertino_ui.dart'
     show CupertinoPageTransitionsBuilder;
 import 'package:flutter_nc_deck/src/core/config.dart';
@@ -97,6 +99,19 @@ class DeckPalette {
       _dark ? const Color(0xFF30D158) : const Color(0xFF1E8E3E);
 }
 
+/// 界面基准字体：直接点名各平台自带的中文 UI 字体。
+///
+/// 不点名的话，每段中文都要走一遍「Roboto 没有这个字形 → 逐级找 fallback」
+/// 的字体匹配，而这个代价是按 Text 逐段付的：21 张卡就是上百段文字，
+/// 实测首屏那一帧的布局时间主要花在这里。指定的字体名在各系统上都存在，
+/// 找不到时仍会回退到默认，所以这只是把「确定的结果」提前告诉引擎。
+String? get deckUiFontFamily {
+  if (Platform.isMacOS || Platform.isIOS) return 'PingFang SC';
+  if (Platform.isWindows) return 'Microsoft YaHei';
+  if (Platform.isLinux) return 'Noto Sans CJK SC';
+  return null;
+}
+
 ThemeData buildDeckTheme({
   bool dark = true,
   DeckAccent accent = DeckAccent.blue,
@@ -118,6 +133,7 @@ ThemeData buildDeckTheme({
       bodyColor: DeckPalette.text,
       displayColor: DeckPalette.text,
       fontSizeFactor: 1.0,
+      fontFamily: deckUiFontFamily,
     ),
     // 页面过渡跟随平台：iOS/macOS 用系统的横向推入（还能边缘右滑返回），
     // Android 用 Material 3 的共享轴缩放；两者都是各自系统的默认手感。
