@@ -101,6 +101,8 @@ class _StackRailState extends State<_StackRail> {
                     onEnter: (_) => _setHovered(stack.id, true),
                     onExit: (_) => _setHovered(stack.id, false),
                     child: _StackColumn(
+                      // 带 id 的 key：列按 id 认人，测试也能直接量列宽。
+                      key: ValueKey('stack-${stack.id}'),
                       board: widget.board,
                       stack: stack,
                       width: columnWidth,
@@ -156,6 +158,7 @@ class _InsertLine extends StatelessWidget {
 /// 一列：标题 + 卡片 + 内联添加。
 class _StackColumn extends ConsumerStatefulWidget {
   const _StackColumn({
+    super.key,
     required this.board,
     required this.stack,
     required this.width,

@@ -22,13 +22,14 @@ void main() {
     await tester.tap(find.byIcon(Icons.add));
     await tester.pumpAndSettle();
 
-    expect(find.byIcon(Icons.close), findsOneWidget);
+    // 新建看板走弹窗：名称、颜色、到期提醒、日历一次设完，不再是内联输入框。
+    expect(find.text('新建看板'), findsOneWidget);
     expect(find.byType(TextField), findsOneWidget);
 
-    await tester.tap(find.byIcon(Icons.close));
+    await tester.tap(find.text('取消'));
     await tester.pumpAndSettle();
 
-    expect(find.byIcon(Icons.close), findsNothing);
+    expect(find.text('新建看板'), findsNothing);
     expect(find.byType(TextField), findsNothing);
   });
 }

@@ -9,9 +9,10 @@ import 'package:flutter_nc_deck/src/core/models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _FakeAdapter implements HttpClientAdapter {
-  _FakeAdapter(this.body);
+  _FakeAdapter(this.body, {this.status = 200});
 
   final Object body;
+  final int status;
   final List<RequestOptions> seen = [];
 
   @override
@@ -23,7 +24,7 @@ class _FakeAdapter implements HttpClientAdapter {
     seen.add(options);
     return ResponseBody.fromString(
       jsonEncode(body),
-      200,
+      status,
       headers: {
         Headers.contentTypeHeader: [Headers.jsonContentType],
       },
@@ -63,13 +64,24 @@ void main() {
     ]);
 
     final participants = await _client(adapter).fetchParticipants(2);
+    // Deck 1.19 起 `/participants` 返回 405，成员走 `/users`。
     expect(adapter.seen.single.uri.path,
-        '/index.php/apps/deck/api/v1.0/boards/2/participants');
+        '/index.php/apps/deck/api/v1.0/boards/2/users');
     expect(participants.map((p) => p.uid), ['ianzhi', 'amy']);
     expect(participants.first.displayName, 'Ian');
     expect(participants.first.owner, isTrue);
     // 没有 displayname 时回落到 uid，不要显示成空白。
     expect(participants.last.displayName, 'amy');
+  });
+
+  test('服务器没有成员接口（405）时返回空列表，且不再重复请求', () async {
+    final adapter = _FakeAdapter({'message': 'no such route'}, status: 405);
+    final client = _client(adapter);
+
+    expect(await client.fetchParticipants(2), isEmpty);
+    // 撞过一次 405 就记住，别每次进看板都再试一遍。
+    expect(await client.fetchParticipants(2), isEmpty);
+    expect(adapter.seen, hasLength(1));
   });
 
   test('指派与取消指派走独立的两个动作', () async {

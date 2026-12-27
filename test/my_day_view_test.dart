@@ -26,12 +26,12 @@ void main() {
         dueDate: due,
       );
 
-  final board = DeckBoard(
+  const board = DeckBoard(
     id: 1,
     title: '亚马逊运营',
     color: '0082c9',
     stacks: [
-      DeckStack(id: 11, title: '待办', boardId: 1, order: 1, cards: const []),
+      DeckStack(id: 11, title: '待办', boardId: 1, order: 1, cards: []),
     ],
   );
 
@@ -88,8 +88,8 @@ void main() {
     final list = tester.widget<ListView>(find.byType(ListView));
     expect(
       list.padding,
-      const EdgeInsets.fromLTRB(16, 10, 16, 16),
-      reason: '移动端列表页固定 16 的左右边距（DESIGN.md 第 3 节）',
+      DeckSpace.listPage,
+      reason: '列表页走 DeckSpace.listPage：左右 16 是设计规范里不能变的',
     );
 
     // 行是列表的直接内容，左边缘就该落在 16；若外层再加一层 Padding

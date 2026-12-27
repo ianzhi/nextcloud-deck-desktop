@@ -84,7 +84,7 @@ void main() {
   });
 
   testWidgets('设置页点「中文」会把语言存下来', (tester) async {
-    tester.view.physicalSize = const Size(1000, 900);
+    tester.view.physicalSize = const Size(1000, 1800);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
@@ -102,6 +102,10 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
+    // 界面语言也是下拉行：先点开，再选「中文」。
+    // 「界面语言」这四个字在分组说明里也有一份，点行标题那一个。
+    await tester.tap(find.text('界面语言').last);
+    await tester.pumpAndSettle();
     expect(find.text('中文'), findsOneWidget);
     await tester.tap(find.text('中文'));
     await tester.pumpAndSettle();

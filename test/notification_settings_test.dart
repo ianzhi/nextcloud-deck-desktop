@@ -4,6 +4,7 @@
 import 'dart:convert';
 import 'package:flutter_nc_deck/src/core/config.dart';
 import 'package:flutter_nc_deck/src/providers/providers.dart';
+import 'package:flutter_nc_deck/src/ui/design/components.dart';
 import 'package:flutter_nc_deck/src/ui/pages/notifications_settings_page.dart';
 import 'package:flutter_nc_deck/src/ui/widgets/unread_badge.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -122,7 +123,7 @@ void main() {
   });
 
   testWidgets('通知设置页能改样式和角标，改完存进配置', (tester) async {
-    tester.view.physicalSize = const Size(900, 1400);
+    tester.view.physicalSize = const Size(900, 2400);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
@@ -149,7 +150,15 @@ void main() {
       DeckBadgeStyle.dot,
     );
 
-    await tester.tap(find.byType(Switch).last);
+    // 别用 Switch.last 猜顺序：按行标题定位「应用图标角标」那一行的开关。
+    final iconBadgeSwitch = find.descendant(
+      of: find.ancestor(
+        of: find.text('应用图标角标'),
+        matching: find.byType(DeckRow),
+      ),
+      matching: find.byType(Switch),
+    );
+    await tester.tap(iconBadgeSwitch);
     await tester.pumpAndSettle();
     final after = await container.read(settingsProvider.future);
     expect(after.appIconBadge, isFalse);

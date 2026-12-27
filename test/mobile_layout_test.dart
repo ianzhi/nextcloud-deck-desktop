@@ -3,9 +3,9 @@
 
 import 'package:flutter_nc_deck/src/core/models.dart';
 import 'package:flutter_nc_deck/src/providers/providers.dart';
-import 'package:flutter_nc_deck/src/ui/design/components.dart';
 import 'package:flutter_nc_deck/src/ui/features/card/card_detail.dart';
 import 'package:flutter_nc_deck/src/ui/features/board/view/board_view.dart';
+import 'package:flutter_nc_deck/src/ui/util/responsive.dart';
 import 'package:flutter_nc_deck/src/ui/widgets/mobile_title_bar.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -55,18 +55,27 @@ void main() {
         ),
       ),
     );
-    // 第一帧是 loading（看板状态是异步的），第二帧才是数据那帧。
-    await tester.pump();
-    await tester.pump();
+    // 看板状态是异步的：等列真的上屏再断言，不要靠「数帧数」这种脆写法。
+    for (var i = 0;
+        i < 20 &&
+            find.byType(CircularProgressIndicator).evaluate().isNotEmpty;
+        i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
   }
 
   testWidgets('390 宽的屏上列宽跟着屏宽走，右边留出下一列的边', (tester) async {
     await pumpBoard(tester, container());
 
-    final column = tester.getSize(find.byType(DeckSurface).first);
     // 屏宽的 86%，上限 320：既读得完一张卡，又露出一点下一列。
-    expect(column.width, closeTo((390 * 0.86).clamp(252.0, 320.0), 1));
-    expect(column.width, lessThan(390));
+    final expected = (390 * 0.86).clamp(252.0, 320.0);
+    expect(kanbanColumnWidth(tester.element(find.byType(BoardView))),
+        closeTo(expected, 1));
+    expect(expected, lessThan(390));
+
+    // 列本身按这个宽度渲染（列带 id key，直接量）。
+    final column = tester.getSize(find.byKey(const ValueKey('stack-11')));
+    expect(column.width, closeTo(expected, 1));
   });
 
   testWidgets('窄屏点开卡片是整页，不是弹出框', (tester) async {

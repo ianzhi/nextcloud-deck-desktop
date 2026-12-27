@@ -4,6 +4,7 @@
 import 'package:flutter_nc_deck/src/core/config.dart';
 import 'package:flutter_nc_deck/src/providers/providers.dart';
 import 'package:flutter_nc_deck/src/ui/design/components.dart';
+import 'package:flutter_nc_deck/src/ui/features/feedback/app_toast_host.dart';
 import 'package:flutter_nc_deck/src/ui/pages/feedback_page.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -26,9 +27,13 @@ void main() {
     addTearDown(container.dispose);
     await tester.pumpWidget(UncontrolledProviderScope(
       container: container,
+      // 提示（toast）由 AppToastHost 统一渲染，挂在 Stack 顶上——
+      // 单测里也得把它带上，否则复制成功那条提示没有落点。
       child: MaterialApp(
         theme: ThemeData(platform: TargetPlatform.android),
-        home: const FeedbackPage(),
+        home: const Stack(
+          children: [FeedbackPage(), AppToastHost()],
+        ),
       ),
     ));
     await tester.pumpAndSettle();
