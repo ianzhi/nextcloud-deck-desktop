@@ -163,7 +163,12 @@ class SyncController extends StateNotifier<SyncState> {
 
     var done = 0;
     var offline = false;
+    // 只有「服务器是权威」的操作才需要回头重读：新建（POST）的本地临时 id
+    // 会换成服务端真 id，不重读界面就一直挂着一个负数 id。改和删是本地先写、
+    // 服务端照着写，推完手里那份就是最新的，再整板拉一次纯属白付一趟网络。
+    var created = false;
     for (final op in ops) {
+      if (op.method == 'POST') created = true;
       try {
         await client.replay(op);
         done++;
@@ -207,7 +212,7 @@ class SyncController extends StateNotifier<SyncState> {
     } else if (offline) {
       _scheduleRetry();
     }
-    if (done > 0) {
+    if (done > 0 && created) {
       _ref.invalidate(boardsProvider);
       _ref.invalidate(boardProvider);
     }

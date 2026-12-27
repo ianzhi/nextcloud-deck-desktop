@@ -513,14 +513,16 @@ class LocalStore {
     if (db == null) return;
     final stamp = (fetchedAt ?? DateTime.now()).toIso8601String();
     await db.transaction((txn) async {
-      await txn.execute('DELETE FROM boards');
+      final batch = txn.batch();
+      batch.execute('DELETE FROM boards');
       for (var i = 0; i < boards.length; i++) {
         final board = boards[i];
-        await txn.rawInsert(
+        batch.rawInsert(
           'INSERT INTO boards (id, title, position, json) VALUES (?, ?, ?, ?)',
           [board.id, board.title, i, jsonEncode(board.toJson())],
         );
       }
+      await batch.commit(noResult: true);
       await _writeMeta(txn, 'boards_fetched_at', stamp);
     });
   }
@@ -544,27 +546,32 @@ class LocalStore {
   }
 
   /// 写一份看板快照：整份 JSON + 摊平出来的列/卡片/标签，一个事务。
+  ///
+  /// 整份写进同一个 batch：sqflite 每条 `execute` 都是一次 isolate 往返，
+  /// 21 张卡逐条 await 就是三十多次往返，卡片一多这块直接进百毫秒量级；
+  /// batch 把整批合成一条消息，事务语义不变。
   Future<void> writeBoard(DeckBoard board, {DateTime? fetchedAt}) async {
     final db = await _databaseOrNull();
     if (db == null) return;
     final stamp = (fetchedAt ?? DateTime.now()).toIso8601String();
     await db.transaction((txn) async {
-      await txn.rawInsert(
+      final batch = txn.batch();
+      batch.rawInsert(
         'INSERT OR REPLACE INTO board_details (board_id, fetched_at, json) '
         'VALUES (?, ?, ?)',
         [board.id, stamp, jsonEncode(board.toJson())],
       );
-      await txn.execute(
+      batch.execute(
         'DELETE FROM card_labels WHERE card_id IN '
         '(SELECT id FROM cards WHERE board_id = ?)',
         [board.id],
       );
-      await txn.execute('DELETE FROM cards WHERE board_id = ?', [board.id]);
-      await txn.execute('DELETE FROM stacks WHERE board_id = ?', [board.id]);
-      await txn.execute('DELETE FROM labels WHERE board_id = ?', [board.id]);
+      batch.execute('DELETE FROM cards WHERE board_id = ?', [board.id]);
+      batch.execute('DELETE FROM stacks WHERE board_id = ?', [board.id]);
+      batch.execute('DELETE FROM labels WHERE board_id = ?', [board.id]);
 
       for (final label in board.labels) {
-        await txn.rawInsert(
+        batch.rawInsert(
           'INSERT OR REPLACE INTO labels (id, board_id, title, color) '
           'VALUES (?, ?, ?, ?)',
           [label.id, board.id, label.title, label.color],
@@ -573,7 +580,7 @@ class LocalStore {
       final stacks = [...board.stacks]
         ..sort((a, b) => a.order.compareTo(b.order));
       for (final stack in stacks) {
-        await txn.rawInsert(
+        batch.rawInsert(
           'INSERT OR REPLACE INTO stacks '
           '(id, board_id, title, position, archived, json) '
           'VALUES (?, ?, ?, ?, ?, ?)',
@@ -587,7 +594,7 @@ class LocalStore {
           ],
         );
         for (final card in stack.cards) {
-          await txn.rawInsert(
+          batch.rawInsert(
             'INSERT OR REPLACE INTO cards (id, board_id, stack_id, title, '
             'description, due_date, done, position, archived, json) '
             'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
@@ -605,7 +612,7 @@ class LocalStore {
             ],
           );
           for (final label in card.labels) {
-            await txn.rawInsert(
+            batch.rawInsert(
               'INSERT OR IGNORE INTO card_labels (card_id, label_id) '
               'VALUES (?, ?)',
               [card.id, label.id],
@@ -613,6 +620,7 @@ class LocalStore {
           }
         }
       }
+      await batch.commit(noResult: true);
     });
   }
 
