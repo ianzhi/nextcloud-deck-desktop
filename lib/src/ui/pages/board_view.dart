@@ -1687,14 +1687,20 @@ class _CardDropSlotState extends State<_CardDropSlot> {
       builder: (context, candidates, rejected) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          AnimatedContainer(
-            duration: DeckDuration.fast,
-            height: _hovering ? 3 : 0,
-            margin: EdgeInsets.only(bottom: _hovering ? 5 : 0),
-            decoration: BoxDecoration(
-              color: DeckPalette.accent,
-              borderRadius: DeckRadius.xsAll,
-            ),
+          // 提示线不加隐式动画：每张卡一个 AnimatedContainer 就是每张卡一个
+          // AnimationController，21 张卡白白多 21 个；这条线只在拖动的一瞬间
+          // 出现，硬切没人看得出来。
+          SizedBox(
+            height: _hovering ? 8 : 0,
+            child: _hovering
+                ? Container(
+                    height: 3,
+                    decoration: BoxDecoration(
+                      color: DeckPalette.accent,
+                      borderRadius: DeckRadius.xsAll,
+                    ),
+                  )
+                : null,
           ),
           widget.child,
         ],

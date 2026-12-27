@@ -11,59 +11,82 @@ import 'package:flutter_nc_deck/src/core/nextcloud_files.dart';
 import 'package:flutter_nc_deck/src/core/schema_migrations.dart';
 import 'package:flutter_nc_deck/src/core/secret_store.dart';
 
-/// 按账号拿 [_clientCache] 化的客户端：只有地址/账号/密码变了才换实例。
+/// 按账号缓存客户端：key 是「地址 + 用户名 + 应用密码」。
 ///
-/// 之前这段缓存放在状态层的模块变量里，换容器/换测试就会互相污染；
-/// 放进服务里以后，一个内核一份，边界清楚。
-class DeckClientFactory {
-  DeckClient? _client;
-  String? _key;
+/// 以前这里只留「当前那一个」，多账号切来切去每切一次就重建一次 [Dio]，
+/// 连接池和 TLS 会话全丢，切回原来的账号也要重新握手。现在按账号各留一份，
+/// 来回切是零成本；只保留最近用过的几份（LRU），避免账号多时无限堆。
+class _ClientPool<T> {
+  _ClientPool(this._create, {this.capacity = 4});
 
-  DeckClient clientFor(DeckAccount account) {
-    final key =
-        '${account.baseUrl}\u0000${account.username}\u0000${account.appPassword}';
-    if (_client != null && _key == key) return _client!;
-    _key = key;
-    _client = create(account);
-    return _client!;
+  final T Function(DeckAccount account) _create;
+  final int capacity;
+  final Map<String, T> _items = {};
+
+  static String keyOf(DeckAccount account) =>
+      '${account.baseUrl}\u0000${account.username}\u0000${account.appPassword}';
+
+  T get(DeckAccount account) {
+    final key = keyOf(account);
+    final hit = _items.remove(key);
+    if (hit != null) {
+      // 重新插到队尾：Map 的插入顺序就是 LRU 顺序。
+      _items[key] = hit;
+      return hit;
+    }
+    final made = _create(account);
+    _items[key] = made;
+    while (_items.length > capacity) {
+      _dispose(_items.remove(_items.keys.first));
+    }
+    return made;
   }
 
-  /// 不想占用「当前客户端」位置时（比如后台补显示名），用这个临时建一个。
+  void clear() {
+    for (final item in _items.values) {
+      _dispose(item);
+    }
+    _items.clear();
+  }
+
+  /// 两个客户端都提供了 close()，但泛型上调不到，这里按类型分派。
+  static void _dispose(Object? item) {
+    if (item is DeckClient) item.close();
+    if (item is NextcloudFiles) item.close();
+  }
+}
+
+class DeckClientFactory {
+  late final _ClientPool<DeckClient> _pool =
+      _ClientPool((account) => create(account));
+
+  DeckClient clientFor(DeckAccount account) => _pool.get(account);
+
+  /// 不想占用缓存位置时（比如后台补显示名），用这个临时建一个；
+  /// 用完记得 close()，否则那条连接会一直挂在连接池里。
   DeckClient create(DeckAccount account) => DeckClient(
         baseUrl: account.baseUrl,
         username: account.username,
         appPassword: account.appPassword,
       );
 
-  void reset() {
-    _client = null;
-    _key = null;
-  }
+  void reset() => _pool.clear();
 }
 
 /// 网盘浏览客户端：同样按凭证缓存，理由跟 [DeckClientFactory] 一样——
 /// 换看板、改显示名都会产生新的账号对象，不缓存就会每次重建。
 class NextcloudFilesFactory {
-  NextcloudFiles? _files;
-  String? _key;
-
-  NextcloudFiles forAccount(DeckAccount account) {
-    final key =
-        '${account.baseUrl}\u0000${account.username}\u0000${account.appPassword}';
-    if (_files != null && _key == key) return _files!;
-    _key = key;
-    _files = NextcloudFiles(
+  late final _ClientPool<NextcloudFiles> _pool = _ClientPool(
+    (account) => NextcloudFiles(
       baseUrl: account.baseUrl,
       username: account.username,
       appPassword: account.appPassword,
-    );
-    return _files!;
-  }
+    ),
+  );
 
-  void reset() {
-    _files = null;
-    _key = null;
-  }
+  NextcloudFiles forAccount(DeckAccount account) => _pool.get(account);
+
+  void reset() => _pool.clear();
 }
 
 /// 每个账号一个本地库（缓存目录 + 离线队列），同一个账号复用同一个实例。

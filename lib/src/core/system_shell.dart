@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'dart:io';
+import 'package:flutter_nc_deck/src/core/deck_log.dart';
 import 'package:flutter_nc_deck/src/core/platform.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -42,7 +42,7 @@ class SystemShell {
       );
       return ok ?? false;
     } on PlatformException catch (e) {
-      debugPrint('设置图标角标失败：$e');
+      DeckLog.instance.warn('app', '设置图标角标失败：$e');
       return false;
     } on MissingPluginException {
       // 跑测试或还没接原生实现的时候走到这里，安静跳过。
@@ -62,7 +62,7 @@ class SystemShell {
           mode: LaunchMode.externalApplication,
         );
       } catch (e) {
-        debugPrint('打开通知设置失败：$e');
+        DeckLog.instance.warn('app', '打开通知设置失败：$e');
         return false;
       }
     }
@@ -70,7 +70,7 @@ class SystemShell {
       final ok = await _channel.invokeMethod<bool>('openNotificationSettings');
       return ok ?? false;
     } on PlatformException catch (e) {
-      debugPrint('打开通知设置失败：$e');
+      DeckLog.instance.warn('app', '打开通知设置失败：$e');
       return false;
     } on MissingPluginException {
       return false;

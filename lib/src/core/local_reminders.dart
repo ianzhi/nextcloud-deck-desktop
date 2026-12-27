@@ -3,8 +3,8 @@
 
 import 'dart:io';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:flutter_nc_deck/src/core/deck_log.dart';
 import 'package:flutter_nc_deck/src/core/reminders.dart';
-import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
@@ -50,7 +50,7 @@ ReminderScheduler? createReminderScheduler({
     final match = RegExp(r'API (\d+)').firstMatch(raw) ??
         RegExp(r'SDK (\d+)').firstMatch(raw);
     final sdk = int.tryParse(match?.group(1) ?? '');
-    debugPrint('Deck reminders: "$raw" → sdk=$sdk');
+    DeckLog.instance.info('notify', 'reminders 解析 "$raw" → sdk=$sdk');
     if (sdk != null && sdk < 26) return null;
     return LocalReminderScheduler(onTap: onTap);
   }

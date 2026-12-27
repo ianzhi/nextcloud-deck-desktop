@@ -273,7 +273,7 @@ Future<void> _attachLogs() async {
     );
   } catch (e) {
     // 拿不到应用目录时日志就不落盘，业务照常。
-    debugPrint('日志目录不可用：$e');
+    DeckLog.instance.warn('app', '日志目录不可用：$e');
   }
   // attach 之前打的刻度还在 Perf 的内存缓冲里，先补写回去，再收尾这一段。
   Perf.flushBuffer();

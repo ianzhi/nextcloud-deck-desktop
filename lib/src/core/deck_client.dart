@@ -157,11 +157,16 @@ class DeckClient {
     // 每个请求记一行日志：方法 + 路径 + 状态码 + 耗时（不记 query/body，
     // 那里可能带凭据或卡片正文）。
     _dio.interceptors.add(const _HttpLogInterceptor());
+    // 瞬时故障重试：只碰幂等请求，见 [_RetryInterceptor]。
+    _dio.interceptors.add(_RetryInterceptor(_dio));
   }
 
   final String baseUrl;
   final String username;
   final Dio _dio;
+
+  /// 断开连接池：账号被移除 / 被 LRU 挤出去时调用。
+  void close() => _dio.close(force: true);
 
   /// 条件请求用的 ETag 台账（板清单、单板各一条）。
   final EtagCache etags;
@@ -1500,6 +1505,64 @@ class DeckClient {
 /// 不碰 header（Authorization 就在这里）、不碰请求体（卡片正文、评论原文）、
 /// 不碰 query（有些接口把参数塞在 URL 上）：要排障看这四样就够定位，
 /// 真要看内容用户自己开会话级调试，不该由日志替他记下来。
+/// 瞬时故障重试。
+///
+/// 之前只有实时推送和离线队列有重试，普通 GET 一次 502 或连接被掐就让整块
+/// 看板报错、要用户手动点一次重试。这里补上：**只重试幂等请求**（GET/HEAD），
+/// 写操作绝不重放——同一条创建请求重放两次就是两张卡。
+class _RetryInterceptor extends Interceptor {
+  _RetryInterceptor(this._dio);
+
+  final Dio _dio;
+
+  /// 额外重试次数（总共最多 [attempts] + 1 次）。
+  static const int attempts = 2;
+
+  static const String _countKey = 'retryCount';
+
+  @override
+  Future<void> onError(
+    DioException err,
+    ErrorInterceptorHandler handler,
+  ) async {
+    final options = err.requestOptions;
+    final method = options.method.toUpperCase();
+    final idempotent = method == 'GET' || method == 'HEAD';
+    final tried = (options.extra[_countKey] as int?) ?? 0;
+    if (!idempotent || tried >= attempts || !_transient(err)) {
+      return handler.next(err);
+    }
+    // 300ms、900ms：第一次重试快点，第二次让服务端缓过来。
+    await Future<void>.delayed(Duration(milliseconds: 300 * (1 << tried)));
+    options.extra = {...options.extra, _countKey: tried + 1};
+    try {
+      final response = await _dio.fetch<dynamic>(options);
+      return handler.resolve(response);
+    } on DioException catch (e) {
+      return handler.next(e);
+    }
+  }
+
+  /// 值得再试一次的失败：连接层抖动，或服务端明确说「稍后再来」。
+  static bool _transient(DioException err) {
+    switch (err.type) {
+      case DioExceptionType.connectionTimeout:
+      case DioExceptionType.sendTimeout:
+      case DioExceptionType.receiveTimeout:
+      case DioExceptionType.connectionError:
+      case DioExceptionType.badCertificate:
+        return true;
+      case DioExceptionType.badResponse:
+        final status = err.response?.statusCode ?? 0;
+        return status == 429 || status == 502 || status == 503 || status == 504;
+      case DioExceptionType.cancel:
+      case DioExceptionType.unknown:
+      case DioExceptionType.transformTimeout:
+        return false;
+    }
+  }
+}
+
 class _HttpLogInterceptor extends Interceptor {
   const _HttpLogInterceptor();
 

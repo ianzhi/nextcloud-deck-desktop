@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'dart:async';
-import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:web_socket_channel/web_socket_channel.dart';
+import 'package:flutter_nc_deck/src/core/deck_log.dart';
 
 /// 连 Nextcloud 的 `notify_push` 长连接（纯 Dart，无平台插件）。
 ///
@@ -69,7 +69,7 @@ class PushSocket {
     try {
       token = await tokenProvider();
     } catch (e) {
-      debugPrint('Deck push: token failed: $e');
+      DeckLog.instance.warn('notify', 'push token 取失败：$e');
     }
     if (token == null || token.isEmpty) {
       _scheduleRetry();
@@ -83,7 +83,7 @@ class PushSocket {
       _sub = channel.stream.listen(
         (data) => _onMessage(data),
         onError: (Object e) {
-          debugPrint('Deck push: socket error: $e');
+          DeckLog.instance.warn('notify', 'push 连接出错：$e');
           _dropAndRetry();
         },
         onDone: _dropAndRetry,
@@ -93,7 +93,7 @@ class PushSocket {
       channel.sink.add('');
       channel.sink.add(token);
     } catch (e) {
-      debugPrint('Deck push: connect failed: $e');
+      DeckLog.instance.warn('notify', 'push 连接失败：$e');
       _dropAndRetry();
     }
   }

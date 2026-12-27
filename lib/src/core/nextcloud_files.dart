@@ -70,6 +70,9 @@ class NextcloudFiles {
   final String username;
   final Dio _dio;
 
+  /// 断开连接池：账号被移除 / 被 LRU 挤出去时调用。
+  void close() => _dio.close(force: true);
+
   /// `path` 为空表示用户根目录。
   Uri uriFor(String path, {bool folder = false}) {
     final segments = path

@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'dart:async';
+import 'package:flutter_nc_deck/src/core/deck_log.dart';
 import 'package:flutter_nc_deck/src/core/deck_client.dart';
 import 'package:flutter_nc_deck/src/core/push_socket.dart';
 import 'package:flutter_nc_deck/src/core/server_notifications.dart';
-import 'package:flutter/foundation.dart' show debugPrint;
 
 /// 推送"该去拉一次"的两种来源：长连接，或到点轮询。
 enum NotificationSource { socket, poll }
@@ -76,7 +76,7 @@ class NotificationSync {
   Future<void> _startSocket() async {
     final endpoints = await client.fetchPushEndpoints();
     if (endpoints == null || _stopped) {
-      debugPrint('Deck push: server has no notify_push, polling only');
+      DeckLog.instance.info('notify', '服务器没有 notify_push，走轮询');
       return;
     }
     final socket = PushSocket(
@@ -128,7 +128,7 @@ class NotificationSync {
       if (!first && fresh.isNotEmpty) onNew(fresh);
     } catch (e) {
       // 推送是锦上添花：网络抖动、服务器 500 都不该让应用出错。
-      debugPrint('Deck push: poll failed: $e');
+      DeckLog.instance.warn('notify', '通知轮询失败：$e');
     } finally {
       _polling = false;
     }
