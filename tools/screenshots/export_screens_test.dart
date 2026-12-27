@@ -27,7 +27,7 @@ import 'package:flutter_nc_deck/src/ui/design/theme.dart';
 import 'package:flutter_nc_deck/src/ui/features/board/due_view.dart';
 import 'package:flutter_nc_deck/src/ui/features/board/timeline_view.dart';
 import 'package:flutter_nc_deck/src/ui/features/card/card_detail.dart';
-import 'package:flutter_nc_deck/src/ui/pages/board_view.dart';
+import 'package:flutter_nc_deck/src/ui/features/board/view/board_view.dart';
 import 'package:flutter_nc_deck/src/ui/pages/me_view.dart';
 import 'package:flutter_nc_deck/src/ui/pages/my_day_view.dart';
 import 'package:flutter_nc_deck/src/ui/pages/notifications_view.dart';
@@ -290,7 +290,7 @@ void main() {
       addTearDown(tester.view.reset);
 
       final container = ProviderContainer(overrides: [
-        boardProvider.overrideWith((ref) => Stream.value(data.board)),
+        boardProvider.overrideWith((ref) => AsyncValue.data(data.board)),
         boardsProvider.overrideWith((ref) => Stream.value([data.board])),
         settingsProvider.overrideWith((ref) async => const DeckSettings()),
         selectedBoardIdProvider.overrideWith((ref) => 1),

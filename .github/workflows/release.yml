@@ -98,7 +98,7 @@ jobs:
       # 不阻断打包（这套测试 340 个用例并发跑，机器负载高时偶发抖动）。
       - name: 静态检查
         continue-on-error: true
-        run: flutter analyze --no-fatal-infos lib
+        run: flutter analyze --no-fatal-infos
 
       - name: 测试
         continue-on-error: true
@@ -307,7 +307,7 @@ jobs:
         run: flutter pub get
 
       - name: 静态检查
-        run: flutter analyze --no-fatal-infos lib
+        run: flutter analyze --no-fatal-infos
 
       # 同 macOS：测试失败在 ci.yml 里红，不阻断 deb 产出
       - name: 测试
@@ -363,7 +363,7 @@ jobs:
         run: flutter pub get
 
       - name: 静态检查
-        run: flutter analyze --no-fatal-infos lib
+        run: flutter analyze --no-fatal-infos
 
       - name: 构建（Release）
         run: flutter build windows --release
