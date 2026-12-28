@@ -46,6 +46,22 @@ def releaseKeyPassword = signingValue("keyPassword", "DECK_KEY_PASSWORD")
 def hasReleaseSigning = releaseStorePath != null &&
         releaseStorePassword != null && releaseKeyAliasValue != null && releaseKeyPassword != null
 
+// 本次构建要打进哪个架构。Flutter 传的是 android-arm / android-arm64 / android-x64
+// 这类写法；没传（比如直接跑 assembleRelease）就当作全部架构都要。
+def targetPlatforms = (project.findProperty("target-platform") ?: "")
+        .toString()
+        .split(",")
+        .collect { it.trim().toLowerCase() }
+        .findAll { !it.isEmpty() }
+def abiOf = [
+        "android-arm"  : "armeabi-v7a",
+        "android-arm64": "arm64-v8a",
+        "android-x64"  : "x86_64",
+]
+def wantedAbis = targetPlatforms.isEmpty()
+        ? ["armeabi-v7a", "arm64-v8a", "x86_64"]
+        : targetPlatforms.collect { abiOf[it] }.findAll { it != null }
+
 android {
     namespace = "com.ianzhi.flutter_nc_deck"
     // Flutter 3.50 默认给的是 36，但 flutter_local_notifications 23 起依赖
@@ -92,6 +108,25 @@ android {
         release {
             // 没配正式签名时退回 debug 签名：本地照样能跑，但别拿这种包发版。
             signingConfig = hasReleaseSigning ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+}
+
+// 只保留本次目标架构的 so。
+//
+// 有些插件 AAR 里带的是别的架构的少量 so（libdartjni、libdatastore_shared_counter
+// 这类），打包时会原样落进 lib/arm64-v8a、lib/x86_64。结果 apk 里出现一个**不完整**
+// 的 64 位目录：设备（现在基本都是 arm64）会按它选 64 位主 ABI，加载 libflutter.so
+// 时找不到文件，装上就崩。打单架构包时必须把别的目录剔掉。
+android {
+    packaging {
+        jniLibs {
+            def excluded = ["armeabi-v7a", "arm64-v8a", "x86_64", "x86"]
+                    .findAll { !wantedAbis.contains(it) }
+                    .collect { "lib/${it}/**" }
+            if (!excluded.isEmpty()) {
+                excludes += excluded
+            }
         }
     }
 }
