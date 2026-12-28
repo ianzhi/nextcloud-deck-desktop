@@ -114,6 +114,10 @@ Future<void> main() async {
         '${initial.hasAccounts ? '已登录' : '未登录'} · ${initial.accounts.length} 账号',
   );
 
+  // 锁屏要在首帧之前定下来：用刚读到的设置判一次，第一帧就是锁屏，
+  // 而不是先把看板画出来再盖上一层。
+  container.read(lockControllerProvider.notifier).primeStartup(initial);
+
   // 记一笔：到这里为止是「窗口能画出来之前必须做完」的全部代价。
   Perf.mark('boot.runApp');
   runApp(
@@ -154,6 +158,30 @@ void _afterFirstFrame(ProviderContainer container, DeckSettings initial) {
     gap: const Duration(milliseconds: 200),
     startAfter: const Duration(milliseconds: 1400),
   );
+
+  // 生物认证能力探测：首帧之后问系统一次，之后设置页打开时还会再对一次。
+  io.add('lock.biometric', () async {
+    await container
+        .read(biometricProvider)
+        .probe(reason: DeckStrings.current.lockBiometricDefault);
+  });
+
+  // 锁屏状态变了：托盘菜单换成锁定版，窗口标题也不该继续报卡片数。
+  container.listen<bool>(
+    lockedProvider,
+    (previous, next) {
+      shell.refreshTrayMenu();
+    },
+    fireImmediately: true,
+  );
+
+  // 键盘也算「人在用」。这条只是记活动，不拦任何键：真正拦键的是锁屏层。
+  HardwareKeyboard.instance.addHandler((event) {
+    if (event is KeyDownEvent) {
+      container.read(lockControllerProvider.notifier).noteActivity();
+    }
+    return false;
+  });
 
   // 看板数据变化时同步窗口标题 / 托盘提示（纯监听，不占时间）。
   container.listen(
@@ -377,7 +405,13 @@ class DeckApp extends ConsumerWidget {
             // 也就是用户真正等的那一段。translucent 不挡子级命中原有的手势。
             body: Listener(
               behavior: HitTestBehavior.translucent,
-              onPointerDown: (_) => Perf.noteInput(),
+              onPointerDown: (_) {
+                Perf.noteInput();
+                ref.read(lockControllerProvider.notifier).noteActivity();
+              },
+              // 滚轮也算「人在用」：只认点击的话，光看板滚两下就被锁了。
+              onPointerSignal: (_) =>
+                  ref.read(lockControllerProvider.notifier).noteActivity(),
               child: const DeckShell(),
             ),
           ),

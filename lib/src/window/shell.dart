@@ -197,6 +197,15 @@ class ShellController {
       menu?.addItem(item);
     }
 
+    // 锁着的时候托盘只剩「把窗口叫出来」和「退出」：刷新、新建卡片、搜索、
+    // 设置这些都是要看到内容的动作，锁屏期间不该从托盘绕进去。
+    if (_container.read(lockedProvider)) {
+      add(strings.trayShow, showPanel);
+      menu?.addSeparator();
+      add(strings.trayQuit, () => unawaited(quit()));
+      return menu!;
+    }
+
     add(strings.trayShow, showPanel);
     add(strings.trayRefresh, () => unawaited(_refresh()));
     add(strings.addCard, () {
@@ -213,6 +222,13 @@ class ShellController {
     menu?.addSeparator();
     add(strings.trayQuit, () => unawaited(quit()));
     return menu!;
+  }
+
+  /// 锁屏状态变了：菜单项跟着换一套（托盘菜单是原生的，改不了内容只能重建）。
+  void refreshTrayMenu() {
+    final tray = _tray;
+    if (tray == null) return;
+    tray.setContextMenu(_buildTrayMenu());
   }
 
   Future<void> _refresh() async {

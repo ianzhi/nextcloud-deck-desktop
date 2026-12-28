@@ -1,11 +1,15 @@
 // SPDX-FileCopyrightText: 2026 Ian Zhi
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'dart:io' show Platform;
+
 import 'package:flutter_nc_deck/src/core/app_identity.dart';
+import 'package:flutter_nc_deck/src/core/biometric.dart';
 import 'package:flutter_nc_deck/src/core/config.dart';
 import 'package:flutter_nc_deck/src/core/feedback.dart';
 import 'package:flutter_nc_deck/src/core/platform.dart';
 import 'package:flutter_nc_deck/src/core/third_party.dart';
+import 'package:flutter_nc_deck/src/core/user_profile.dart';
 import 'package:flutter_nc_deck/src/i18n/deck_strings.dart';
 import 'package:flutter_nc_deck/src/i18n/strings_scope.dart';
 import 'package:flutter_nc_deck/src/providers/providers.dart';
@@ -13,8 +17,11 @@ import 'package:flutter_nc_deck/src/state/updater_state.dart';
 import 'package:flutter_nc_deck/src/ui/design/components.dart';
 import 'package:flutter_nc_deck/src/ui/design/theme.dart';
 import 'package:flutter_nc_deck/src/ui/features/account/calendar_settings_group.dart';
+import 'package:flutter_nc_deck/src/ui/features/account/avatar_dialog.dart';
 import 'package:flutter_nc_deck/src/ui/features/account/donate_dialog.dart';
+import 'package:flutter_nc_deck/src/ui/features/account/user_status_dialog.dart';
 import 'package:flutter_nc_deck/src/ui/features/account/log_settings_group.dart';
+import 'package:flutter_nc_deck/src/ui/features/lock/lock_dialogs.dart';
 import 'package:flutter_nc_deck/src/ui/pages/feedback_page.dart';
 import 'package:flutter_nc_deck/src/ui/pages/notifications_settings_page.dart';
 import 'package:flutter_nc_deck/src/ui/util/responsive.dart';
@@ -24,7 +31,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+part 'parts/settings/account_section.dart';
 part 'parts/settings/settings_pickers.dart';
+part 'parts/settings/security_section.dart';
 part 'parts/settings/update_section.dart';
 
 /// 设置页：外观 / 语言 / 通知 / 同步 / 反馈 / 关于，一页到底。
@@ -60,6 +69,8 @@ class SettingsView extends ConsumerWidget {
         subtitle: meta,
         padding: const EdgeInsets.only(bottom: DeckSpace.lg),
       ),
+
+      const AccountSettingsGroup(),
 
       DeckGroup(
         label: context.s.themeSection,
@@ -146,6 +157,8 @@ class SettingsView extends ConsumerWidget {
           ),
         ],
       ),
+
+      const SecuritySettingsGroup(),
 
       const NotificationSettingsBody(),
 

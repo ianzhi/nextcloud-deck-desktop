@@ -6,6 +6,17 @@ import 'package:flutter_nc_deck/src/core/config.dart';
 import 'package:flutter_nc_deck/src/ui/design/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
+/// 头像缓存版本号：上传或恢复默认头像后 +1，[UserAvatar] 跟着重画，
+/// `?v=` 一变 `Image.network` 才会重新去服务器取——URL 不变时它一直在
+/// 内存里给旧图。
+///
+/// 这里故意不用 Riverpod：头像组件在侧栏、卡片、测试里到处被单点 pump，
+/// 不能因此要求每个调用点都有 ProviderScope。
+final ValueNotifier<int> avatarRevision = ValueNotifier<int>(0);
+
+/// 换头像后调用一次，全应用的头像一起刷新。
+void bumpAvatarRevision() => avatarRevision.value++;
+
 /// 任意用户头像：走 Nextcloud 的 /avatar 接口（需要带 Basic 认证头，
 /// 私有实例不带头会 401），拿不到就退回首字母色块，绝不影响主流程。
 ///
@@ -66,19 +77,22 @@ class UserAvatar extends StatelessWidget {
     // 没存密码时这个请求必然 401，白跑一趟还可能拖慢首帧，直接上字母块。
     if (current == null || current.appPassword.isEmpty) return fallback;
 
-    return ClipOval(
-      child: Image.network(
-        _avatarUrl,
-        width: size,
-        height: size,
-        fit: BoxFit.cover,
-        headers: {
-          'Authorization': 'Basic '
-              '${base64Encode(utf8.encode('${current.username}:${current.appPassword}'))}',
-        },
-        errorBuilder: (_, __, ___) => fallback,
-        loadingBuilder: (context, child, progress) =>
-            progress == null ? child : fallback,
+    return ValueListenableBuilder<int>(
+      valueListenable: avatarRevision,
+      builder: (context, revision, _) => ClipOval(
+        child: Image.network(
+          '$_avatarUrl?v=$revision',
+          width: size,
+          height: size,
+          fit: BoxFit.cover,
+          headers: {
+            'Authorization': 'Basic '
+                '${base64Encode(utf8.encode('${current.username}:${current.appPassword}'))}',
+          },
+          errorBuilder: (_, __, ___) => fallback,
+          loadingBuilder: (context, child, progress) =>
+              progress == null ? child : fallback,
+        ),
       ),
     );
   }

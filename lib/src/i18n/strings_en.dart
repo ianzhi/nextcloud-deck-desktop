@@ -1380,4 +1380,263 @@ class EnStrings extends DeckStrings {
   String get mdPreview => 'Preview';
   @override
   String get mdEmptyPreview => 'Nothing here yet.';
+
+  // ---------------------------------------------------------------- Lock screen
+  @override
+  String get lockTitle => 'Locked';
+  @override
+  String get lockWhyStartup => 'Locked for this launch';
+  @override
+  String lockWhyIdle(int minutes) =>
+      'Locked automatically after $minutes minutes idle';
+  @override
+  String get lockWhyManual => 'Locked manually';
+  @override
+  String get lockWhyAccountChanged => 'Account switched, lock again';
+  @override
+  String get lockPasswordHint => 'Enter unlock password';
+  @override
+  String get lockUnlock => 'Unlock';
+  @override
+  String lockUnlockIn(int seconds) => 'Unlock (${seconds}s)';
+  @override
+  String lockWrongPassword(int remaining) =>
+      'Wrong password · $remaining attempts left';
+  @override
+  String lockCoolingDown(int seconds) => 'Try again in $seconds s';
+  @override
+  String get lockTooManyAttempts => 'Too many attempts · cooling down';
+  @override
+  String get lockBiometricDefault => 'Unlock with biometrics';
+  @override
+  String get lockBiometricTouchId => 'Unlock with Touch ID';
+  @override
+  String get lockBiometricHello => 'Unlock with Windows Hello';
+  @override
+  String get lockBiometricFingerprint => 'Unlock with fingerprint';
+  @override
+  String get lockForgot => 'Forgot it?';
+  @override
+  String get lockUseAccountPassword => 'Unlock with Nextcloud account';
+  @override
+  String get lockAccountDialogTitle => 'Unlock with account password';
+  @override
+  String get lockAccountDialogNote =>
+      'Use this account\'s app password or login password. Credentials stored on this device are checked offline first; the server is only asked if they do not match.';
+  @override
+  String get lockAccountLabel => 'Account';
+  @override
+  String get lockAccountPasswordHint => 'App password or login password';
+  @override
+  String get lockAccountRejected => 'Wrong account or password';
+  @override
+  String get lockAccountOffline =>
+      'Cannot reach the server to verify, use the lock password instead';
+  @override
+  String get lockNoPasswordSet => 'No unlock password set';
+
+  // ---------------------------------------------------------------- Settings · Security
+  @override
+  String get securitySection => 'Security';
+  @override
+  String get securitySectionHint => 'Lock screen and how to unlock';
+  @override
+  String get lockRowTitle => 'Lock screen';
+  @override
+  String get lockRowHint => 'Require unlock at launch and after idle';
+  @override
+  String get lockPasswordRow => 'Unlock password';
+  @override
+  String get lockPasswordSet => 'Set';
+  @override
+  String get lockPasswordNotSet => 'Not set';
+  @override
+  String get lockBiometricRow => 'Biometrics';
+  @override
+  String get lockBiometricRowHintTouch => 'Touch ID instead of password';
+  @override
+  String get lockBiometricRowHintGeneric => 'Biometrics instead of password';
+  @override
+  String get lockBiometricUnavailable => 'No biometrics available on this device';
+  @override
+  String get lockAutoLockRow => 'Auto lock';
+  @override
+  String lockMinutes(int minutes) => '$minutes min';
+  @override
+  String get lockNever => 'Never (lock at launch only)';
+  @override
+  String get lockNow => 'Lock now';
+  @override
+  String get lockNeedPasswordFirst => 'Set an unlock password first';
+  @override
+  String get lockSetPasswordTitle => 'Set unlock password';
+  @override
+  String get lockSetPasswordSubtitle => 'Only used to unlock this app, stored locally';
+  @override
+  String get lockChangePasswordTitle => 'Change unlock password';
+  @override
+  String get lockCurrentPassword => 'Current password';
+  @override
+  String get lockNewPassword => 'New password';
+  @override
+  String get lockRepeatPassword => 'Repeat it';
+  @override
+  String get lockPasswordMismatch => 'The two entries do not match';
+  @override
+  String get lockPasswordTooShort => 'At least 6 characters';
+  @override
+  String lockStrength(int level) =>
+      level <= 0 ? 'Weak' : (level == 1 ? 'Fair' : 'Strong');
+  @override
+  String get lockPasswordNote =>
+      'Used only to unlock this app. Never uploaded, never part of account login.';
+  @override
+  String get lockPasswordForgetHint =>
+      'If you forget it, unlock with your Nextcloud account password.';
+  @override
+  String get lockPasswordWrongCurrent => 'Current password is wrong';
+
+  @override
+  String get accountSection => 'Account';
+  @override
+  String get accountSectionHint => 'Name, avatar and status all live on the server';
+  @override
+  String get profileTitle => 'Profile';
+  @override
+  String get profileReadonlyMeta => 'Read-only · from the server';
+  @override
+  String get profileRowOnlineStatus => 'Availability';
+  @override
+  String get profileRowStatusMessage => 'Status message';
+  @override
+  String get profileRowAvatar => 'Avatar';
+  @override
+  String get profileRowAvatarChange => 'Change…';
+  @override
+  String get profileRowManageAccounts => 'Manage accounts';
+  @override
+  String get presenceOnline => 'Online';
+  @override
+  String get presenceOnlineHint => 'Notifications arrive as usual';
+  @override
+  String get presenceAway => 'Away';
+  @override
+  String get presenceAwayHint => 'Stepped out for a moment';
+  @override
+  String get presenceDnd => 'Do not disturb';
+  @override
+  String get presenceDndHint => 'Mute incoming message alerts';
+  @override
+  String get presenceInvisible => 'Invisible';
+  @override
+  String get presenceInvisibleHint => 'Shows as offline, still receives notifications';
+  @override
+  String get presenceOffline => 'Offline';
+
+  @override
+  String get userStatusTitle => 'Availability';
+  @override
+  String get userStatusSubtitle =>
+      'This is what others see next to your avatar in shares';
+  @override
+  String get statusMessageLabel => 'Status message';
+  @override
+  String get statusMessageHint => 'What are you up to?';
+  @override
+  String get statusMessageClear => 'Clear';
+  @override
+  String get statusKeepLabel => 'Keep for';
+  @override
+  String get statusKeepForever => 'Always show';
+  @override
+  String get statusKeep30m => 'Clear in 30 minutes';
+  @override
+  String get statusKeep1h => 'Clear in 1 hour';
+  @override
+  String get statusKeep4h => 'Clear in 4 hours';
+  @override
+  String get statusKeepToday => 'Clear at end of day';
+  @override
+  String get statusSaved => 'Status updated';
+  @override
+  String get statusSaveFailed => 'Could not save the status';
+
+  @override
+  String get profileGroupAbout => 'Profile';
+  @override
+  String get profileFieldDisplayName => 'Display name';
+  @override
+  String get profileFieldEmail => 'Email';
+  @override
+  String get profileFieldPhone => 'Phone';
+  @override
+  String get profileFieldAddress => 'Address';
+  @override
+  String get profileFieldWebsite => 'Website';
+  @override
+  String get profileFieldTwitter => 'Twitter';
+  @override
+  String get profileFieldBluesky => 'Bluesky';
+  @override
+  String get profileFieldFediverse => 'Fediverse';
+  @override
+  String get profileFieldOrganisation => 'Organisation';
+  @override
+  String get profileFieldRole => 'Role';
+  @override
+  String get profileFieldHeadline => 'Headline';
+  @override
+  String get profileFieldBiography => 'About';
+  @override
+  String get profileFieldPronouns => 'Pronouns';
+  @override
+  String get profileGroupAccount => 'Account';
+  @override
+  String get profileFieldGroups => 'Groups';
+  @override
+  String get profileFieldLanguage => 'Language / time zone';
+  @override
+  String get profileFieldLastLogin => 'Last login';
+  @override
+  String get profileGroupStorage => 'Storage';
+  @override
+  String get profileQuotaUsed => 'used';
+  @override
+  String get profileQuotaUnlimited => 'No quota limit';
+  @override
+  String get profileEditOnServer => 'Edit on server';
+  @override
+  String get profileLockNote =>
+      'These fields cannot be edited here: Nextcloud requires a password confirmation on the web (an app password does not count). Status and avatar are not affected and can be changed on the previous page.';
+  @override
+  String get profileEmpty => 'The server returned no profile fields';
+  @override
+  String get errorProfileLoad => "Couldn't load profile";
+  @override
+  String get profileAdminTag => 'Admin';
+
+  @override
+  String get avatarDialogTitle => 'Change avatar';
+  @override
+  String get avatarDialogSubtitle =>
+      'The avatar is stored on your server; this just uploads the picture';
+  @override
+  String get avatarPick => 'Choose image…';
+  @override
+  String get avatarRestore => 'Use default';
+  @override
+  String get avatarUpload => 'Upload';
+  @override
+  String get avatarFormatHint => 'PNG / JPG · 512×512 suggested · cropped to a square';
+  @override
+  String get avatarUploaded => 'Avatar updated';
+  @override
+  String get avatarRestored => 'Default avatar restored';
+  @override
+  String get avatarPickFirst => 'Pick an image first';
+  @override
+  String get avatarTooLarge => 'Image must be under 2 MB';
+  @override
+  String get avatarSessionRejected =>
+      'The server did not accept this upload; you may need to sign in again';
 }

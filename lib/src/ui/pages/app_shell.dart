@@ -17,6 +17,7 @@ import 'package:flutter_nc_deck/src/ui/features/card/card_detail.dart';
 import 'package:flutter_nc_deck/src/ui/features/feedback/app_toast_host.dart';
 import 'package:flutter_nc_deck/src/ui/features/notifications/in_app_toast.dart';
 import 'package:flutter_nc_deck/src/ui/features/search/search_sheet.dart';
+import 'package:flutter_nc_deck/src/ui/features/lock/lock_screen.dart';
 import 'package:flutter_nc_deck/src/ui/features/sync/conflict_dialog.dart';
 import 'package:flutter_nc_deck/src/ui/pages/board_trash_view.dart';
 import 'package:flutter_nc_deck/src/ui/features/board/view/board_view.dart';
@@ -25,6 +26,7 @@ import 'package:flutter_nc_deck/src/ui/features/account/logs_page.dart';
 import 'package:flutter_nc_deck/src/ui/pages/me_view.dart';
 import 'package:flutter_nc_deck/src/ui/pages/my_day_view.dart';
 import 'package:flutter_nc_deck/src/ui/pages/notifications_view.dart';
+import 'package:flutter_nc_deck/src/ui/features/account/profile_page.dart';
 import 'package:flutter_nc_deck/src/ui/pages/settings_view.dart';
 import 'package:flutter_nc_deck/src/ui/pages/third_party_page.dart';
 import 'package:flutter_nc_deck/src/ui/util/responsive.dart';
@@ -84,11 +86,10 @@ Widget _widePanel(PanelView panel, VoidCallback toSettings) {
     PanelView.settings => const SettingsView(),
     // 从设置「关于 / 第三方」进的二级面板：右栏换内容，侧栏不动，
     // 页头一条返回回到设置，行为跟其他面板一致。
-    PanelView.licenses =>
-      LicensesPage(embedded: true, onBack: toSettings),
-    PanelView.thirdParty =>
-      ThirdPartyPage(embedded: true, onBack: toSettings),
+    PanelView.licenses => LicensesPage(embedded: true, onBack: toSettings),
+    PanelView.thirdParty => ThirdPartyPage(embedded: true, onBack: toSettings),
     PanelView.logs => LogsPage(embedded: true, onBack: toSettings),
+    PanelView.profile => ProfilePage(embedded: true, onBack: toSettings),
   };
 }
 
@@ -103,6 +104,7 @@ String _panelPerfName(PanelView panel) => switch (panel) {
       PanelView.licenses => 'licenses',
       PanelView.thirdParty => 'thirdParty',
       PanelView.logs => 'logs',
+      PanelView.profile => 'profile',
     };
 
 /// 宽屏：左边侧栏一直钉在那儿，只换右边的内容。
@@ -296,216 +298,223 @@ class DeckShell extends ConsumerWidget {
 
     return Material(
       color: DeckPalette.bg,
-      child: settingsAsync.when(
-        loading: () => const Center(
-          child: SizedBox(
-            width: 18,
-            height: 18,
-            child: CircularProgressIndicator(strokeWidth: 2),
+      // 锁屏闸门套在最外层：它一盖就盖住整个窗口（含侧栏、标签栏、横幅），
+      // 而不是只在右侧内容区上贴一层。
+      child: LockGate(
+        child: settingsAsync.when(
+          loading: () => const Center(
+            child: SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
           ),
-        ),
-        error: (e, _) => EmptyHint(
-          icon: Icons.error_outline,
-          title: context.s.errorReadAccounts,
-          detail: '$e',
-        ),
-        data: (settings) {
-          // 一个账号都没有 → 整页登录引导；已经登录时设置页单独占据整块区域。
-          if (!settings.hasAccounts) {
-            return const LoginView();
-          }
-          return LayoutBuilder(builder: (context, constraints) {
-            // 窄屏（手机）：内容区 + 底部标签栏；宽屏：维持左右分栏、无标签栏。
-            final narrow = constraints.maxWidth < kCompactBreakpoint;
-            final Widget body;
-            if (narrow) {
-              // IndexedStack 让切标签时看板保持挂着：滚动位置、正在输入的卡片
-              // 都不会因为去「我的」看一眼再回来就被重建。
-              // 窄屏第二个标签是「我的」（入口列表），宽屏仍是完整设置页。
-              // 两个目的地都一直挂着（滚动位置、正在输入的卡片不丢），切换时
-              // 像系统底部标签栏那样淡入淡出，而不是硬切。
-              final index = switch (view) {
-                PanelView.board => 0,
-                PanelView.myDay => 1,
-                PanelView.notifications => 2,
-                PanelView.trash => 3,
-                PanelView.settings => 4,
-                // 窄屏没有这两个面板：入口在「我的」里直接 push 整页，
-                // 这里只是让 switch 保持穷尽，落到「我的」上也不会出事。
-                PanelView.licenses => 4,
-                PanelView.thirdParty => 4,
-                PanelView.logs => 4,
-              };
-              final myDayMounted = ref.watch(myDayMountedProvider);
-              body = _SidebarDrawerOverlay(
-                child: Stack(
-                  children: [
-                    // 名字单独列：PerfPage 只负责量时间，页面本体保持原样。
-                    for (final (i, (name, page)) in [
-                      ('board', const BoardView()),
-                      // 没打开过就不挂：这块一挂就会跨看板拉数据，启动时白花
-                      // 一堆请求。打开过一次之后常驻，滚动位置和勾选状态不丢。
-                      (
-                        'myDay',
-                        myDayMounted
-                            ? const MyDayView()
-                            : const SizedBox.shrink()
-                      ),
-                      (
-                        'notifications',
-                        ref.watch(notificationsMountedProvider)
-                            ? const NotificationsView()
-                            : const SizedBox.shrink()
-                      ),
-                      // 回收站同理：没点开过不挂，免得启动时白拉一次服务器回收站。
-                      (
-                        'trash',
-                        ref.watch(boardTrashMountedProvider)
-                            ? const BoardTrashView()
-                            : const SizedBox.shrink()
-                      ),
-                      ('me', const MeView()),
-                    ].indexed)
-                      IgnorePointer(
-                        ignoring: i != index,
-                        child: AnimatedOpacity(
-                          opacity: i == index ? 1 : 0,
-                          duration: const Duration(milliseconds: 180),
-                          curve: Curves.easeOut,
-                          // 看不见的页面里的转圈动画不能一直跑：既浪费帧，
-                          // 也会让测试里 pumpAndSettle 永远等不到静止。
-                          child: TickerMode(
-                            enabled: i == index,
-                            // 常挂的页面只有可见性在变，切回来也要记一帧。
-                            child: PerfPage(
-                              name: name,
-                              visible: i == index,
-                              child: page,
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              );
-            } else {
-              // 二级面板的返回：回设置页。侧栏不动，只换右栏。
-              void toSettings() =>
-                  ref.read(panelViewProvider.notifier).state = PanelView.settings;
-              // 桌面右栏和窄屏同一套规矩：**点过才挂、挂上常驻**，切页只换
-              // 可见性。以前是每换一页就新建实例、离开即销毁，切回看板要重走
-              // 一遍首屏（实测 76~180ms），滚动位置和正在编辑的卡片也一起丢。
-              // 藏起来的页面走 Offstage：不参与布局与绘制，不白占帧。
-              final opened = ref.watch(openedPanelsProvider);
-              body = _WideSplit(
-                right: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    for (final panel in PanelView.values)
-                      if (opened.contains(panel))
-                        Offstage(
-                          offstage: panel != view,
-                          child: TickerMode(
-                            enabled: panel == view,
-                            child: PerfPage(
-                              name: _panelPerfName(panel),
-                              visible: panel == view,
-                              child: _widePanel(panel, toSettings),
-                            ),
-                          ),
-                        ),
-                  ],
-                ),
-              );
+          error: (e, _) => EmptyHint(
+            icon: Icons.error_outline,
+            title: context.s.errorReadAccounts,
+            detail: '$e',
+          ),
+          data: (settings) {
+            // 一个账号都没有 → 整页登录引导；已经登录时设置页单独占据整块区域。
+            if (!settings.hasAccounts) {
+              return const LoginView();
             }
-
-            // 应用内通知浮在所有内容之上（右上角那一叠），所以套一层 Stack。
-            final content = Stack(
-              children: [
-                Column(
-                  children: [
-                if (unsynced.isNotEmpty || queued > 0)
-                  UnsyncedBar(
-                    failed: unsynced.length,
-                    queued: queued,
-                    onOpen: () => showSyncConflicts(context, ref),
+            return LayoutBuilder(builder: (context, constraints) {
+              // 窄屏（手机）：内容区 + 底部标签栏；宽屏：维持左右分栏、无标签栏。
+              final narrow = constraints.maxWidth < kCompactBreakpoint;
+              final Widget body;
+              if (narrow) {
+                // IndexedStack 让切标签时看板保持挂着：滚动位置、正在输入的卡片
+                // 都不会因为去「我的」看一眼再回来就被重建。
+                // 窄屏第二个标签是「我的」（入口列表），宽屏仍是完整设置页。
+                // 两个目的地都一直挂着（滚动位置、正在输入的卡片不丢），切换时
+                // 像系统底部标签栏那样淡入淡出，而不是硬切。
+                final index = switch (view) {
+                  PanelView.board => 0,
+                  PanelView.myDay => 1,
+                  PanelView.notifications => 2,
+                  PanelView.trash => 3,
+                  PanelView.settings => 4,
+                  // 窄屏没有这两个面板：入口在「我的」里直接 push 整页，
+                  // 这里只是让 switch 保持穷尽，落到「我的」上也不会出事。
+                  PanelView.licenses => 4,
+                  PanelView.thirdParty => 4,
+                  PanelView.logs => 4,
+                  PanelView.profile => 4,
+                };
+                final myDayMounted = ref.watch(myDayMountedProvider);
+                body = _SidebarDrawerOverlay(
+                  child: Stack(
+                    children: [
+                      // 名字单独列：PerfPage 只负责量时间，页面本体保持原样。
+                      for (final (i, (name, page)) in [
+                        ('board', const BoardView()),
+                        // 没打开过就不挂：这块一挂就会跨看板拉数据，启动时白花
+                        // 一堆请求。打开过一次之后常驻，滚动位置和勾选状态不丢。
+                        (
+                          'myDay',
+                          myDayMounted
+                              ? const MyDayView()
+                              : const SizedBox.shrink()
+                        ),
+                        (
+                          'notifications',
+                          ref.watch(notificationsMountedProvider)
+                              ? const NotificationsView()
+                              : const SizedBox.shrink()
+                        ),
+                        // 回收站同理：没点开过不挂，免得启动时白拉一次服务器回收站。
+                        (
+                          'trash',
+                          ref.watch(boardTrashMountedProvider)
+                              ? const BoardTrashView()
+                              : const SizedBox.shrink()
+                        ),
+                        ('me', const MeView()),
+                      ].indexed)
+                        IgnorePointer(
+                          ignoring: i != index,
+                          child: AnimatedOpacity(
+                            opacity: i == index ? 1 : 0,
+                            duration: const Duration(milliseconds: 180),
+                            curve: Curves.easeOut,
+                            // 看不见的页面里的转圈动画不能一直跑：既浪费帧，
+                            // 也会让测试里 pumpAndSettle 永远等不到静止。
+                            child: TickerMode(
+                              enabled: i == index,
+                              // 常挂的页面只有可见性在变，切回来也要记一帧。
+                              child: PerfPage(
+                                name: name,
+                                visible: i == index,
+                                child: page,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
-                if (signedOut)
-                  SignedOutBanner(
-                    message: context.s.authExpiredBanner,
-                    onSignIn: () {
-                      ref.read(panelViewProvider.notifier).state =
-                          PanelView.settings;
-                      ref.read(sidebarDrawerProvider.notifier).state = false;
+                );
+              } else {
+                // 二级面板的返回：回设置页。侧栏不动，只换右栏。
+                void toSettings() =>
+                    ref.read(panelViewProvider.notifier).state =
+                        PanelView.settings;
+                // 桌面右栏和窄屏同一套规矩：**点过才挂、挂上常驻**，切页只换
+                // 可见性。以前是每换一页就新建实例、离开即销毁，切回看板要重走
+                // 一遍首屏（实测 76~180ms），滚动位置和正在编辑的卡片也一起丢。
+                // 藏起来的页面走 Offstage：不参与布局与绘制，不白占帧。
+                final opened = ref.watch(openedPanelsProvider);
+                body = _WideSplit(
+                  right: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      for (final panel in PanelView.values)
+                        if (opened.contains(panel))
+                          Offstage(
+                            offstage: panel != view,
+                            child: TickerMode(
+                              enabled: panel == view,
+                              child: PerfPage(
+                                name: _panelPerfName(panel),
+                                visible: panel == view,
+                                child: _widePanel(panel, toSettings),
+                              ),
+                            ),
+                          ),
+                    ],
+                  ),
+                );
+              }
+
+              // 应用内通知浮在所有内容之上（右上角那一叠），所以套一层 Stack。
+              final content = Stack(
+                children: [
+                  Column(
+                    children: [
+                      if (unsynced.isNotEmpty || queued > 0)
+                        UnsyncedBar(
+                          failed: unsynced.length,
+                          queued: queued,
+                          onOpen: () => showSyncConflicts(context, ref),
+                        ),
+                      if (signedOut)
+                        SignedOutBanner(
+                          message: context.s.authExpiredBanner,
+                          onSignIn: () {
+                            ref.read(panelViewProvider.notifier).state =
+                                PanelView.settings;
+                            ref.read(sidebarDrawerProvider.notifier).state =
+                                false;
+                          },
+                        ),
+                      if (banner != null)
+                        ErrorBanner(
+                          message: banner,
+                          onClose: () => _dismiss(ref),
+                        ),
+                      Expanded(
+                        // 窄屏的标题栏自己吃状态栏 inset（并铺 surface 色），这里再包
+                        // 一层 SafeArea 会多出一条空白；宽屏桌面上 inset 本来就是 0。
+                        child: body,
+                      ),
+                      if (narrow) const DeckTabBar(),
+                    ],
+                  ),
+                  const AppToastHost(),
+                  const InAppToastHost(),
+                ],
+              );
+
+              if (!narrow) {
+                // 桌面快捷键：⌘F / Ctrl+F 打开搜索。用 Focus 包一层接键，
+                // 输入框自己会拿焦点，不会和这里的兜底抢。
+                return Focus(
+                  autofocus: true,
+                  child: CallbackShortcuts(
+                    bindings: {
+                      const SingleActivator(LogicalKeyboardKey.keyF,
+                          meta: true): () => showCardSearch(context, ref),
+                      const SingleActivator(LogicalKeyboardKey.keyF,
+                          control: true): () => showCardSearch(context, ref),
                     },
+                    child: content,
                   ),
-                if (banner != null)
-                  ErrorBanner(
-                    message: banner,
-                    onClose: () => _dismiss(ref),
-                  ),
-                Expanded(
-                  // 窄屏的标题栏自己吃状态栏 inset（并铺 surface 色），这里再包
-                  // 一层 SafeArea 会多出一条空白；宽屏桌面上 inset 本来就是 0。
-                  child: body,
-                ),
-                if (narrow) const DeckTabBar(),
-                  ],
-                ),
-                const AppToastHost(),
-                const InAppToastHost(),
-              ],
-            );
+                );
+              }
 
-            if (!narrow) {
-              // 桌面快捷键：⌘F / Ctrl+F 打开搜索。用 Focus 包一层接键，
-              // 输入框自己会拿焦点，不会和这里的兜底抢。
-              return Focus(
-                autofocus: true,
-                child: CallbackShortcuts(
-                  bindings: {
-                    const SingleActivator(LogicalKeyboardKey.keyF, meta: true):
-                        () => showCardSearch(context, ref),
-                    const SingleActivator(LogicalKeyboardKey.keyF,
-                        control: true): () => showCardSearch(context, ref),
+              // 底部标签栏是 surface 色，系统手势条那块也得跟着它，
+              // 否则标签栏下面会多出一条页面底色的带子。
+              return AnnotatedRegion<SystemUiOverlayStyle>(
+                value: SystemUiOverlayStyle(
+                  statusBarColor: DeckPalette.surface,
+                  statusBarIconBrightness:
+                      Theme.of(context).brightness == Brightness.dark
+                          ? Brightness.light
+                          : Brightness.dark,
+                  systemNavigationBarColor: DeckPalette.surface,
+                  systemNavigationBarDividerColor: Colors.transparent,
+                  systemNavigationBarContrastEnforced: false,
+                ),
+                // Android / iOS 的返回键：先收抽屉，再退「我的」，最后交给系统退出。
+                child: PopScope(
+                  canPop: !drawerOpen && view == PanelView.board,
+                  onPopInvokedWithResult: (didPop, result) {
+                    if (didPop) return;
+                    if (drawerOpen) {
+                      ref.read(sidebarDrawerProvider.notifier).state = false;
+                      return;
+                    }
+                    if (view != PanelView.board) {
+                      ref.read(panelViewProvider.notifier).state =
+                          PanelView.board;
+                    }
                   },
                   child: content,
                 ),
               );
-            }
-
-            // 底部标签栏是 surface 色，系统手势条那块也得跟着它，
-            // 否则标签栏下面会多出一条页面底色的带子。
-            return AnnotatedRegion<SystemUiOverlayStyle>(
-              value: SystemUiOverlayStyle(
-                statusBarColor: DeckPalette.surface,
-                statusBarIconBrightness:
-                    Theme.of(context).brightness == Brightness.dark
-                        ? Brightness.light
-                        : Brightness.dark,
-                systemNavigationBarColor: DeckPalette.surface,
-                systemNavigationBarDividerColor: Colors.transparent,
-                systemNavigationBarContrastEnforced: false,
-              ),
-              // Android / iOS 的返回键：先收抽屉，再退「我的」，最后交给系统退出。
-              child: PopScope(
-                canPop: !drawerOpen && view == PanelView.board,
-                onPopInvokedWithResult: (didPop, result) {
-                  if (didPop) return;
-                  if (drawerOpen) {
-                    ref.read(sidebarDrawerProvider.notifier).state = false;
-                    return;
-                  }
-                  if (view != PanelView.board) {
-                    ref.read(panelViewProvider.notifier).state =
-                        PanelView.board;
-                  }
-                },
-                child: content,
-              ),
-            );
-          });
-        },
+            });
+          },
+        ),
       ),
     );
   }

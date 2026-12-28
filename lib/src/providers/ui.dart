@@ -54,7 +54,10 @@ enum PanelView {
   thirdParty,
 
   /// 设置 →「查看日志」进的二级面板。
-  logs
+  logs,
+
+  /// 设置 →「账号」→ 个人资料进的二级面板。
+  profile
 }
 
 final panelViewProvider = StateProvider<PanelView>((ref) => PanelView.board);

@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:flutter_nc_deck/src/core/config.dart';
+import 'package:flutter_nc_deck/src/core/lock_password.dart';
 import 'package:flutter_nc_deck/src/providers/providers.dart';
 import 'package:flutter_nc_deck/src/core/login_flow.dart';
 import 'package:flutter_nc_deck/src/core/system_shell.dart';
@@ -74,6 +75,9 @@ class AccountActions {
   /// 讲究：先切界面状态（快），再让同步拿新账号的队列（读写都靠它），最后才是
   /// 后台的推送、提醒、日历（都可失败、都只影响附加能力）。
   Future<void> _afterAccountChanged() async {
+    // 换人就得重新验一次身份：上一个人的解锁状态不能顺延给下一个账号。
+    // 放在最前面——先把界面挡住，再去做后面那些耗时的重建。
+    unawaited(_ref.read(lockControllerProvider.notifier).lockForAccountChange());
     _ref.read(panelViewProvider.notifier).state = PanelView.board;
     _ref.read(panelErrorProvider.notifier).state = null;
     _resetBoardSelection();
@@ -293,6 +297,47 @@ class AccountActions {
     final settings = await _load();
     if (settings.logMaxMegabytes == megabytes) return;
     await _save(settings.copyWith(logMaxMegabytes: megabytes));
+  }
+
+  // ------------------------------------------------------------------ 锁屏
+
+  /// 锁屏总开关。打开前必须先有密码——没有密码的锁屏等于把用户自己关在外面。
+  Future<bool> setLockEnabled(bool enabled) async {
+    final settings = await _load();
+    if (enabled && !settings.hasLockPassword) return false;
+    if (settings.lockEnabled == enabled) return true;
+    await _save(settings.copyWith(lockEnabled: enabled));
+    return true;
+  }
+
+  /// 生物认证开关。只影响锁屏上那个按钮，不影响密码解锁。
+  Future<void> setLockBiometric(bool enabled) async {
+    final settings = await _load();
+    if (settings.lockBiometric == enabled) return;
+    await _save(settings.copyWith(lockBiometric: enabled));
+  }
+
+  /// 空闲多久自动锁。
+  Future<void> setLockIdle(DeckAutoLock idle) async {
+    final settings = await _load();
+    if (settings.lockIdle == idle) return;
+    await _save(settings.copyWith(lockIdle: idle));
+  }
+
+  /// 设置/修改解锁密码：只存 PBKDF2 摘要，明文不落盘。
+  Future<void> setLockPassword(String password) async {
+    final hash = await LockPassword.hash(password);
+    final settings = await _load();
+    await _save(settings.copyWith(lockPasswordHash: hash));
+  }
+
+  /// 取消锁屏：清掉密码并把总开关关掉，免得留下「有密码但开关关着」的状态。
+  Future<void> clearLockPassword() async {
+    final settings = await _load();
+    await _save(settings.copyWith(
+      clearLockPassword: true,
+      lockEnabled: false,
+    ));
   }
 
   /// 记下这个账号最后看的看板，下次切换回来直接回到同一块。

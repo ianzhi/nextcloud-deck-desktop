@@ -1,7 +1,7 @@
 name: flutter_nc_deck
 description: "Nextcloud Deck 第三方客户端：离线可用、拖动排序、浏览器一键授权。支持 macOS、Windows、Linux 与 Android，计划覆盖 iOS。"
 publish_to: 'none'
-version: 0.4.16+33
+version: 0.4.17+34
 
 environment:
   sdk: '>=3.4.1 <4.0.0'
@@ -51,6 +51,7 @@ dependencies:
   flutter_markdown_plus: ^1.1.0
 
   markdown: any
+  local_auth: ^3.0.4
 dev_dependencies:
   flutter_test:
     sdk: flutter

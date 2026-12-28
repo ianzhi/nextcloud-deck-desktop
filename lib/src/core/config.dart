@@ -241,6 +241,30 @@ enum DeckTextSize {
           : this;
 }
 
+/// 自动锁屏的空闲时长。
+///
+/// `never` 不是「不锁」——它只表示「不按空闲时间锁」，启动时与手动「立即锁定」
+/// 照旧生效。真想完全不锁，把上面的锁屏总开关关掉。
+enum DeckAutoLock {
+  never(0),
+  min1(1),
+  min3(3),
+  min5(5),
+  min10(10),
+  min15(15),
+  min30(30);
+
+  const DeckAutoLock(this.minutes);
+
+  /// 0 表示不按空闲时间锁。
+  final int minutes;
+
+  static DeckAutoLock fromId(int? minutes) => DeckAutoLock.values.firstWhere(
+        (v) => v.minutes == (minutes ?? 5),
+        orElse: () => DeckAutoLock.min5,
+      );
+}
+
 bool _listEquals<T>(List<T> a, List<T> b) {
   if (identical(a, b)) return true;
   if (a.length != b.length) return false;
@@ -270,6 +294,10 @@ class DeckSettings {
     this.logEnabled = true,
     this.logRetentionDays = 7,
     this.logMaxMegabytes = 10,
+    this.lockEnabled = false,
+    this.lockPasswordHash,
+    this.lockBiometric = true,
+    this.lockIdle = DeckAutoLock.min5,
   });
 
   final List<DeckAccount> accounts;
@@ -322,6 +350,25 @@ class DeckSettings {
   /// 写进哪个日历（系统日历的 id）。空 = 用应用自己建的那个。
   final String? calendarId;
 
+  /// 锁屏总开关。默认关：这是「离开座位时别人看不到内容」的功能，
+  /// 装完自动锁还要先设密码，会把所有人挡在门外。
+  final bool lockEnabled;
+
+  /// 解锁密码的慢哈希（`pbkdf2-sha256$迭代$盐$摘要`，见 `lock_password.dart`）。
+  /// 只存哈希不存明文；null 表示还没设密码，此时只允许账号密码强解锁。
+  final String? lockPasswordHash;
+
+  /// 允许用系统生物认证（macOS 的 Touch ID、Android 的指纹）解锁。
+  /// 只在能力真的存在的平台显示这一项。
+  final bool lockBiometric;
+
+  /// 空闲多久自动锁。见 [DeckAutoLock.never]：它不关掉启动锁。
+  final DeckAutoLock lockIdle;
+
+  /// 有密码才算「锁得住」。只开了开关没设密码时，界面会引导去设一个。
+  bool get hasLockPassword =>
+      lockPasswordHash != null && lockPasswordHash!.isNotEmpty;
+
   bool get hasAccounts => accounts.isNotEmpty;
 
   @override
@@ -344,27 +391,36 @@ class DeckSettings {
           logEnabled == other.logEnabled &&
           logRetentionDays == other.logRetentionDays &&
           logMaxMegabytes == other.logMaxMegabytes &&
+          lockEnabled == other.lockEnabled &&
+          lockPasswordHash == other.lockPasswordHash &&
+          lockBiometric == other.lockBiometric &&
+          lockIdle == other.lockIdle &&
           _listEquals(accounts, other.accounts);
 
   @override
-  int get hashCode => Object.hash(
-      activeAccountId,
-      themeMode,
-      language,
-      textSize,
-      accent,
-      dueReminders,
-      serverNotifications,
-      badgeStyle,
-      appIconBadge,
-      sidebarCollapsed,
-      contentWidth,
-      calendarSync,
-      calendarId,
-      logEnabled,
-      logRetentionDays,
-      logMaxMegabytes,
-      Object.hashAll(accounts));
+  int get hashCode => Object.hashAll([
+        activeAccountId,
+        themeMode,
+        language,
+        textSize,
+        accent,
+        dueReminders,
+        serverNotifications,
+        badgeStyle,
+        appIconBadge,
+        sidebarCollapsed,
+        contentWidth,
+        calendarSync,
+        calendarId,
+        logEnabled,
+        logRetentionDays,
+        logMaxMegabytes,
+        lockEnabled,
+        lockPasswordHash,
+        lockBiometric,
+        lockIdle,
+        Object.hashAll(accounts),
+      ]);
 
   /// 当前账号；activeAccountId 失效时退回第一个，避免界面空掉。
   DeckAccount? get active {
@@ -394,6 +450,11 @@ class DeckSettings {
     bool? logEnabled,
     int? logRetentionDays,
     int? logMaxMegabytes,
+    bool? lockEnabled,
+    String? lockPasswordHash,
+    bool clearLockPassword = false,
+    bool? lockBiometric,
+    DeckAutoLock? lockIdle,
   }) =>
       DeckSettings(
         accounts: accounts ?? this.accounts,
@@ -413,6 +474,11 @@ class DeckSettings {
         logEnabled: logEnabled ?? this.logEnabled,
         logRetentionDays: logRetentionDays ?? this.logRetentionDays,
         logMaxMegabytes: logMaxMegabytes ?? this.logMaxMegabytes,
+        lockEnabled: lockEnabled ?? this.lockEnabled,
+        lockPasswordHash:
+            clearLockPassword ? null : (lockPasswordHash ?? this.lockPasswordHash),
+        lockBiometric: lockBiometric ?? this.lockBiometric,
+        lockIdle: lockIdle ?? this.lockIdle,
       );
 
   /// 同 id 则替换，否则追加。
@@ -496,6 +562,10 @@ class DeckSettings {
         'logEnabled': logEnabled,
         'logRetentionDays': logRetentionDays,
         'logMaxMegabytes': logMaxMegabytes,
+        'lockEnabled': lockEnabled,
+        if (lockPasswordHash != null) 'lockPasswordHash': lockPasswordHash,
+        'lockBiometric': lockBiometric,
+        'lockIdle': lockIdle.minutes,
       };
 
   factory DeckSettings.fromJson(Map<String, dynamic> json) {
@@ -526,6 +596,10 @@ class DeckSettings {
       logEnabled: json['logEnabled'] as bool? ?? true,
       logRetentionDays: (json['logRetentionDays'] as num?)?.toInt() ?? 7,
       logMaxMegabytes: (json['logMaxMegabytes'] as num?)?.toInt() ?? 10,
+      lockEnabled: json['lockEnabled'] as bool? ?? false,
+      lockPasswordHash: json['lockPasswordHash'] as String?,
+      lockBiometric: json['lockBiometric'] as bool? ?? true,
+      lockIdle: DeckAutoLock.fromId((json['lockIdle'] as num?)?.toInt()),
     );
   }
 

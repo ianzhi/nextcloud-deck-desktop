@@ -12,6 +12,8 @@ import 'package:flutter_nc_deck/src/providers/providers.dart';
 import 'package:flutter_nc_deck/src/ui/design/components.dart';
 import 'package:flutter_nc_deck/src/ui/design/theme.dart';
 import 'package:flutter_nc_deck/src/ui/features/account/donate_card.dart';
+import 'package:flutter_nc_deck/src/ui/features/account/profile_page.dart';
+import 'package:flutter_nc_deck/src/ui/features/account/user_status_dialog.dart';
 import 'package:flutter_nc_deck/src/ui/features/account/login_panel.dart';
 import 'package:flutter_nc_deck/src/ui/features/card/card_detail.dart';
 import 'package:flutter_nc_deck/src/ui/pages/feedback_page.dart';
@@ -47,7 +49,6 @@ class MeView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(settingsProvider).valueOrNull;
-    final account = ref.watch(activeAccountProvider);
     final sync = ref.watch(syncControllerProvider);
 
     // 账号菜单里点「添加账号…」时直接进账号页并把表单展开。
@@ -98,7 +99,7 @@ class MeView extends ConsumerWidget {
             child: ListView(
               padding: DeckSpace.panelPage,
               children: [
-                _AccountHeader(account: account),
+                const _AccountHeader(),
                 const SizedBox(height: DeckSpace.xxl),
                 // 第一组：消息怎么来。未读评论和同步是同一类事——
                 // 数据什么时候下来、有哪些没看。
@@ -213,26 +214,43 @@ class MeView extends ConsumerWidget {
   }
 }
 
-/// 顶部账号卡：头像 + 显示名 + 用户@服务器，点进账号管理。
-class _AccountHeader extends StatelessWidget {
-  const _AccountHeader({required this.account});
-
-  final DeckAccount? account;
+/// 顶部账号卡：头像 + 显示名 + 「在线 · 状态消息」，点进个人资料页。
+///
+/// 状态这一行是懒的：进「我的」才拉一次 [userStatusProvider]，拉不到就只显示
+/// 主机名，不挡住页面。账号管理（加号、切换、删除）在那个页的右上角挂着，
+/// 不再把两件事挤在同一张卡上。
+class _AccountHeader extends ConsumerWidget {
+  const _AccountHeader();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final account = ref.watch(activeAccountProvider);
+    final status = ref.watch(userStatusProvider).valueOrNull;
     final current = account;
+
+    final presence = status == null
+        ? null
+        : [
+            presenceText(context.s, status.presence),
+            if (status.hasMessage)
+              '${status.icon ?? ''}${status.message}'.trim(),
+          ].join(' · ');
+
     return DeckSurface(
       radius: DeckRadius.lg,
       padding: const EdgeInsets.fromLTRB(
           DeckSpace.xxl, DeckSpace.xxl, DeckSpace.xl, DeckSpace.xxl),
       onTap: () => Navigator.of(context).push<void>(MaterialPageRoute(
-        builder: (_) => const MeAccountsPage(),
+        builder: (_) => ProfilePage(
+          onManageAccounts: () => Navigator.of(context).push<void>(
+            MaterialPageRoute(builder: (_) => const MeAccountsPage()),
+          ),
+        ),
       )),
       child: Row(
         children: [
           if (current != null)
-            AccountAvatar(account: current, size: 42)
+            AccountAvatar(account: current, size: 46)
           else
             Icon(Icons.cloud_off_outlined, size: 22, color: DeckPalette.faint),
           const SizedBox(width: DeckSpace.xl),
@@ -248,12 +266,32 @@ class _AccountHeader extends StatelessWidget {
                   style: DeckText.title(color: DeckPalette.text)
                       .copyWith(fontWeight: FontWeight.w600),
                 ),
-                const SizedBox(height: DeckSpace.xxs),
-                Text(
-                  current == null ? context.s.tapToConnect : current.host,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: DeckText.caption(color: DeckPalette.faint),
+                const SizedBox(height: DeckSpace.xs),
+                Row(
+                  children: [
+                    if (presence != null && status != null) ...[
+                      Container(
+                        width: 7,
+                        height: 7,
+                        decoration: BoxDecoration(
+                          color: presenceColor(status.presence),
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: DeckSpace.sm),
+                    ],
+                    Expanded(
+                      child: Text(
+                        presence ??
+                            (current == null
+                                ? context.s.tapToConnect
+                                : current.host),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: DeckText.caption(color: DeckPalette.faint),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -283,8 +321,7 @@ class _CellGroup extends StatelessWidget {
       child: Column(
         children: [
           for (var i = 0; i < children.length; i++) ...[
-            if (i > 0)
-              const DeckHairline(),
+            if (i > 0) const DeckHairline(),
             children[i],
           ],
         ],

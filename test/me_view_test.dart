@@ -4,6 +4,7 @@
 import 'package:flutter_nc_deck/src/core/config.dart';
 import 'package:flutter_nc_deck/src/providers/providers.dart';
 import 'package:flutter_nc_deck/src/ui/pages/feedback_page.dart';
+import 'package:flutter_nc_deck/src/ui/features/account/profile_page.dart';
 import 'package:flutter_nc_deck/src/ui/pages/me_view.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -68,13 +69,13 @@ void main() {
     expect(find.byType(TextField), findsOneWidget);
   });
 
-  testWidgets('顶部账号卡点进去是账号管理页', (tester) async {
+  testWidgets('顶部账号卡点进去是个人资料页', (tester) async {
     await pumpMe(tester);
 
     await tester.tap(find.text('未连接'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(MeAccountsPage), findsOneWidget);
+    expect(find.byType(ProfilePage), findsOneWidget);
   });
 
   testWidgets('外观页有主题色，点一个圆点就写进设置', (tester) async {

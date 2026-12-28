@@ -5,6 +5,9 @@ class MainFlutterWindow: NSWindow {
   /// 日历通道要活到应用退出：方法处理闭包对它只有弱引用，得有人强引用住。
   private var calendarChannel: DeckCalendarChannel?
 
+  /// 锁屏通道：锁定时禁掉菜单快捷键与窗口按钮，生命周期跟窗口走。
+  private var lockChannel: DeckLockChannel?
+
   override func awakeFromNib() {
     let flutterViewController = FlutterViewController()
     let windowFrame = self.frame
@@ -42,6 +45,11 @@ class MainFlutterWindow: NSWindow {
     // 系统日历（EventKit）。只有用户在设置里打开「同步到系统日历」才会用。
     calendarChannel = DeckCalendarChannel(
       messenger: flutterViewController.engine.binaryMessenger)
+
+    // 锁屏：Flutter 侧挡住画面，这里挡住菜单快捷键（⌘Q/⌘W/⌘M/⌘H…）。
+    lockChannel = DeckLockChannel(
+      messenger: flutterViewController.engine.binaryMessenger,
+      window: self)
 
     super.awakeFromNib()
   }

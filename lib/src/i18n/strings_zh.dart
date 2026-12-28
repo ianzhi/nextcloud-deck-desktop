@@ -1285,4 +1285,254 @@ class ZhStrings extends DeckStrings {
   String get mdPreview => '预览';
   @override
   String get mdEmptyPreview => '这里还什么都没有。';
+
+  // ---------------------------------------------------------------- 锁屏
+  @override
+  String get lockTitle => '已锁定';
+  @override
+  String get lockWhyStartup => '本次启动后需要解锁';
+  @override
+  String lockWhyIdle(int minutes) => '空闲 $minutes 分钟后自动锁定';
+  @override
+  String get lockWhyManual => '已手动锁定';
+  @override
+  String get lockWhyAccountChanged => '已切换账号，需要重新解锁';
+  @override
+  String get lockPasswordHint => '输入解锁密码';
+  @override
+  String get lockUnlock => '解锁';
+  @override
+  String lockUnlockIn(int seconds) => '解锁（${seconds}s）';
+  @override
+  String lockWrongPassword(int remaining) => '密码不正确 · 还可尝试 $remaining 次';
+  @override
+  String lockCoolingDown(int seconds) => '请 $seconds 秒后重试';
+  @override
+  String get lockTooManyAttempts => '输错次数过多 · 本轮冷却';
+  @override
+  String get lockBiometricDefault => '用生物认证解锁';
+  @override
+  String get lockBiometricTouchId => '使用 Touch ID 解锁';
+  @override
+  String get lockBiometricHello => '使用 Windows Hello 解锁';
+  @override
+  String get lockBiometricFingerprint => '使用指纹解锁';
+  @override
+  String get lockForgot => '忘记密码？';
+  @override
+  String get lockUseAccountPassword => '用 Nextcloud 账号密码解锁';
+  @override
+  String get lockAccountDialogTitle => '用账号密码解锁';
+  @override
+  String get lockAccountDialogNote => '输入该账号的应用密码或登录密码；本机存着的凭据会先离线比对，对不上才联网校验。';
+  @override
+  String get lockAccountLabel => '账号';
+  @override
+  String get lockAccountPasswordHint => '应用密码或登录密码';
+  @override
+  String get lockAccountRejected => '账号或密码不正确';
+  @override
+  String get lockAccountOffline => '连不上服务器，没法在线校验，请改用锁屏密码';
+  @override
+  String get lockNoPasswordSet => '还没设置解锁密码';
+
+  // ---------------------------------------------------------------- 设置 · 安全
+  @override
+  String get securitySection => '安全';
+  @override
+  String get securitySectionHint => '锁屏与解锁方式';
+  @override
+  String get lockRowTitle => '锁屏';
+  @override
+  String get lockRowHint => '启动时与空闲后要求解锁';
+  @override
+  String get lockPasswordRow => '解锁密码';
+  @override
+  String get lockPasswordSet => '已设置';
+  @override
+  String get lockPasswordNotSet => '未设置';
+  @override
+  String get lockBiometricRow => '生物认证';
+  @override
+  String get lockBiometricRowHintTouch => 'Touch ID 免输密码';
+  @override
+  String get lockBiometricRowHintGeneric => '生物认证免输密码';
+  @override
+  String get lockBiometricUnavailable => '此设备没有可用的生物认证';
+  @override
+  String get lockAutoLockRow => '自动锁屏';
+  @override
+  String lockMinutes(int minutes) => '$minutes 分钟';
+  @override
+  String get lockNever => '从不（仅启动时锁）';
+  @override
+  String get lockNow => '立即锁定';
+  @override
+  String get lockNeedPasswordFirst => '先设置解锁密码';
+  @override
+  String get lockSetPasswordTitle => '设置解锁密码';
+  @override
+  String get lockSetPasswordSubtitle => '锁屏时用它解锁，只存在本机';
+  @override
+  String get lockChangePasswordTitle => '修改解锁密码';
+  @override
+  String get lockCurrentPassword => '当前密码';
+  @override
+  String get lockNewPassword => '新密码';
+  @override
+  String get lockRepeatPassword => '再输一次';
+  @override
+  String get lockPasswordMismatch => '两次输入不一致';
+  @override
+  String get lockPasswordTooShort => '至少 6 个字符';
+  @override
+  String lockStrength(int level) =>
+      level <= 0 ? '弱' : (level == 1 ? '中' : '强');
+  @override
+  String get lockPasswordNote => '只用于解锁本机应用，不上传服务器、不参与账号登录。';
+  @override
+  String get lockPasswordForgetHint => '忘记密码时，可以用 Nextcloud 账号密码强行解锁。';
+  @override
+  String get lockPasswordWrongCurrent => '当前密码不正确';
+
+  @override
+  String get accountSection => '账号';
+  @override
+  String get accountSectionHint => '显示名、头像、状态都存在服务器上';
+  @override
+  String get profileTitle => '个人资料';
+  @override
+  String get profileReadonlyMeta => '只读 · 由服务器提供';
+  @override
+  String get profileRowOnlineStatus => '在线状态';
+  @override
+  String get profileRowStatusMessage => '状态消息';
+  @override
+  String get profileRowAvatar => '头像';
+  @override
+  String get profileRowAvatarChange => '更换…';
+  @override
+  String get profileRowManageAccounts => '账号管理';
+  @override
+  String get presenceOnline => '在线';
+  @override
+  String get presenceOnlineHint => '正常接收通知';
+  @override
+  String get presenceAway => '离开';
+  @override
+  String get presenceAwayHint => '暂时不在，回来再改';
+  @override
+  String get presenceDnd => '勿扰';
+  @override
+  String get presenceDndHint => '不弹对方的消息提醒';
+  @override
+  String get presenceInvisible => '隐身';
+  @override
+  String get presenceInvisibleHint => '显示为离线，仍可正常收到通知';
+  @override
+  String get presenceOffline => '离线';
+
+  @override
+  String get userStatusTitle => '在线状态';
+  @override
+  String get userStatusSubtitle => '别人在分享列表、头像旁边看到的就是这个';
+  @override
+  String get statusMessageLabel => '状态消息';
+  @override
+  String get statusMessageHint => '写一句你在做什么…';
+  @override
+  String get statusMessageClear => '清除';
+  @override
+  String get statusKeepLabel => '保留多久';
+  @override
+  String get statusKeepForever => '一直显示';
+  @override
+  String get statusKeep30m => '30 分钟后清除';
+  @override
+  String get statusKeep1h => '1 小时后清除';
+  @override
+  String get statusKeep4h => '4 小时后清除';
+  @override
+  String get statusKeepToday => '今天结束清除';
+  @override
+  String get statusSaved => '状态已更新';
+  @override
+  String get statusSaveFailed => '状态没存上';
+
+  @override
+  String get profileGroupAbout => '资料';
+  @override
+  String get profileFieldDisplayName => '显示名';
+  @override
+  String get profileFieldEmail => '邮箱';
+  @override
+  String get profileFieldPhone => '电话';
+  @override
+  String get profileFieldAddress => '地址';
+  @override
+  String get profileFieldWebsite => '个人主页';
+  @override
+  String get profileFieldTwitter => 'Twitter';
+  @override
+  String get profileFieldBluesky => 'Bluesky';
+  @override
+  String get profileFieldFediverse => 'Fediverse';
+  @override
+  String get profileFieldOrganisation => '组织';
+  @override
+  String get profileFieldRole => '职务';
+  @override
+  String get profileFieldHeadline => '一句话介绍';
+  @override
+  String get profileFieldBiography => '简介';
+  @override
+  String get profileFieldPronouns => '代词';
+  @override
+  String get profileGroupAccount => '账号';
+  @override
+  String get profileFieldGroups => '所在组';
+  @override
+  String get profileFieldLanguage => '语言 / 时区';
+  @override
+  String get profileFieldLastLogin => '最后登录';
+  @override
+  String get profileGroupStorage => '存储';
+  @override
+  String get profileQuotaUsed => '已用';
+  @override
+  String get profileQuotaUnlimited => '配额无限制';
+  @override
+  String get profileEditOnServer => '在服务器上编辑';
+  @override
+  String get profileLockNote =>
+      '这些字段这里改不了：Nextcloud 改资料要求先在网页里输一次登录密码做确认（应用密码不算）。状态和头像不受这条限制，在上一页直接改。';
+  @override
+  String get profileEmpty => '服务器没有提供资料字段';
+  @override
+  String get errorProfileLoad => '资料加载失败';
+  @override
+  String get profileAdminTag => '管理员';
+
+  @override
+  String get avatarDialogTitle => '更换头像';
+  @override
+  String get avatarDialogSubtitle => '头像存在你的服务器上，这里只是替你把图片传上去';
+  @override
+  String get avatarPick => '选择图片…';
+  @override
+  String get avatarRestore => '恢复默认';
+  @override
+  String get avatarUpload => '上传';
+  @override
+  String get avatarFormatHint => 'PNG / JPG · 建议 512×512 · 会自动裁成正方形';
+  @override
+  String get avatarUploaded => '头像已更新';
+  @override
+  String get avatarRestored => '已恢复默认头像';
+  @override
+  String get avatarPickFirst => '先选一张图片';
+  @override
+  String get avatarTooLarge => '图片不能超过 2 MB';
+  @override
+  String get avatarSessionRejected => '服务器没给这次上传放行，可能需要重新登录';
 }

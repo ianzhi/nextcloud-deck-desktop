@@ -743,4 +743,136 @@ abstract class DeckStrings {
   String get mdWrite;
   String get mdPreview;
   String get mdEmptyPreview;
+
+  // ---------------------------------------------------------------- 锁屏
+  String get lockTitle;
+  String get lockWhyStartup;
+  String lockWhyIdle(int minutes);
+  String get lockWhyManual;
+  String get lockWhyAccountChanged;
+  String get lockPasswordHint;
+  String get lockUnlock;
+  String lockUnlockIn(int seconds);
+  String lockWrongPassword(int remaining);
+  String lockCoolingDown(int seconds);
+  String get lockTooManyAttempts;
+  String get lockBiometricDefault;
+  String get lockBiometricTouchId;
+  String get lockBiometricHello;
+  String get lockBiometricFingerprint;
+  String get lockForgot;
+  String get lockUseAccountPassword;
+  String get lockAccountDialogTitle;
+  String get lockAccountDialogNote;
+  String get lockAccountLabel;
+  String get lockAccountPasswordHint;
+  String get lockAccountRejected;
+  String get lockAccountOffline;
+  String get lockNoPasswordSet;
+
+  // ---------------------------------------------------------------- 设置 · 安全
+  String get securitySection;
+  String get securitySectionHint;
+  String get lockRowTitle;
+  String get lockRowHint;
+  String get lockPasswordRow;
+  String get lockPasswordSet;
+  String get lockPasswordNotSet;
+  String get lockBiometricRow;
+  String get lockBiometricRowHintTouch;
+  String get lockBiometricRowHintGeneric;
+  String get lockBiometricUnavailable;
+  String get lockAutoLockRow;
+  String lockMinutes(int minutes);
+  String get lockNever;
+  String get lockNow;
+  String get lockNeedPasswordFirst;
+  String get lockSetPasswordTitle;
+  String get lockSetPasswordSubtitle;
+  String get lockChangePasswordTitle;
+  String get lockCurrentPassword;
+  String get lockNewPassword;
+  String get lockRepeatPassword;
+  String get lockPasswordMismatch;
+  String get lockPasswordTooShort;
+  String lockStrength(int level);
+  String get lockPasswordNote;
+  String get lockPasswordForgetHint;
+  String get lockPasswordWrongCurrent;
+
+  // ------------------------------------------------------- 账号 · 个人资料
+  String get accountSection;
+  String get accountSectionHint;
+  String get profileTitle;
+  String get profileReadonlyMeta;
+  String get profileRowOnlineStatus;
+  String get profileRowStatusMessage;
+  String get profileRowAvatar;
+  String get profileRowAvatarChange;
+  String get profileRowManageAccounts;
+  String get presenceOnline;
+  String get presenceOnlineHint;
+  String get presenceAway;
+  String get presenceAwayHint;
+  String get presenceDnd;
+  String get presenceDndHint;
+  String get presenceInvisible;
+  String get presenceInvisibleHint;
+  String get presenceOffline;
+
+  // ------------------------------------------------------- 状态消息弹窗
+  String get userStatusTitle;
+  String get userStatusSubtitle;
+  String get statusMessageLabel;
+  String get statusMessageHint;
+  String get statusMessageClear;
+  String get statusKeepLabel;
+  String get statusKeepForever;
+  String get statusKeep30m;
+  String get statusKeep1h;
+  String get statusKeep4h;
+  String get statusKeepToday;
+  String get statusSaved;
+  String get statusSaveFailed;
+
+  // ------------------------------------------------------- 个人资料字段
+  String get profileGroupAbout;
+  String get profileFieldDisplayName;
+  String get profileFieldEmail;
+  String get profileFieldPhone;
+  String get profileFieldAddress;
+  String get profileFieldWebsite;
+  String get profileFieldTwitter;
+  String get profileFieldBluesky;
+  String get profileFieldFediverse;
+  String get profileFieldOrganisation;
+  String get profileFieldRole;
+  String get profileFieldHeadline;
+  String get profileFieldBiography;
+  String get profileFieldPronouns;
+  String get profileGroupAccount;
+  String get profileFieldGroups;
+  String get profileFieldLanguage;
+  String get profileFieldLastLogin;
+  String get profileGroupStorage;
+  String get profileQuotaUsed;
+  String get profileQuotaUnlimited;
+  String get profileEditOnServer;
+  String get profileLockNote;
+  String get profileEmpty;
+  String get errorProfileLoad;
+  String get profileAdminTag;
+
+  // ------------------------------------------------------- 头像
+  String get avatarDialogTitle;
+  String get avatarDialogSubtitle;
+  String get avatarPick;
+  String get avatarRestore;
+  String get avatarUpload;
+  String get avatarFormatHint;
+  String get avatarUploaded;
+  String get avatarRestored;
+  String get avatarPickFirst;
+  String get avatarTooLarge;
+  String get avatarSessionRejected;
 }

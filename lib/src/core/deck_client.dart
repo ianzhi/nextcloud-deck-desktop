@@ -9,6 +9,7 @@ import 'package:flutter_nc_deck/src/core/deck_log.dart';
 import 'package:flutter_nc_deck/src/core/local_store.dart';
 import 'package:flutter_nc_deck/src/core/models.dart';
 import 'package:flutter_nc_deck/src/core/server_notifications.dart';
+import 'package:flutter_nc_deck/src/core/user_profile.dart';
 import 'package:flutter_nc_deck/src/i18n/deck_strings.dart';
 
 part 'api/notifications.dart';
@@ -24,6 +25,7 @@ part 'api/session.dart';
 part 'api/import.dart';
 part 'api/participants.dart';
 part 'api/attachments.dart';
+part 'api/user_profile.dart';
 
 /// 评论正文长度上限。Deck 服务端按 1000 字校验，超了直接 400。
 const int deckCommentMaxLength = 1000;
@@ -719,7 +721,8 @@ class DeckClient extends DeckClientBase
         DeckNotificationsApi,
         DeckParticipantsApi,
         DeckSessionApi,
-        DeckStacksApi {
+        DeckStacksApi,
+        DeckUserProfileApi {
   DeckClient({
     required super.baseUrl,
     required super.username,
