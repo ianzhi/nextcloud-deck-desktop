@@ -102,9 +102,11 @@ abstract class DeckStrings {
   String get archivedCards;
   String get deleteBoard;
   String get archivedCardsEmpty;
+
   /// 已归档列：折叠区标题，带列数。
   String archivedStacksHeader(int count);
   String get archivedStacksHint;
+
   /// 已归档列里一行的卡片数说明。
   String archivedStackCards(int count);
   String get restoreStack;
@@ -131,23 +133,31 @@ abstract class DeckStrings {
   String get remindersDenied;
   String get remindersUnsupported;
   String get notificationSettings;
+
   /// 通知上的动作正在执行。
   String get notificationProcessing;
+
   /// 动作执行失败。
   String notificationActionFailed(String error);
+
   /// 列表顶部「有 N 条在等你处理」。
   String notificationPending(int count);
+
   /// 动作只能交给浏览器时用的按钮/提示。
   String get notificationOpenInBrowser;
+
   /// 询问式动作已经点过（按钮锁上，条目留着回看）。
   String get notificationHandled;
+
   /// 「已处理 · 3 分钟前」。
   String notificationHandledAt(String when);
+
   /// 删除一条通知（桌面 hover 图标 / 右键菜单）。
   String get deleteNotification;
 
   /// 更新提示（应用内浮层）：标题带版本号。
   String updateNoticeTitle(String version);
+
   /// 更新提示：告诉用户去哪儿更新。
   String get updateNoticeBody;
 
@@ -156,6 +166,7 @@ abstract class DeckStrings {
   String get boardNameLabel;
   String get boardNameFieldHint;
   String get boardNameHint;
+
   /// 到期提醒那一行的小字（走服务端通知）。
   String get notifyDueHint;
   String get boardColorLabel;
@@ -165,8 +176,10 @@ abstract class DeckStrings {
 
   /// 活动流继续往前翻。
   String get activityLoadMore;
+
   /// 活动流已经到底。
   String get activityAllLoaded;
+
   /// 卡片上的未读评论角标。
   String unreadCommentsBadge(int count);
   String get unreadCommentsTitle;
@@ -189,11 +202,13 @@ abstract class DeckStrings {
   String get viewColumns;
   String get viewDue;
   String get viewTimeline;
+
   /// 头部漏斗按钮上的字。
   String get filter;
   String get filterLabels;
   String get filterAssignees;
   String get filterClear;
+
   /// 筛选面板（看板头部漏斗按钮打开的那一块）。
   String get filterTitle;
   String get filterClearAll;
@@ -242,6 +257,7 @@ abstract class DeckStrings {
   String get myDayAssigned;
   String get myDayEmpty;
   String get myDayEmptyHint;
+
   String myDaySummary(int overdue, int today);
   String get markDone;
   String get markUndone;
@@ -321,8 +337,10 @@ abstract class DeckStrings {
   String get commentEdit;
   String get commentEditTitle;
   String get commentSave;
+
   /// 评论翻页：拉下一页更早的评论。
   String get commentsLoadMore;
+
   /// 评论正文超过上限（服务端限制 1000 字）。
   String errorCommentTooLong(int max);
   String attachmentLabel(int id);
@@ -595,8 +613,26 @@ abstract class DeckStrings {
   String get tapToConnect;
   String get accountAndSettings;
 
+  /// 窄屏底部标签栏第一个入口：今天（跨看板、按到期归组）。
+  String get tabToday;
+
+  /// 底部标签栏的「看板」。
+  String get tabBoard;
+
   /// 窄屏底部标签栏第二个入口：账号与设置。
   String get tabMe;
+
+  /// 手机上点看板标题弹出的底部层标题。
+  String get switchBoard;
+
+  /// 看板切换层里的搜索框占位。
+  String get searchBoards;
+
+  /// 卡片操作层里的「移到其他列」。
+  String get moveToAnotherStack;
+
+  /// 手机连续新建卡片时的一句确认：「已新建 3 张」。
+  String cardsCreated(int count);
   String get newStack;
   String get newStackEllipsis;
   String get noStacks;

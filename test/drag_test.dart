@@ -132,7 +132,7 @@ void main() {
     expect(calls.single, 'B -> 待办 @0');
   });
 
-  testWidgets('触屏上长按卡片才拖得动，普通滑动仍然是滚动列表', (tester) async {
+  testWidgets('手机上不做拖动排序：长按卡片弹操作层，普通滑动仍是滚动', (tester) async {
     tester.view.physicalSize = const Size(420, 860);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -167,20 +167,14 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(calls, isEmpty);
 
-    // 420 宽只放得下这一列，所以长按拖动在同列里做：B 拖到 A 上面。
-    final from = tester.getCenter(find.text('B'));
-    final to = tester.getCenter(find.text('A'));
-    final gesture = await tester.startGesture(from);
+    // 手机上是单列流，列与列之间靠「移到其他列」换，不做拖动排序；
+    // 长按只负责把卡片操作层弹出来，本身不动数据。
+    final long = await tester.startGesture(tester.getCenter(find.text('B')));
     await tester.pump(const Duration(milliseconds: 600));
-    await gesture.moveBy(const Offset(0, -8));
-    await tester.pump(const Duration(milliseconds: 20));
-    await gesture.moveTo(to);
-    await tester.pump(const Duration(milliseconds: 40));
-    await gesture.up();
-    await tester.pump(const Duration(milliseconds: 400));
-
-    expect(calls, hasLength(1));
-    expect(calls.single, 'B -> 待办 @0');
+    await long.up();
+    await tester.pumpAndSettle();
+    expect(find.text('移到其他列'), findsOneWidget);
+    expect(calls, isEmpty);
   });
 }
 

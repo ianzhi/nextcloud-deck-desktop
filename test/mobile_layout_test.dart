@@ -57,25 +57,27 @@ void main() {
     );
     // 看板状态是异步的：等列真的上屏再断言，不要靠「数帧数」这种脆写法。
     for (var i = 0;
-        i < 20 &&
-            find.byType(CircularProgressIndicator).evaluate().isNotEmpty;
+        i < 20 && find.byType(CircularProgressIndicator).evaluate().isNotEmpty;
         i++) {
       await tester.pump(const Duration(milliseconds: 16));
     }
   }
 
-  testWidgets('390 宽的屏上列宽跟着屏宽走，右边留出下一列的边', (tester) async {
+  testWidgets('390 宽上正文是全宽单列流：列改成顶部 chip，卡片铺满屏宽', (tester) async {
     await pumpBoard(tester, container());
 
-    // 屏宽的 86%，上限 320：既读得完一张卡，又露出一点下一列。
-    final expected = (390 * 0.86).clamp(252.0, 320.0);
-    expect(kanbanColumnWidth(tester.element(find.byType(BoardView))),
-        closeTo(expected, 1));
-    expect(expected, lessThan(390));
+    // 列不再是一排横向滚动的固定宽列，而是一条可点的 chip。
+    expect(find.text('待办'), findsWidgets);
+    expect(find.byKey(const ValueKey('stack-11')), findsNothing);
 
-    // 列本身按这个宽度渲染（列带 id key，直接量）。
-    final column = tester.getSize(find.byKey(const ValueKey('stack-11')));
-    expect(column.width, closeTo(expected, 1));
+    // 卡片贴着屏幕左边（只让出页面与卡片自己的内边距），不是屏宽 86% 的窄列。
+    expect(tester.getTopLeft(find.text('A')).dx, lessThan(40));
+    // 卡片流本身占满整行宽度：手机上就是一整列，不需要再横向滚到别的列。
+    final stream = find.descendant(
+      of: find.byType(BoardView),
+      matching: find.byType(ListView),
+    );
+    expect(tester.getSize(stream.first).width, closeTo(390, 1));
   });
 
   testWidgets('窄屏点开卡片是整页，不是弹出框', (tester) async {

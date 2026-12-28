@@ -80,6 +80,8 @@ class MeView extends ConsumerWidget {
     ].join(' · ');
     // 未读评论在缓存里就能算，不用等网络；还没同步过就显示「—」。
     final unreadHits = ref.watch(unreadCommentsProvider).valueOrNull;
+    // 「我的一天」这一行要显示的汇总，跟那一页读同一个 provider。
+    final myDay = ref.watch(myDayProvider).valueOrNull;
     final unreadDetail = unreadHits == null
         ? '—'
         : unreadHits.isEmpty
@@ -101,10 +103,24 @@ class MeView extends ConsumerWidget {
               children: [
                 const _AccountHeader(),
                 const SizedBox(height: DeckSpace.xxl),
-                // 第一组：消息怎么来。未读评论和同步是同一类事——
-                // 数据什么时候下来、有哪些没看。
+                // 第一组：今天的事怎么来。手机上新加了「我的一天」——它以前只
+                // 挂在抽屉里，从「我的」过去要先回看板、拉开抽屉、再点一次。
+                // 回收站不放这：它已经搬到侧栏了，两边各一份反而乱。
                 _CellGroup(
                   children: [
+                    _MeCell(
+                      icon: Icons.today_outlined,
+                      title: context.s.myDay,
+                      chevron: true,
+                      // 只用缓存算出来的汇总，不额外发请求：还没同步过就是「—」。
+                      detail: myDay == null
+                          ? '—'
+                          : context.s.myDaySummary(
+                              myDay.overdue.length,
+                              myDay.today.length,
+                            ),
+                      onTap: () => _goPanel(ref, PanelView.myDay),
+                    ),
                     _MeCell(
                       icon: Icons.mark_chat_unread_outlined,
                       title: context.s.unreadCommentsTitle,
@@ -201,6 +217,14 @@ class MeView extends ConsumerWidget {
         ),
       ],
     );
+  }
+
+  /// 从「我的」跳到看板区的某个一级面板（我的一天、回收站）。
+  ///
+  /// 挂载标记在外壳监听 panelView 时统一补上，这里只管切过去。
+  static void _goPanel(WidgetRef ref, PanelView panel) {
+    ref.read(panelErrorProvider.notifier).state = null;
+    ref.read(panelViewProvider.notifier).state = panel;
   }
 
   static String _syncDetail(BuildContext context, SyncState sync) {

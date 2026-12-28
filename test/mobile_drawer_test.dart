@@ -84,7 +84,11 @@ void main() {
       matching: find.byIcon(Icons.menu),
     ));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('我的一天'));
+    // 抽屉和「我的」页里都有「我的一天」，这里点抽屉那一条。
+    await tester.tap(find.descendant(
+      of: find.byType(Sidebar),
+      matching: find.text('我的一天'),
+    ));
     // 这一页会挂着加载态（这里没有真客户端），不能用 pumpAndSettle 等静止。
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));

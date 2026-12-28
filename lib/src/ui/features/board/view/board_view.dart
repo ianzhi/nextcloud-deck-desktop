@@ -11,8 +11,11 @@ import 'package:flutter_nc_deck/src/core/perf.dart';
 import 'package:flutter_nc_deck/src/providers/providers.dart';
 import 'package:flutter_nc_deck/src/ui/design/components.dart';
 import 'package:flutter_nc_deck/src/ui/design/theme.dart';
+import 'package:flutter_nc_deck/src/state/card_filters.dart';
 import 'package:flutter_nc_deck/src/ui/features/board/board_filters.dart';
 import 'package:flutter_nc_deck/src/ui/features/board/board_menu.dart';
+import 'package:flutter_nc_deck/src/ui/features/board/new_board_dialog.dart';
+import 'package:flutter_nc_deck/src/ui/features/search/search_sheet.dart';
 import 'package:flutter_nc_deck/src/ui/features/board/due_view.dart';
 import 'package:flutter_nc_deck/src/ui/features/board/timeline_view.dart';
 import 'package:flutter_nc_deck/src/ui/features/card/card_detail.dart';
@@ -31,6 +34,7 @@ import 'package:material_ui/material_ui.dart';
 part 'stacks.dart';
 part 'cards.dart';
 part 'chrome.dart';
+part 'mobile_board.dart';
 
 /// 看板主体：一列列 Stack，列里是卡片。
 class BoardView extends ConsumerWidget {
@@ -152,6 +156,13 @@ class _BoardBody extends ConsumerWidget {
     final compact = isCompactWidth(context);
     if (compact) {
       // 手机上这条头就是标题栏：自带状态栏 inset 与底色，滚动内容从它下面过。
+      //
+      // 顶部这排只留三样东西：抽屉、搜索、溢出菜单。以前这里挤着筛选、视图、
+      // 同步、看板菜单四个图标，每个热区都不到 44，拇指点下去经常点错隔壁；
+      // 现在视图/筛选/同步/看板操作全收进「⋯」里，标题本身点开是切看板。
+      final mode = ref.watch(boardViewModeProvider);
+      final syncing =
+          ref.watch(syncControllerProvider.select((s) => s.syncing));
       return Column(
         children: [
           MobileTitleBar(
@@ -164,58 +175,38 @@ class _BoardBody extends ConsumerWidget {
               onTap: () => ref.read(sidebarDrawerProvider.notifier).state =
                   !ref.read(sidebarDrawerProvider),
             ),
+            // 点标题 = 切看板：从底部弹一层，不再非要够到屏幕左边缘往右滑。
+            onTitleTap: () => showBoardSwitcher(context, ref),
             actions: [
-              // 视图是「三选一」，不是「点一下换下一个」：放进菜单里点，
-              // 用户才知道有哪些视图可选、现在是哪一个。
-              BoardFilterButton(board: board, compact: true),
-              const SizedBox(width: 4),
-              const _ViewModeMenu(compact: true),
-              if (ref.watch(syncControllerProvider.select((s) => s.syncing)))
+              TitleBarAction(
+                icon: Icons.search,
+                tooltip: context.s.searchTitle,
+                onTap: () => showCardSearch(context, ref),
+              ),
+              if (syncing)
                 const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 5),
+                  padding: EdgeInsets.symmetric(horizontal: 2),
                   child: SizedBox(
                     width: 16,
                     height: 16,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   ),
-                )
-              else
-                TitleBarAction(
-                  icon: Icons.sync,
-                  tooltip: context.s.forceSync,
-                  onTap: () {
-                    ref.read(panelErrorProvider.notifier).state = null;
-                    unawaited(
-                        ref.read(syncControllerProvider.notifier).syncNow());
-                  },
                 ),
-              _BoardMenu(board: board),
+              _MobileBoardOverflow(board: board),
             ],
           ),
           const _SyncBar(),
-          if (ref.watch(boardViewModeProvider) != BoardViewMode.due)
-            ActiveFilterBar(board: board),
+          if (mode != BoardViewMode.due) ActiveFilterBar(board: board),
           Expanded(
-            child: switch (ref.watch(boardViewModeProvider)) {
+            child: switch (mode) {
               BoardViewMode.due => DueView(board: board),
               BoardViewMode.timeline => TimelineView(board: board),
-              BoardViewMode.columns => stacks.isEmpty
-                  ? EmptyHint(
-                      icon: Icons.view_column_outlined,
-                      title: context.s.noStacks,
-                      detail: context.s.noStacksHint,
-                      action: PrimaryButton(
-                        label: context.s.newStack,
-                        dense: true,
-                        onTap: () => newStackFlow(context, ref, board),
-                      ),
-                    )
-                  : Column(
-                      children: [
-                        Expanded(child: _StackRail(board: board)),
-                        _ArchivedStacksBar(board: board),
-                      ],
-                    ),
+              // 列视图在手机上换成「列 chip + 单列纵向流」，见 mobile_board.dart。
+              // key 带 board.id：换看板就重置回第一列，不沿用上一块板的列序号。
+              BoardViewMode.columns => _MobileBoardBody(
+                  key: ValueKey('mobile-board-${board.id}'),
+                  board: board,
+                ),
             },
           ),
           if (selectedCards.isNotEmpty) _SelectionBar(board: board),
@@ -253,8 +244,7 @@ class _BoardBody extends ConsumerWidget {
           subtitle: board.archived
               ? '${context.s.archived} · '
                   '${context.s.columnsAndCards(stacks.length, board.activeCardCount)}'
-              : context.s.columnsAndCards(
-                  stacks.length, board.activeCardCount),
+              : context.s.columnsAndCards(stacks.length, board.activeCardCount),
           // 右侧这一组是看板自己的操作，整组贴右：视图 / 同步 / 看板菜单。
           // 搜索不属于看板，它是全局的，放在侧栏顶部（⌘F 也能直接叫出来），
           // 跟这些操作挤在一排只会让人以为「搜索只搜这块看板」。
@@ -277,7 +267,8 @@ class _BoardBody extends ConsumerWidget {
                 tooltip: context.s.forceSync,
                 onTap: () {
                   ref.read(panelErrorProvider.notifier).state = null;
-                  unawaited(ref.read(syncControllerProvider.notifier).syncNow());
+                  unawaited(
+                      ref.read(syncControllerProvider.notifier).syncNow());
                 },
               ),
             const _VLine(),

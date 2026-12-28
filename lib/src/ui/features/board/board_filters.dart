@@ -92,10 +92,14 @@ class _BoardFilterButtonState extends ConsumerState<BoardFilterButton> {
           width: widget.compact ? DeckSize.iconBtn : null,
           padding: EdgeInsets.symmetric(horizontal: widget.compact ? 0 : 9),
           decoration: BoxDecoration(
-            color: active ? DeckPalette.accent.withValues(alpha: 0.14) : Colors.transparent,
+            color: active
+                ? DeckPalette.accent.withValues(alpha: 0.14)
+                : Colors.transparent,
             borderRadius: DeckRadius.smAll,
             border: Border.all(
-              color: active ? DeckPalette.accent.withValues(alpha: 0.42) : Colors.transparent,
+              color: active
+                  ? DeckPalette.accent.withValues(alpha: 0.42)
+                  : Colors.transparent,
             ),
           ),
           child: Row(
@@ -180,10 +184,31 @@ class _BoardFilterButtonState extends ConsumerState<BoardFilterButton> {
 /// 指派给（谁来干）→ 其他（把噪音关掉）。每组都带数量，用户才知道勾下去
 /// 会剩几张，而不是盲勾。
 class _FilterPanel extends ConsumerWidget {
-  const _FilterPanel({required this.board, required this.controller});
+  const _FilterPanel({
+    required this.board,
+    this.controller,
+    this.onClose,
+    this.compact = false,
+  });
 
   final DeckBoard board;
-  final MenuController controller;
+
+  /// 桌面是从按钮下方弹出的菜单，收起走 [MenuController]；
+  /// 手机是底部弹出层，收起改成 pop 当前路由（[onClose]）。
+  final MenuController? controller;
+  final VoidCallback? onClose;
+
+  /// 手机上撑满屏宽，桌面上固定 332。
+  final bool compact;
+
+  void _close() {
+    final close = onClose;
+    if (close != null) {
+      close();
+    } else {
+      controller?.close();
+    }
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -200,8 +225,8 @@ class _FilterPanel extends ConsumerWidget {
     final meCount = countWhere((c) => c.assignedUsers.contains(myUid));
     final noneCount = countWhere((c) => c.assignedUsers.isEmpty);
     final otherCount = all.length - meCount - noneCount;
-    final hasLabeledCards = board.labels.isNotEmpty &&
-        all.any((c) => c.labels.isNotEmpty);
+    final hasLabeledCards =
+        board.labels.isNotEmpty && all.any((c) => c.labels.isNotEmpty);
     final unreadIds = unreadIdsFor(ref, board, filters);
     final hit = filterBoardCards(
       board,
@@ -214,7 +239,7 @@ class _FilterPanel extends ConsumerWidget {
         ref.read(cardFiltersProvider.notifier).update(f);
 
     return SizedBox(
-      width: 332,
+      width: compact ? double.infinity : 332,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -305,10 +330,10 @@ class _FilterPanel extends ConsumerWidget {
                             ...c.assignedUsers.where((u) => u != myUid),
                         };
                         update((f) {
-                          final kept = f.assignees.where(
-                              (u) => u == myUid || u == unassignedKey);
-                          final hasOthers = f.assignees.any(
-                              (u) => u != myUid && u != unassignedKey);
+                          final kept = f.assignees
+                              .where((u) => u == myUid || u == unassignedKey);
+                          final hasOthers = f.assignees
+                              .any((u) => u != myUid && u != unassignedKey);
                           return f.copyWith(
                             assignees:
                                 hasOthers ? {...kept} : {...kept, ...others},
@@ -351,8 +376,8 @@ class _FilterPanel extends ConsumerWidget {
                 ),
                 const Spacer(),
                 _PrimaryAction(
-                  label: context.s.filterCollapse,
-                  onTap: controller.close,
+                  label: compact ? context.s.ok : context.s.filterCollapse,
+                  onTap: _close,
                 ),
               ],
             ),
@@ -385,8 +410,9 @@ class ActiveFilterBar extends ConsumerWidget {
     // 而这块名单是一次额外请求，不该为了一条条件条常驻订阅。
     final needsNames =
         filters.assignees.any((u) => u != myUid && u != unassignedKey);
-    final participants =
-        needsNames ? ref.watch(boardParticipantsProvider(board.id)).valueOrNull : null;
+    final participants = needsNames
+        ? ref.watch(boardParticipantsProvider(board.id)).valueOrNull
+        : null;
     final names = {
       for (final p in participants ?? const <DeckBoardParticipant>[])
         p.uid: p.displayName,
@@ -482,9 +508,9 @@ class ActiveFilterBar extends ConsumerWidget {
                     _GhostAction(
                       label: context.s.filterClear,
                       icon: Icons.delete_outline,
-                      onTap: () =>
-                          ref.read(cardFiltersProvider.notifier).state =
-                              const CardFilters(),
+                      onTap: () => ref
+                          .read(cardFiltersProvider.notifier)
+                          .state = const CardFilters(),
                     ),
                 ],
               ),
@@ -649,8 +675,7 @@ class _Chip extends StatelessWidget {
               Container(
                 width: 6,
                 height: 6,
-                decoration:
-                    BoxDecoration(color: color, shape: BoxShape.circle),
+                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
               ),
               const SizedBox(width: 4),
             ],
@@ -752,4 +777,36 @@ class _PrimaryAction extends StatelessWidget {
       ),
     );
   }
+}
+
+/// 手机上的筛选入口：同一块面板，从底部弹出。
+///
+/// 桌面那个 MenuAnchor 是「贴着按钮往下展开」的小弹层，手机上它只有 332 宽、
+/// 选项压在标题栏下面，拇指也够不准。底部层撑满屏宽，48 高的行更好点。
+Future<void> showFilterSheet(BuildContext context, DeckBoard board) {
+  return showModalBottomSheet<void>(
+    context: context,
+    backgroundColor: Colors.transparent,
+    isScrollControlled: true,
+    builder: (sheetContext) => DecoratedBox(
+      decoration: BoxDecoration(
+        color: DeckPalette.surface,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
+        border: Border(top: BorderSide(color: DeckPalette.border)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.86,
+          ),
+          child: _FilterPanel(
+            board: board,
+            compact: true,
+            onClose: () => Navigator.of(sheetContext).pop(),
+          ),
+        ),
+      ),
+    ),
+  );
 }

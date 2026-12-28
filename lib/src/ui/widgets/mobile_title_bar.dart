@@ -21,6 +21,7 @@ class MobileTitleBar extends StatelessWidget {
     this.subtitle,
     this.actions = const [],
     this.border,
+    this.onTitleTap,
   });
 
   final String title;
@@ -38,6 +39,9 @@ class MobileTitleBar extends StatelessWidget {
 
   /// 是否画底部发丝线；不传时 iOS 画、Android 不画。
   final bool? border;
+
+  /// 点标题。手机上用来直接弹出看板切换层（标题后面会跟一个下拉箭头）。
+  final VoidCallback? onTitleTap;
 
   @override
   Widget build(BuildContext context) {
@@ -67,6 +71,7 @@ class MobileTitleBar extends StatelessWidget {
                   accent: accent,
                   leading: leading,
                   actions: actions,
+                  onTitleTap: onTitleTap,
                 )
               : _MaterialLayout(
                   title: title,
@@ -74,6 +79,7 @@ class MobileTitleBar extends StatelessWidget {
                   accent: accent,
                   leading: leading,
                   actions: actions,
+                  onTitleTap: onTitleTap,
                 ),
         ),
       ),
@@ -89,6 +95,7 @@ class _CupertinoLayout extends StatelessWidget {
     required this.accent,
     required this.leading,
     required this.actions,
+    this.onTitleTap,
   });
 
   final String title;
@@ -96,6 +103,7 @@ class _CupertinoLayout extends StatelessWidget {
   final Color? accent;
   final Widget? leading;
   final List<Widget> actions;
+  final VoidCallback? onTitleTap;
 
   @override
   Widget build(BuildContext context) {
@@ -104,49 +112,56 @@ class _CupertinoLayout extends StatelessWidget {
         Positioned.fill(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 44),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (accent != null) ...[
-                      Container(
-                        width: 8,
-                        height: 8,
-                        decoration: BoxDecoration(
-                          color: accent,
-                          shape: BoxShape.circle,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onTitleTap,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (accent != null) ...[
+                        Container(
+                          width: 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                            color: accent,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                      ],
+                      Flexible(
+                        child: Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: -0.2,
+                            color: DeckPalette.text,
+                          ),
                         ),
                       ),
-                      const SizedBox(width: 6),
+                      if (onTitleTap != null)
+                        Icon(Icons.arrow_drop_down,
+                            size: 20, color: DeckPalette.faint),
                     ],
-                    Flexible(
-                      child: Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: -0.2,
-                          color: DeckPalette.text,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                if (subtitle != null)
-                  Text(
-                    subtitle!,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 11, color: DeckPalette.faint),
                   ),
-              ],
+                  if (subtitle != null)
+                    Text(
+                      subtitle!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 11, color: DeckPalette.faint),
+                    ),
+                ],
+              ),
             ),
           ),
         ),
@@ -176,6 +191,7 @@ class _MaterialLayout extends StatelessWidget {
     required this.accent,
     required this.leading,
     required this.actions,
+    this.onTitleTap,
   });
 
   final String title;
@@ -183,6 +199,7 @@ class _MaterialLayout extends StatelessWidget {
   final Color? accent;
   final Widget? leading;
   final List<Widget> actions;
+  final VoidCallback? onTitleTap;
 
   @override
   Widget build(BuildContext context) {
@@ -202,28 +219,41 @@ class _MaterialLayout extends StatelessWidget {
         ],
         const SizedBox(width: 12),
         Expanded(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w500,
-                  color: DeckPalette.text,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: onTitleTap,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w500,
+                          color: DeckPalette.text,
+                        ),
+                      ),
+                    ),
+                    if (onTitleTap != null)
+                      Icon(Icons.arrow_drop_down,
+                          size: 20, color: DeckPalette.faint),
+                  ],
                 ),
-              ),
-              if (subtitle != null)
-                Text(
-                  subtitle!,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 12, color: DeckPalette.faint),
-                ),
-            ],
+                if (subtitle != null)
+                  Text(
+                    subtitle!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 12, color: DeckPalette.faint),
+                  ),
+              ],
+            ),
           ),
         ),
         ...actions,

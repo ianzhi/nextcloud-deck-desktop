@@ -322,6 +322,10 @@ class ZhStrings extends DeckStrings {
   @override
   String filterMatch(int hit, int total) => '匹配 $hit / $total 张卡片';
   @override
+  String get moveToAnotherStack => '移到其他列';
+  @override
+  String cardsCreated(int count) => '已新建 $count 张';
+  @override
   String filterShowing(int hit, int total) => '显示 $hit / $total 张';
 
   @override
@@ -694,7 +698,6 @@ class ZhStrings extends DeckStrings {
   String get settingsGroupLanguage => '界面语言';
 
   @override
-
   @override
   String get settingsGroupSync => '本地优先，联网再同步';
 
@@ -842,8 +845,7 @@ class ZhStrings extends DeckStrings {
   @override
   String get settingsRowLanguage => '界面语言';
   @override
-  String get contentWidthHint =>
-      '通知、回收站、我的一天这类列表页的行宽。定宽居中更好读，全宽能多放几列信息。';
+  String get contentWidthHint => '通知、回收站、我的一天这类列表页的行宽。定宽居中更好读，全宽能多放几列信息。';
   @override
   String get contentWidthFixed => '定宽';
   @override
@@ -1022,7 +1024,15 @@ class ZhStrings extends DeckStrings {
   String get accountAndSettings => '账号与设置';
 
   @override
+  String get tabToday => '今天';
+  @override
+  String get tabBoard => '看板';
+  @override
   String get tabMe => '我的';
+  @override
+  String get switchBoard => '切换看板';
+  @override
+  String get searchBoards => '搜索看板';
   @override
   String get newStack => '新建列';
   @override
@@ -1235,7 +1245,6 @@ class ZhStrings extends DeckStrings {
   @override
   String get noLicenseText => '这个组件没有随包附带许可文本。';
   @override
-
   @override
   String get viewLabel => '视图';
   @override
@@ -1386,8 +1395,7 @@ class ZhStrings extends DeckStrings {
   @override
   String get lockPasswordTooShort => '至少 6 个字符';
   @override
-  String lockStrength(int level) =>
-      level <= 0 ? '弱' : (level == 1 ? '中' : '强');
+  String lockStrength(int level) => level <= 0 ? '弱' : (level == 1 ? '中' : '强');
   @override
   String get lockPasswordNote => '只用于解锁本机应用，不上传服务器、不参与账号登录。';
   @override

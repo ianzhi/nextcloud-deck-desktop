@@ -228,8 +228,7 @@ class EnStrings extends DeckStrings {
   @override
   String get boardColorLabel => 'Colour';
   @override
-  String get boardColorHint =>
-      'Used for the sidebar dot and the board header.';
+  String get boardColorHint => 'Used for the sidebar dot and the board header.';
   @override
   String get boardCreateNote => 'Opens right after creating';
   @override
@@ -350,6 +349,11 @@ class EnStrings extends DeckStrings {
   @override
   String filterMatch(int hit, int total) => 'Matching $hit / $total cards';
   @override
+  String get moveToAnotherStack => 'Move to another column';
+  @override
+  String cardsCreated(int count) =>
+      count == 1 ? '1 card created' : '$count cards created';
+  @override
   String filterShowing(int hit, int total) => 'Showing $hit / $total';
 
   @override
@@ -398,6 +402,7 @@ class EnStrings extends DeckStrings {
   String get myDayAssigned => 'Assigned to me';
   @override
   String get myDayEmpty => 'Nothing on you today';
+  @override
   @override
   String get myDayEmptyHint =>
       'Cards due today, overdue, or assigned to you show up here.';
@@ -477,7 +482,8 @@ class EnStrings extends DeckStrings {
   @override
   String get boardReminderSection => 'Reminders & calendar';
   @override
-  String get boardReminderHint => 'Applies to this board only, saved right away.';
+  String get boardReminderHint =>
+      'Applies to this board only, saved right away.';
   @override
   String get notifyDueLabel => 'Due reminders';
   @override
@@ -744,7 +750,6 @@ class EnStrings extends DeckStrings {
   String get settingsGroupLanguage => 'Interface language';
 
   @override
-
   @override
   String get settingsGroupSync => 'Local first, sync when online';
 
@@ -873,7 +878,8 @@ class EnStrings extends DeckStrings {
   String get calendarSyncHint =>
       'Two-way: due dates go into your calendar, and date changes or deletions in the calendar come back to the card';
   @override
-  String get calendarUnsupported => 'Writing to the system calendar is not supported on this platform';
+  String get calendarUnsupported =>
+      'Writing to the system calendar is not supported on this platform';
   @override
   String get calendarDenied => 'No calendar permission, cannot sync';
   @override
@@ -894,7 +900,8 @@ class EnStrings extends DeckStrings {
   String get settingsRowTheme => 'Theme';
 
   @override
-  String get settingsContentWidthRowHint => 'Row width of list pages (notifications, trash, my day)';
+  String get settingsContentWidthRowHint =>
+      'Row width of list pages (notifications, trash, my day)';
 
   @override
   String get settingsRowLanguage => 'Language';
@@ -1106,7 +1113,16 @@ class EnStrings extends DeckStrings {
   String get accountAndSettings => 'Account & settings';
 
   @override
+  @override
+  String get tabToday => 'Today';
+  @override
+  String get tabBoard => 'Boards';
+  @override
   String get tabMe => 'Me';
+  @override
+  String get switchBoard => 'Switch board';
+  @override
+  String get searchBoards => 'Search boards';
   @override
   String get newStack => 'New column';
   @override
@@ -1330,7 +1346,6 @@ class EnStrings extends DeckStrings {
   @override
   String get noLicenseText => 'This package ships no license text.';
   @override
-
   @override
   String get viewLabel => 'View';
   @override
@@ -1457,7 +1472,8 @@ class EnStrings extends DeckStrings {
   @override
   String get lockBiometricRowHintGeneric => 'Biometrics instead of password';
   @override
-  String get lockBiometricUnavailable => 'No biometrics available on this device';
+  String get lockBiometricUnavailable =>
+      'No biometrics available on this device';
   @override
   String get lockAutoLockRow => 'Auto lock';
   @override
@@ -1471,7 +1487,8 @@ class EnStrings extends DeckStrings {
   @override
   String get lockSetPasswordTitle => 'Set unlock password';
   @override
-  String get lockSetPasswordSubtitle => 'Only used to unlock this app, stored locally';
+  String get lockSetPasswordSubtitle =>
+      'Only used to unlock this app, stored locally';
   @override
   String get lockChangePasswordTitle => 'Change unlock password';
   @override
@@ -1499,7 +1516,8 @@ class EnStrings extends DeckStrings {
   @override
   String get accountSection => 'Account';
   @override
-  String get accountSectionHint => 'Name, avatar and status all live on the server';
+  String get accountSectionHint =>
+      'Name, avatar and status all live on the server';
   @override
   String get profileTitle => 'Profile';
   @override
@@ -1529,7 +1547,8 @@ class EnStrings extends DeckStrings {
   @override
   String get presenceInvisible => 'Invisible';
   @override
-  String get presenceInvisibleHint => 'Shows as offline, still receives notifications';
+  String get presenceInvisibleHint =>
+      'Shows as offline, still receives notifications';
   @override
   String get presenceOffline => 'Offline';
 
@@ -1627,7 +1646,8 @@ class EnStrings extends DeckStrings {
   @override
   String get avatarUpload => 'Upload';
   @override
-  String get avatarFormatHint => 'PNG / JPG · 512×512 suggested · cropped to a square';
+  String get avatarFormatHint =>
+      'PNG / JPG · 512×512 suggested · cropped to a square';
   @override
   String get avatarUploaded => 'Avatar updated';
   @override

@@ -252,6 +252,18 @@ class DeckShell extends ConsumerWidget {
     // 切页面 / 切看板都算一次「用户触发」：页面首帧日志要报从这一下算起的耗时。
     ref.listen<PanelView>(panelViewProvider, (previous, next) {
       if (previous != next) Perf.markNav();
+      // 窄屏：切到某个懒挂的页面就顺手把它挂上并常驻。这些页面现在不止抽屉
+      // 一条入口（底部标签栏、「我的」里的快捷入口），挂载标记不能只写在抽屉里。
+      switch (next) {
+        case PanelView.myDay:
+          ref.read(myDayMountedProvider.notifier).state = true;
+        case PanelView.notifications:
+          ref.read(notificationsMountedProvider.notifier).state = true;
+        case PanelView.trash:
+          ref.read(boardTrashMountedProvider.notifier).state = true;
+        default:
+          break;
+      }
       // 桌面右栏：这一页第一次被切到就挂上，之后一直留着（见 openedPanelsProvider）。
       if (!ref.read(openedPanelsProvider).contains(next)) {
         ref.read(openedPanelsProvider.notifier).state = {

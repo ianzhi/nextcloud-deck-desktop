@@ -8,10 +8,14 @@ import 'package:flutter_nc_deck/src/ui/design/tokens.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// 窄屏（手机）底部标签栏：一级入口只有两个——看板、我的（账号与设置）。
+/// 窄屏（手机）底部标签栏：今天、看板、我的。
 ///
-/// 看板列表不占入口：它属于「看板」这个目的地内部的导航，仍走顶部汉堡
-/// 唤出的抽屉。宽屏不显示这条栏，左侧栏一直摊开。
+/// 以前只有两个——看板、我的，而「我的一天」要绕道抽屉点两次才到，手机上
+/// 一天里最高频的那一屏反而藏在最深处。三个入口后：今天（到期汇总）、看板
+/// （工作区）、我的（账号与设置）。看板列表仍不占入口，它属于「看板」内部
+/// 的导航：点标题栏上的看板名从底部弹出切换层。
+///
+/// 宽屏不显示这条栏，左侧栏一直摊开。
 class DeckTabBar extends ConsumerWidget {
   const DeckTabBar({super.key});
 
@@ -36,18 +40,37 @@ class DeckTabBar extends ConsumerWidget {
           child: Row(
             children: [
               _TabItem(
+                icon: Icons.today_outlined,
+                activeIcon: Icons.today,
+                label: context.s.tabToday,
+                // 通知与回收站都是从「今天」这一片进去的（抽屉里那两条），
+                // 停在这两屏时也把「今天」点上，免得标签栏四条都不亮。
+                selected: const {
+                  PanelView.myDay,
+                  PanelView.notifications,
+                  PanelView.trash,
+                }.contains(view),
+                onTap: () => go(PanelView.myDay),
+              ),
+              _TabItem(
                 icon: Icons.view_kanban_outlined,
                 activeIcon: Icons.view_kanban,
-                label: context.s.boards,
-                // 「我的一天」是从看板区进去的，标签栏仍停在「看板」上。
-                selected: view != PanelView.settings,
+                label: context.s.tabBoard,
+                selected: view == PanelView.board,
                 onTap: () => go(PanelView.board),
               ),
               _TabItem(
                 icon: Icons.person_outline,
                 activeIcon: Icons.person,
                 label: context.s.tabMe,
-                selected: view == PanelView.settings,
+                // 设置及其二级页（关于/第三方/日志/个人资料）都算「我的」。
+                selected: const {
+                  PanelView.settings,
+                  PanelView.licenses,
+                  PanelView.thirdParty,
+                  PanelView.logs,
+                  PanelView.profile,
+                }.contains(view),
                 onTap: () => go(PanelView.settings),
               ),
             ],
