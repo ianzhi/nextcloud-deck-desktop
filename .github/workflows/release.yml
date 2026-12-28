@@ -31,6 +31,14 @@ on:
 permissions:
   contents: write
 
+# 同一个提交只跑一条发版流水线：往 main 推一次（pubspec 变了）和随后推同名 tag，
+# 触发的是同一次提交的两个 run。不排队的话两边会同时往同一个 Release 传资产，
+# 后到的那个 job 会撞上传冲突（0.4.18 的 Android job 就是这么红的）。
+# 排在后面的那个 run 在 prepare 阶段就会发现资产已经齐了，自动跳过打包。
+concurrency:
+  group: release-${{ github.sha }}
+  cancel-in-progress: false
+
 jobs:
   # ── 1. 读版本号，判断要不要发版 ───────────────────────────────
   prepare:
