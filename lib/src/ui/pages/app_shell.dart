@@ -7,7 +7,6 @@ import 'package:flutter_nc_deck/src/core/models.dart';
 import 'package:flutter_nc_deck/src/core/perf.dart';
 import 'package:flutter_nc_deck/src/core/system_shell.dart';
 import 'package:flutter_nc_deck/src/i18n/strings_scope.dart';
-import 'package:flutter_nc_deck/src/state/conflicts.dart';
 import 'package:flutter_nc_deck/src/state/notification_inbox_state.dart';
 import 'package:flutter_nc_deck/src/providers/providers.dart';
 import 'package:flutter_nc_deck/src/ui/design/theme.dart';
@@ -22,7 +21,7 @@ import 'package:flutter_nc_deck/src/providers/pomodoro.dart';
 import 'package:flutter_nc_deck/src/state/pomodoro_settings.dart';
 import 'package:flutter_nc_deck/src/ui/features/pomodoro/pomodoro_page.dart';
 import 'package:flutter_nc_deck/src/ui/features/pomodoro/pomo_mini_bar.dart';
-import 'package:flutter_nc_deck/src/ui/features/sync/conflict_dialog.dart';
+import 'package:flutter_nc_deck/src/ui/features/sync/sync_status_bar.dart';
 import 'package:flutter_nc_deck/src/ui/pages/board_trash_view.dart';
 import 'package:flutter_nc_deck/src/ui/features/board/view/board_view.dart';
 import 'package:flutter_nc_deck/src/ui/pages/login_view.dart';
@@ -225,9 +224,6 @@ class DeckShell extends ConsumerWidget {
     final drawerOpen = ref.watch(sidebarDrawerProvider);
     final error = ref.watch(panelErrorProvider);
     final notice = ref.watch(dataNoticeProvider);
-    final unsynced = ref.watch(conflictsProvider);
-    // 队列里还没发出去的改动：不用用户操心，但得让他知道「不会丢」。
-    final queued = ref.watch(syncControllerProvider.select((s) => s.pending));
     // 凭证失效走独立通道：它不是「这一次出错了」，而是这个账号整个不可用，
     // 所以优先级最高，也不让用户随手关掉（关了下次还是 401）。
     final signedOut = ref.watch(credentialsInvalidProvider);
@@ -332,8 +328,7 @@ class DeckShell extends ConsumerWidget {
       if (!(ref.read(settingsProvider).valueOrNull?.hasAccounts ?? false)) {
         return;
       }
-      final narrow =
-          MediaQuery.sizeOf(context).width < kCompactBreakpoint;
+      final narrow = MediaQuery.sizeOf(context).width < kCompactBreakpoint;
       if (narrow) {
         Navigator.of(context).push(
           MaterialPageRoute(builder: (_) => const PomodoroPage()),
@@ -481,12 +476,6 @@ class DeckShell extends ConsumerWidget {
                 children: [
                   Column(
                     children: [
-                      if (unsynced.isNotEmpty || queued > 0)
-                        UnsyncedBar(
-                          failed: unsynced.length,
-                          queued: queued,
-                          onOpen: () => showSyncConflicts(context, ref),
-                        ),
                       if (signedOut)
                         SignedOutBanner(
                           message: context.s.authExpiredBanner,
@@ -510,6 +499,8 @@ class DeckShell extends ConsumerWidget {
                       // 计时中的全局悬浮条：只在窄屏底部标签上方占位出现，
                       // 空闲时自身 shrink 不占高度。
                       if (narrow) const PomoMiniBar(),
+                      // 桌面底部常驻同步状态条；窄屏改由看板标题栏图标承接。
+                      if (!narrow) const SyncStatusBar(),
                       if (narrow) const DeckTabBar(),
                     ],
                   ),

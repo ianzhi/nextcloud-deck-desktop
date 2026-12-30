@@ -16,6 +16,7 @@ import 'package:flutter_nc_deck/src/ui/features/board/board_filters.dart';
 import 'package:flutter_nc_deck/src/ui/features/board/board_menu.dart';
 import 'package:flutter_nc_deck/src/ui/features/board/new_board_dialog.dart';
 import 'package:flutter_nc_deck/src/ui/features/search/search_sheet.dart';
+import 'package:flutter_nc_deck/src/ui/features/sync/sync_status_bar.dart';
 import 'package:flutter_nc_deck/src/ui/features/board/due_view.dart';
 import 'package:flutter_nc_deck/src/ui/features/board/timeline_view.dart';
 import 'package:flutter_nc_deck/src/ui/features/card/card_detail.dart';
@@ -157,12 +158,10 @@ class _BoardBody extends ConsumerWidget {
     if (compact) {
       // 手机上这条头就是标题栏：自带状态栏 inset 与底色，滚动内容从它下面过。
       //
-      // 顶部这排只留三样东西：抽屉、搜索、溢出菜单。以前这里挤着筛选、视图、
-      // 同步、看板菜单四个图标，每个热区都不到 44，拇指点下去经常点错隔壁；
-      // 现在视图/筛选/同步/看板操作全收进「⋯」里，标题本身点开是切看板。
+      // 标题排：抽屉、搜索、同步状态、溢出菜单。筛选/视图/看板操作收进「⋯」，
+      // 同步状态需要常驻可见（异常带角标），单独留一个 44 热区的图标；
+      // 标题本身点开是切看板。
       final mode = ref.watch(boardViewModeProvider);
-      final syncing =
-          ref.watch(syncControllerProvider.select((s) => s.syncing));
       return Column(
         children: [
           MobileTitleBar(
@@ -183,19 +182,10 @@ class _BoardBody extends ConsumerWidget {
                 tooltip: context.s.searchTitle,
                 onTap: () => showCardSearch(context, ref),
               ),
-              if (syncing)
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 2),
-                  child: SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
-                ),
+              const SyncStatusIcon(),
               _MobileBoardOverflow(board: board),
             ],
           ),
-          const _SyncBar(),
           if (mode != BoardViewMode.due) ActiveFilterBar(board: board),
           Expanded(
             child: switch (mode) {
@@ -275,7 +265,6 @@ class _BoardBody extends ConsumerWidget {
             _BoardMenu(board: board),
           ],
         ),
-        const _SyncBar(),
         if (ref.watch(boardViewModeProvider) != BoardViewMode.due)
           ActiveFilterBar(board: board),
         Expanded(

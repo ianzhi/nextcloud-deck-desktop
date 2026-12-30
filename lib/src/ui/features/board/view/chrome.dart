@@ -3,84 +3,6 @@
 
 part of 'board_view.dart';
 
-/// 顶部同步状态条：离线、待同步条数、上次同步时间。
-///
-/// 只在「缓存副本可能和服务端不一致」时才出来，平时不占地方。
-class _SyncBar extends ConsumerWidget {
-  const _SyncBar();
-
-  static String _ago(DateTime time) {
-    final diff = DateTime.now().difference(time);
-    final s = DeckStrings.current;
-    if (diff.inMinutes < 1) return s.justNow;
-    if (diff.inMinutes < 60) return s.minutesAgo(diff.inMinutes);
-    if (diff.inHours < 24) return s.hoursAgo(diff.inHours);
-    return s.daysAgo(diff.inDays);
-  }
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final sync = ref.watch(syncControllerProvider);
-    if (!sync.needsAttention && !sync.syncing) return const SizedBox.shrink();
-
-    final last = sync.lastSyncedAt;
-    final degraded = sync.offline || sync.serverDown;
-    final banner = sync.banner(DeckStrings.current);
-    final parts = <String>[
-      if (sync.syncing) DeckStrings.current.syncing,
-      if (banner != null) banner,
-      if (last != null && !sync.syncing)
-        DeckStrings.current.lastSync(_ago(last)),
-      if (sync.pending > 0) DeckStrings.current.pendingSync(sync.pending),
-    ];
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(14, 5, 8, 5),
-      color: (degraded ? DeckPalette.warn : DeckPalette.sub)
-          .withValues(alpha: 0.10),
-      child: Row(
-        children: [
-          Icon(
-            sync.offline
-                ? Icons.cloud_off_outlined
-                : degraded
-                    ? Icons.dns_outlined
-                    : Icons.sync_problem_outlined,
-            size: 13,
-            color: degraded ? DeckPalette.warn : DeckPalette.sub,
-          ),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Text(
-              parts.join(' · '),
-              style:
-                  TextStyle(fontSize: DeckType.caption, color: DeckPalette.sub),
-            ),
-          ),
-          if (sync.flushing || sync.syncing)
-            const Padding(
-              padding: EdgeInsets.only(right: 10),
-              child: SizedBox(
-                width: 11,
-                height: 11,
-                child: CircularProgressIndicator(strokeWidth: 1.5),
-              ),
-            )
-          else
-            DeckLinkButton(
-              label: DeckStrings.current.syncNow,
-              color: DeckPalette.sub,
-              onTap: () =>
-                  ref.read(syncControllerProvider.notifier).syncNow(),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-
 class _BoardMenu extends ConsumerWidget {
   const _BoardMenu({required this.board});
 
@@ -98,7 +20,6 @@ class _BoardMenu extends ConsumerWidget {
     );
   }
 }
-
 
 /// 视图切换：三选一的菜单，不是「点一下换下一个」。
 ///
@@ -168,7 +89,6 @@ class _ViewModeMenu extends ConsumerWidget {
   }
 }
 
-
 /// 头部工具区里的竖分隔线：把「视图切换」和「筛选 / 刷新」分组。
 class _VLine extends StatelessWidget {
   const _VLine();
@@ -178,7 +98,6 @@ class _VLine extends StatelessWidget {
     return const DeckHairline(vertical: true, indent: DeckSpace.xs);
   }
 }
-
 
 class _AddStackTile extends StatelessWidget {
   const _AddStackTile({required this.board, required this.width});
@@ -213,7 +132,6 @@ class _AddStackTile extends StatelessWidget {
     );
   }
 }
-
 
 /// 多选模式下的底部操作条：归档 / 删除选中的卡片。
 class _SelectionBar extends ConsumerWidget {

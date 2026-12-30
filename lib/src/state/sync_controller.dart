@@ -103,9 +103,11 @@ class FlushResult {
 class SyncController extends StateNotifier<SyncState> {
   SyncController(this._ref) : super(const SyncState()) {
     unawaited(_loadPending());
+    unawaited(_loadLastSync());
   }
 
   final Ref _ref;
+
   /// 正在跑的那趟重放。所有调用方共享同一个 Future（见 [flush]）。
   Future<FlushResult>? _inflight;
   bool _syncing = false;
@@ -140,11 +142,21 @@ class SyncController extends StateNotifier<SyncState> {
     if (mounted) state = state.copyWith(pending: ops.length);
   }
 
+  /// 最后一次成功同步时间按账号落盘，重启后不用退回「还没同步过」。
+  Future<void> _loadLastSync() async {
+    final store = _store;
+    if (store == null) return;
+    final time = await store.readLastSyncAt();
+    if (mounted && time != null) {
+      state = state.copyWith(lastSyncedAt: time);
+    }
+  }
+
   /// 切账号后重新数一下新账号的队列。
   Future<void> reload() async {
     if (!mounted) return;
     state = const SyncState();
-    await _loadPending();
+    await Future.wait([_loadPending(), _loadLastSync()]);
   }
 
   void markOnline() {
@@ -213,6 +225,7 @@ class SyncController extends StateNotifier<SyncState> {
     var pushed = 0;
     var failed = 0;
     var offline = false;
+    var authStopped = false;
     var newBoard = false;
     final created = <int, int>{};
     for (final op in ops) {
@@ -232,6 +245,7 @@ class SyncController extends StateNotifier<SyncState> {
       } on DeckAuthException {
         // 凭证失效：这条和后面每一条都不可能成功，别把它们记成「冲突」——
         // 等用户重新登录后这些改动仍然有效，原地留在队列里就行。
+        authStopped = true;
         DeckLog.instance.warn('sync', 'replay 401 → 队列暂停，等待重新登录');
         break;
       } on DeckException catch (e) {
@@ -248,10 +262,16 @@ class SyncController extends StateNotifier<SyncState> {
     DeckLog.instance.info(
       'sync',
       'replay ${ops.length} op(s) → $pushed ok · $failed rejected · '
-      '${ops.length - done} kept${offline ? ' · offline' : ''}',
+          '${ops.length - done} kept${offline ? ' · offline' : ''}',
     );
 
     final remaining = ops.sublist(done);
+    // 断网 / 401 中断时，队首那条是这一趟实际试过但没发出去的，给它记一次
+    // 尝试次数，供同步详情展示；后面没轮到的不计数。
+    if ((offline || authStopped) && remaining.isNotEmpty) {
+      final first = remaining.first;
+      remaining[0] = first.copyWith(attempts: first.attempts + 1);
+    }
     if (remaining.isEmpty) {
       await store.clearQueue();
     } else {
@@ -266,12 +286,19 @@ class SyncController extends StateNotifier<SyncState> {
         created: created,
       );
     }
+    // 断网或凭证失效中断时，这一趟并没有和服务器完成同步，保留上次成功时间，
+    // 不把失败的尝试记成「刚刚同步」。
+    final reachedServer = !offline && !authStopped;
+    final syncedAt = reachedServer ? DateTime.now() : state.lastSyncedAt;
     state = state.copyWith(
       flushing: false,
       pending: remaining.length,
       offline: offline,
-      lastSyncedAt: offline ? state.lastSyncedAt : DateTime.now(),
+      lastSyncedAt: syncedAt,
     );
+    if (reachedServer && syncedAt != null) {
+      unawaited(store.writeLastSyncAt(syncedAt));
+    }
     if (remaining.isEmpty) {
       _retry?.cancel();
       _retry = null;
@@ -354,11 +381,13 @@ class SyncController extends StateNotifier<SyncState> {
       }
 
       if (!mounted) return;
+      final syncedAt = DateTime.now();
       state = state.copyWith(
         syncing: false,
         offline: false,
-        lastSyncedAt: DateTime.now(),
+        lastSyncedAt: syncedAt,
       );
+      unawaited(store?.writeLastSyncAt(syncedAt));
       _ref.invalidate(boardsProvider);
       _ref.invalidate(boardRemoteProvider);
     } on DeckOfflineException {

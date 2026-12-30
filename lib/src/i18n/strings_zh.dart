@@ -1192,6 +1192,52 @@ class ZhStrings extends DeckStrings {
   @override
   String get unsyncedEmpty => '没有待处理的改动';
 
+  // -------------------------------------------------------- 同步状态详情
+  @override
+  String get syncDetailsTitle => '同步详情';
+  @override
+  String get syncDetailsSubtitle => '改动先保存在本机，联网后按顺序自动发送；不会上报任何使用数据。';
+  @override
+  String get syncStatusTitle => '同步状态';
+  @override
+  String syncOverviewPending(int count) => '$count 项待发送';
+  @override
+  String syncOverviewFailed(int count) => '$count 项需要处理';
+  @override
+  String syncOverviewBoth(int pending, int failed) =>
+      '$pending 项待发送 · $failed 项需要处理';
+  @override
+  String get syncOverviewDone => '所有更改已同步';
+  @override
+  String get syncSectionQueued => '待发送';
+  @override
+  String get syncSectionFailed => '需要处理';
+  @override
+  String get syncQueuedHint => '按入队顺序串行发送，失败自动退避重试';
+  @override
+  String syncAttempts(int count) => '已尝试 $count 次';
+  @override
+  String syncEnqueuedAgo(String ago) => '入队于 $ago';
+  @override
+  String get syncWaitingNetwork => '等待网络恢复';
+  @override
+  String get syncQueuedWaiting => '排队中';
+  @override
+  String get syncRetryNow => '立即重试';
+  @override
+  String get syncQueueNoDiscard => '待发送的改动不提供丢弃：它们还没被服务器拒绝，丢弃会丢失尚未发出的修改。'
+      '被服务器拒绝的改动会移到「需要处理」，那时再由你重试或丢弃。';
+  @override
+  String get syncQueueEmpty => '没有待发送的改动';
+  @override
+  String get syncReauth => '重新登录';
+  @override
+  String opTitled(String action, String title) => '$action「$title」';
+  @override
+  String opToTarget(String label, String target) => '$label到「$target」';
+  @override
+  String get opMoveCard => '移动卡片';
+
   // ---------------------------------------------------------------- 补充 6
   @override
   String get updateGitHubUnreachable => '连不上 GitHub';

@@ -81,6 +81,7 @@ class MeSyncPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final sync = ref.watch(syncControllerProvider);
+    final failed = ref.watch(conflictsProvider).length;
     final last = sync.lastSyncedAt;
     final banner = sync.banner(context.s);
     final degraded = sync.offline || sync.serverDown;
@@ -127,6 +128,20 @@ class MeSyncPage extends ConsumerWidget {
                 onTap: () =>
                     ref.read(syncControllerProvider.notifier).syncNow(),
               ),
+              if (sync.pending > 0 || failed > 0) ...[
+                const SizedBox(height: DeckSpace.md),
+                DeckButton(
+                  label: failed > 0
+                      ? context.s.syncOverviewFailed(failed)
+                      : context.s.syncOverviewPending(sync.pending),
+                  kind: DeckButtonKind.secondary,
+                  icon: failed > 0
+                      ? Icons.error_outline
+                      : Icons.cloud_upload_outlined,
+                  expand: true,
+                  onTap: () => showSyncDetails(context),
+                ),
+              ],
             ],
           ),
         ),

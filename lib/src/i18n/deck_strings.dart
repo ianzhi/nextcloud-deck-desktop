@@ -712,6 +712,33 @@ abstract class DeckStrings {
   String get unsyncedDiscardAll;
   String get unsyncedEmpty;
 
+  // -------------------------------------------------------- 同步状态详情
+  String get syncDetailsTitle;
+  String get syncDetailsSubtitle;
+  String get syncStatusTitle;
+  String syncOverviewPending(int count);
+  String syncOverviewFailed(int count);
+  String syncOverviewBoth(int pending, int failed);
+  String get syncOverviewDone;
+  String get syncSectionQueued;
+  String get syncSectionFailed;
+  String get syncQueuedHint;
+  String syncAttempts(int count);
+  String syncEnqueuedAgo(String ago);
+  String get syncWaitingNetwork;
+  String get syncQueuedWaiting;
+  String get syncRetryNow;
+  String get syncQueueNoDiscard;
+  String get syncQueueEmpty;
+  String get syncReauth;
+
+  /// 把动作泛称和对象名拼成「更新卡片「X」」。
+  String opTitled(String action, String title);
+
+  /// 在已带对象名的描述后补目标，如「移动卡片「X」到「Y」」。
+  String opToTarget(String label, String target);
+  String get opMoveCard;
+
   // ---------------------------------------------------------------- 补充 6
   String get updateGitHubUnreachable;
   String updateCheckHttp(int status);

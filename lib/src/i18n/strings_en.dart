@@ -1289,6 +1289,58 @@ class EnStrings extends DeckStrings {
   @override
   String get unsyncedEmpty => 'Nothing left to resolve';
 
+  // -------------------------------------------------------- 同步状态详情
+  @override
+  String get syncDetailsTitle => 'Sync details';
+  @override
+  String get syncDetailsSubtitle =>
+      'Changes are saved on this device and sent in order when online. '
+      'No usage data is uploaded.';
+  @override
+  String get syncStatusTitle => 'Sync status';
+  @override
+  String syncOverviewPending(int count) =>
+      count == 1 ? '1 change pending' : '$count changes pending';
+  @override
+  String syncOverviewFailed(int count) =>
+      count == 1 ? '1 needs attention' : '$count need attention';
+  @override
+  String syncOverviewBoth(int pending, int failed) =>
+      '$pending pending · $failed need attention';
+  @override
+  String get syncOverviewDone => 'All changes are in sync';
+  @override
+  String get syncSectionQueued => 'Pending';
+  @override
+  String get syncSectionFailed => 'Needs attention';
+  @override
+  String get syncQueuedHint => 'Sent in queue order with automatic backoff';
+  @override
+  String syncAttempts(int count) => 'Tried $count times';
+  @override
+  String syncEnqueuedAgo(String ago) => 'Queued $ago';
+  @override
+  String get syncWaitingNetwork => 'Waiting for network';
+  @override
+  String get syncQueuedWaiting => 'Queued';
+  @override
+  String get syncRetryNow => 'Retry now';
+  @override
+  String get syncQueueNoDiscard =>
+      'Pending changes can’t be discarded here: the server hasn’t rejected '
+      'them yet, and discarding would lose unsent edits. Rejected moves appear '
+      'under “Needs attention”, where you can retry or discard them.';
+  @override
+  String get syncQueueEmpty => 'No pending changes';
+  @override
+  String get syncReauth => 'Sign in again';
+  @override
+  String opTitled(String action, String title) => '$action “$title”';
+  @override
+  String opToTarget(String label, String target) => '$label to “$target”';
+  @override
+  String get opMoveCard => 'Move card';
+
   // ---------------------------------------------------------------- 补充 6
   @override
   String get updateGitHubUnreachable => 'Cannot reach GitHub';
@@ -1684,8 +1736,7 @@ class EnStrings extends DeckStrings {
   @override
   String pomoCompletedPercent(int percent) => '$percent% done';
   @override
-  String pomoCycleProgress(int index, int total) =>
-      'Pomodoro $index of $total';
+  String pomoCycleProgress(int index, int total) => 'Pomodoro $index of $total';
   @override
   String get pomoStart => 'Start';
   @override
@@ -1765,7 +1816,8 @@ class EnStrings extends DeckStrings {
   @override
   String get pomoSyncToggle => 'Sync to Nextcloud';
   @override
-  String get pomoSyncSubtitle => 'Save focus records as files in your own cloud';
+  String get pomoSyncSubtitle =>
+      'Save focus records as files in your own cloud';
   @override
   String get pomoSyncDir => 'Sync folder';
   @override
@@ -1845,7 +1897,8 @@ class EnStrings extends DeckStrings {
   @override
   String get pomoEnableTitle => 'Enable Pomodoro';
   @override
-  String get pomoEnableSubtitle => 'When off, all entries (sidebar, tray, floating timer) are hidden; a running session is paused and its notification withdrawn';
+  String get pomoEnableSubtitle =>
+      'When off, all entries (sidebar, tray, floating timer) are hidden; a running session is paused and its notification withdrawn';
   @override
   String get pomoFolderTitle => 'Choose sync folder';
   @override

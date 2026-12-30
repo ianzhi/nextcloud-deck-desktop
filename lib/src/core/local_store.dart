@@ -65,6 +65,7 @@ class PendingOp {
     this.localId,
     this.ocs = false,
     this.legacy = false,
+    this.attempts = 0,
   });
 
   final String method;
@@ -83,6 +84,9 @@ class PendingOp {
   /// 走 Deck 那组不带 `api/v1.0` 的老路由（列的排序在其下）。
   final bool legacy;
 
+  /// 这一条因断网 / 凭证失效中断而被尝试重放的次数（仅展示用）。
+  final int attempts;
+
   Map<String, dynamic> toJson() => {
         'method': method,
         'path': path,
@@ -91,6 +95,7 @@ class PendingOp {
         if (localId != null) 'localId': localId,
         if (ocs) 'ocs': true,
         if (legacy) 'legacy': true,
+        'attempts': attempts,
       };
 
   factory PendingOp.fromJson(Map<String, dynamic> json) => PendingOp(
@@ -104,11 +109,13 @@ class PendingOp {
         localId: (json['localId'] as num?)?.toInt(),
         ocs: json['ocs'] == true,
         legacy: json['legacy'] == true,
+        attempts: (json['attempts'] as num?)?.toInt() ?? 0,
       );
 
   PendingOp copyWith({
     String? path,
     Map<String, dynamic>? body,
+    int? attempts,
   }) =>
       PendingOp(
         method: method,
@@ -118,6 +125,7 @@ class PendingOp {
         localId: localId,
         ocs: ocs,
         legacy: legacy,
+        attempts: attempts ?? this.attempts,
       );
 
   /// 给用户看的描述，例如「新建卡片」。
@@ -185,7 +193,10 @@ class LocalStore {
   /// [_upgradeSchema] 里写对应的 `ALTER TABLE`。
   ///
   /// v2：加 `failed_ops`（服务器拒绝的写操作，等用户决定重推还是丢弃）。
-  static const int schemaVersion = 2;
+  ///
+  /// v3：`pending_ops` 加 `attempts`（这一趟离线改动被尝试重放的次数，
+  /// 只用于同步详情里展示，不参与重放逻辑）。
+  static const int schemaVersion = 3;
 
   /// 测试可以把库换成内存库，不用落盘。
   static DatabaseFactory? debugFactoryOverride;
@@ -300,6 +311,12 @@ class LocalStore {
     if (from < 2) {
       await db.execute(_failedOpsTable);
     }
+    if (from < 3) {
+      // 老库的队列里可能还有用户没发出去的真实改动，只加一列、不动任何行。
+      await db.execute(
+        'ALTER TABLE pending_ops ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0',
+      );
+    }
   }
 
   Future<void> _createSchema(Database db) async {
@@ -389,7 +406,8 @@ class LocalStore {
         created_at TEXT NOT NULL,
         local_id   INTEGER,
         ocs        INTEGER NOT NULL DEFAULT 0,
-        legacy     INTEGER NOT NULL DEFAULT 0
+        legacy     INTEGER NOT NULL DEFAULT 0,
+        attempts   INTEGER NOT NULL DEFAULT 0
       )''',
     'CREATE INDEX IF NOT EXISTS idx_stacks_board ON stacks (board_id)',
     'CREATE INDEX IF NOT EXISTS idx_cards_board ON cards (board_id)',
@@ -455,6 +473,23 @@ class LocalStore {
     final db = await _databaseOrNull();
     if (db == null) return;
     await _writeMeta(db, _etagKey(key), etag);
+  }
+
+  // --- 最近一次成功同步（按账号分库，天然隔离） ---
+
+  static const String _lastSyncKey = 'sync_last_success_at';
+
+  Future<DateTime?> readLastSyncAt() async {
+    final db = await _databaseOrNull();
+    if (db == null) return null;
+    final raw = await _readMeta(db, _lastSyncKey);
+    return raw == null ? null : DateTime.tryParse(raw);
+  }
+
+  Future<void> writeLastSyncAt(DateTime time) async {
+    final db = await _databaseOrNull();
+    if (db == null) return;
+    await _writeMeta(db, _lastSyncKey, time.toIso8601String());
   }
 
   // --- 系统日历对照表（卡片 id → 日程绑定 + 上次同步基线） ---
@@ -791,11 +826,72 @@ class LocalStore {
 
   // --- 离线操作队列 ---
 
+  /// 同步详情里给用户看的一句话。
+  ///
+  /// [PendingOp.describe] 只按资源类型给出「更新卡片」这类泛化说法；这里再查
+  /// 一步请求体和本地摊平表，尽量带上卡片名 / 目标列名。名字查不到就安静退回
+  /// 泛化文案，绝不把数字 id 露给用户。仅在打开同步详情时按需调用，不参与
+  /// 启动和重放。
+  Future<String> describeOp(PendingOp op) async {
+    final s = DeckStrings.current;
+    if (op.path.endsWith('/comments')) return op.describe;
+
+    final isMove = op.path.contains('/reorder') || op.path.contains('/move');
+    var action = op.describe;
+    if (isMove && op.path.contains('/cards')) action = s.opMoveCard;
+
+    var label = action;
+    var title = op.body?['title'] as String?;
+    if (title == null || title.trim().isEmpty) {
+      final cardId = _cardIdInPath(op.path);
+      if (cardId != null) title = await _lookupTitle('cards', cardId);
+    }
+    if (title != null && title.trim().isNotEmpty) {
+      label = s.opTitled(action, title.trim());
+    }
+
+    if (isMove) {
+      final stackId = _targetStackInMovePath(op.path);
+      if (stackId != null) {
+        final target = await _lookupTitle('stacks', stackId);
+        if (target != null && target.isNotEmpty) {
+          label = s.opToTarget(label, target);
+        }
+      }
+    }
+    return label;
+  }
+
+  Future<String?> _lookupTitle(String table, int id) async {
+    final db = await _databaseOrNull();
+    if (db == null) return null;
+    // [table] 只来自本文件硬编码的 'cards' / 'stacks'，不接受外部输入。
+    final rows = await db.rawQuery(
+      'SELECT title FROM $table WHERE id = ? LIMIT 1',
+      [id],
+    );
+    if (rows.isEmpty) return null;
+    final title = rows.first['title'] as String?;
+    return (title == null || title.trim().isEmpty) ? null : title.trim();
+  }
+
+  static int? _cardIdInPath(String path) {
+    final match = RegExp(r'/cards/(-?\d+)').firstMatch(path);
+    return match == null ? null : int.tryParse(match.group(1)!);
+  }
+
+  static int? _targetStackInMovePath(String path) {
+    // 移动 / 排序路由是 /boards/{b}/stacks/{目标列}/cards/{c}/reorder，
+    // 路径里第一个 stacks id 就是目标列。
+    final match = RegExp(r'/stacks/(-?\d+)/cards').firstMatch(path);
+    return match == null ? null : int.tryParse(match.group(1)!);
+  }
+
   Future<List<PendingOp>> readQueue() async {
     final db = await _databaseOrNull();
     if (db == null) return const [];
     final rows = await db.rawQuery(
-      'SELECT method, path, body, created_at, local_id, ocs, legacy '
+      'SELECT method, path, body, created_at, local_id, ocs, legacy, attempts '
       'FROM pending_ops ORDER BY seq',
     );
     return rows.map((row) {
@@ -810,6 +906,7 @@ class LocalStore {
         localId: row['local_id'] as int?,
         ocs: (row['ocs'] as int) == 1,
         legacy: (row['legacy'] as int) == 1,
+        attempts: (row['attempts'] as int?) ?? 0,
       );
     }).toList();
   }
@@ -828,8 +925,8 @@ class LocalStore {
   Future<void> _insertOp(DatabaseExecutor db, PendingOp op) async {
     await db.rawInsert(
       'INSERT INTO pending_ops '
-      '(method, path, body, created_at, local_id, ocs, legacy) '
-      'VALUES (?, ?, ?, ?, ?, ?, ?)',
+      '(method, path, body, created_at, local_id, ocs, legacy, attempts) '
+      'VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
       [
         op.method,
         op.path,
@@ -838,6 +935,7 @@ class LocalStore {
         op.localId,
         op.ocs ? 1 : 0,
         op.legacy ? 1 : 0,
+        op.attempts,
       ],
     );
   }

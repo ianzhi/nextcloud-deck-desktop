@@ -37,6 +37,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter_nc_deck/src/state/sync_controller.dart';
+import 'package:flutter_nc_deck/src/state/conflicts.dart';
+import 'package:flutter_nc_deck/src/ui/features/sync/sync_details.dart';
 
 part 'parts/me/me_accounts.dart';
 part 'parts/me/me_pages.dart';
@@ -123,8 +125,8 @@ class MeView extends ConsumerWidget {
                             ),
                       onTap: () => _goPanel(ref, PanelView.myDay),
                     ),
-                    if (ref.watch(pomodoroSettingsProvider
-                        .select((s) => s.enabled)))
+                    if (ref.watch(
+                        pomodoroSettingsProvider.select((s) => s.enabled)))
                       _MeCell(
                         icon: Icons.timer_outlined,
                         title: context.s.pomoTitle,
@@ -197,8 +199,7 @@ class MeView extends ConsumerWidget {
                       chevron: true,
                       onTap: () =>
                           Navigator.of(context).push<void>(MaterialPageRoute(
-                        builder: (_) =>
-                            const PomodoroPage(openSettings: true),
+                        builder: (_) => const PomodoroPage(openSettings: true),
                       )),
                     ),
                   ],

@@ -5,7 +5,7 @@ import 'dart:io';
 import 'package:flutter_nc_deck/src/core/local_store.dart';
 import 'package:flutter_nc_deck/src/state/conflicts.dart';
 import 'package:flutter_nc_deck/src/providers/providers.dart';
-import 'package:flutter_nc_deck/src/ui/features/sync/conflict_dialog.dart';
+import 'package:flutter_nc_deck/src/ui/features/sync/sync_status_bar.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -146,17 +146,10 @@ class _ConflictsHarness extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final count = ref.watch(conflictsProvider).length;
-    return Scaffold(
+    // 桌面底部状态条：点整条打开统一同步详情，冲突行里可丢弃。
+    return const Scaffold(
       body: Column(
-        children: [
-          if (count > 0)
-            UnsyncedBar(
-              failed: count,
-              queued: 0,
-              onOpen: () => showSyncConflicts(context, ref),
-            ),
-        ],
+        children: [SyncStatusBar()],
       ),
     );
   }
