@@ -1,8 +1,14 @@
 // SPDX-FileCopyrightText: 2026 Ian Zhi
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'package:flutter/foundation.dart' show setEquals;
+
 import 'package:flutter_nc_deck/src/core/models.dart';
 import 'package:flutter_nc_deck/src/providers/providers.dart';
+
+/// 「未指派」在负责人条件集合里占的假 uid：它不是真实用户，但在用户心里它
+/// 就是「指派给谁」这一组里的一项，混在同一组里勾选最自然。
+const String unassignedKey = '::unassigned';
 
 class CardFilters {
   const CardFilters({
@@ -113,5 +119,53 @@ class CardFilters {
         assignees: assignees.contains(uid)
             ? (Set.of(assignees)..remove(uid))
             : (Set.of(assignees)..add(uid)),
+      );
+
+  // --- 保存的视图序列化（仅本机存储，见 saved_views 表） ---
+
+  Map<String, dynamic> toJson() => {
+        'labels': labels.toList(),
+        'assignees': assignees.toList(),
+        'due': due.name,
+        'hideCompleted': hideCompleted,
+        'unreadOnly': unreadOnly,
+      };
+
+  /// 容错解析：字段缺失 / 类型不对 / 到期枚举已不存在时回落到默认值，
+  /// 不让一条坏视图记录把整个看板筛选拖崩。
+  factory CardFilters.fromJson(Map<String, dynamic> json) {
+    Set<int> intSet(dynamic value) => value is List
+        ? value.whereType<num>().map((e) => e.toInt()).toSet()
+        : <int>{};
+    Set<String> stringSet(dynamic value) =>
+        value is List ? value.whereType<String>().toSet() : <String>{};
+    return CardFilters(
+      labels: intSet(json['labels']),
+      assignees: stringSet(json['assignees']),
+      due: DueFilter.values.asNameMap()[json['due']] ?? DueFilter.any,
+      hideCompleted: json['hideCompleted'] == true,
+      unreadOnly: json['unreadOnly'] == true,
+    );
+  }
+
+  /// 视图「是否有未保存修改」的脏判定要按值比较；Set 默认是 identity 相等，
+  /// 不重写会导致每次 build 都被当成已修改。
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CardFilters &&
+          setEquals(labels, other.labels) &&
+          setEquals(assignees, other.assignees) &&
+          due == other.due &&
+          hideCompleted == other.hideCompleted &&
+          unreadOnly == other.unreadOnly;
+
+  @override
+  int get hashCode => Object.hash(
+        Object.hashAllUnordered(labels),
+        Object.hashAllUnordered(assignees),
+        due,
+        hideCompleted,
+        unreadOnly,
       );
 }

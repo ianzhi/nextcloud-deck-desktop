@@ -9,6 +9,8 @@ import 'package:flutter_nc_deck/src/ui/design/theme.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_nc_deck/src/state/card_filters.dart';
+import 'package:flutter_nc_deck/src/state/saved_views.dart';
+import 'package:flutter_nc_deck/src/ui/features/board/saved_views.dart';
 
 /// 看板筛选：头部一个漏斗按钮 + 一个锚定面板 + 生效后的条件条。
 ///
@@ -266,6 +268,9 @@ class _FilterPanel extends ConsumerWidget {
               ],
             ),
           ),
+          // 手机端把已保存视图放在筛选面板最顶部；桌面端走头部「视图」菜单，
+          // 不在这块面板里重复。
+          if (compact) SavedViewsStrip(board: board, onApplied: _close),
           Flexible(
             child: SingleChildScrollView(
               child: Column(
@@ -388,10 +393,6 @@ class _FilterPanel extends ConsumerWidget {
   }
 }
 
-/// 「未指派」在条件集合里占一个假 uid：它不是真实用户，但在用户心里它就是
-/// 「指派给谁」这一组里的一项，混在同一组里勾选最自然。
-const unassignedKey = '::unassigned';
-
 /// 生效后的条件条：每个条件一个可摘掉的胶囊 + 清除 + 命中数。
 ///
 /// 只在有筛选时占位置；没有筛选整条不渲染，看板高度不白掉 36。
@@ -403,7 +404,14 @@ class ActiveFilterBar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final filters = ref.watch(cardFiltersProvider);
-    if (filters.isEmpty) return const SizedBox.shrink();
+    final activeView = ref.watch(activeSavedViewProvider);
+    final dirty = ref.watch(savedViewDirtyProvider);
+    final compact = MediaQuery.sizeOf(context).width < 720;
+    // 激活了「仅记住模式、没有筛选条件」的视图时，条件条也得留着，
+    // 否则用户找不到「退出 / 更新」入口。
+    if (filters.isEmpty && activeView == null) {
+      return const SizedBox.shrink();
+    }
 
     final myUid = ref.watch(activeAccountProvider)?.username ?? '';
     // 只在「指派给某个具体的人」时才去要成员名单：没勾具体人时列表用不上，
@@ -503,6 +511,10 @@ class ActiveFilterBar extends ConsumerWidget {
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: [
+                  if (activeView != null) ...[
+                    _ActiveViewPill(name: activeView.name, modified: dirty),
+                    const SizedBox(width: 8),
+                  ],
                   for (final chip in chips) ...[chip, const SizedBox(width: 6)],
                   if (chips.length > 1)
                     _GhostAction(
@@ -524,6 +536,113 @@ class ActiveFilterBar extends ConsumerWidget {
               color: DeckPalette.sub,
             ),
           ),
+          if (activeView != null) ...[
+            const SizedBox(width: 4),
+            if (compact)
+              PopupMenuButton<String>(
+                icon: Icon(Icons.more_horiz, size: 18, color: DeckPalette.sub),
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 168),
+                onSelected: (value) {
+                  switch (value) {
+                    case 'update':
+                      updateActiveView(context, ref, board);
+                    case 'saveAs':
+                      showSaveViewDialog(context, ref, board);
+                    case 'exit':
+                      exitActiveView(ref);
+                  }
+                },
+                itemBuilder: (_) => [
+                  if (dirty)
+                    PopupMenuItem(
+                      value: 'update',
+                      child: Text(context.s.updateView),
+                    ),
+                  PopupMenuItem(
+                    value: 'saveAs',
+                    child: Text(context.s.saveViewAs),
+                  ),
+                  PopupMenuItem(
+                    value: 'exit',
+                    child: Text(context.s.exitView),
+                  ),
+                ],
+              )
+            else ...[
+              if (dirty)
+                _GhostAction(
+                  label: context.s.updateView,
+                  icon: Icons.check,
+                  onTap: () => updateActiveView(context, ref, board),
+                ),
+              _GhostAction(
+                label: context.s.saveViewAs,
+                onTap: () => showSaveViewDialog(context, ref, board),
+              ),
+              _GhostAction(
+                label: context.s.exitView,
+                onTap: () => exitActiveView(ref),
+              ),
+            ],
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// 条件条最前面的「当前视图」胶囊：书签 + 名称，有未保存修改时给橙点和文案。
+class _ActiveViewPill extends StatelessWidget {
+  const _ActiveViewPill({required this.name, required this.modified});
+
+  final String name;
+  final bool modified;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 22,
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      decoration: BoxDecoration(
+        color: DeckPalette.accent.withValues(alpha: 0.12),
+        borderRadius: DeckRadius.xlAll,
+        border: Border.all(
+          color: DeckPalette.accent.withValues(alpha: 0.35),
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.bookmark, size: 11, color: DeckPalette.accent),
+          const SizedBox(width: 5),
+          Text(
+            name,
+            style: TextStyle(
+              fontSize: DeckType.micro,
+              fontWeight: FontWeight.w700,
+              color: DeckPalette.accent,
+            ),
+          ),
+          if (modified) ...[
+            const SizedBox(width: 6),
+            Container(
+              width: 5,
+              height: 5,
+              decoration: BoxDecoration(
+                color: DeckPalette.warn,
+                shape: BoxShape.circle,
+              ),
+            ),
+            const SizedBox(width: 4),
+            Text(
+              context.s.viewModified,
+              style: TextStyle(
+                fontSize: DeckType.micro,
+                color: DeckPalette.warn,
+              ),
+            ),
+          ],
         ],
       ),
     );

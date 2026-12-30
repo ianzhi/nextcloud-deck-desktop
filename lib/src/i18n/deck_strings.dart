@@ -230,6 +230,28 @@ abstract class DeckStrings {
   /// 「匹配 2 / 12 张卡片」。
   String filterMatch(int hit, int total);
 
+  // --- 保存的视图（板内筛选 + 看板模式预设，仅本机） ---
+  String get savedViewsTitle;
+  String get savedViewsEntry;
+  String get savedViewsEmpty;
+  String get saveCurrentView;
+  String get saveView;
+  String get saveViewAs;
+  String get updateView;
+  String get exitView;
+  String get renameView;
+  String get deleteView;
+  String deleteViewConfirm(String name);
+  String get viewNameHint;
+  String get viewNameRequired;
+  String get viewModeLabel;
+  String get viewModified;
+  String get savedViewLocalNote;
+  String get viewSavedToast;
+  String get viewUpdatedToast;
+  String get viewDeletedToast;
+  String viewInvalidLabels(int count);
+
   /// 筛选条右侧的「显示 2 / 12 张」。
   String filterShowing(int hit, int total);
 

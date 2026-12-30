@@ -321,6 +321,48 @@ class ZhStrings extends DeckStrings {
   String get filterEmptyColumn => '筛选中已隐藏这一列的卡片';
   @override
   String filterMatch(int hit, int total) => '匹配 $hit / $total 张卡片';
+
+  // --- 保存的视图 ---
+  @override
+  String get savedViewsTitle => '保存的视图';
+  @override
+  String get savedViewsEntry => '视图';
+  @override
+  String get savedViewsEmpty => '还没有保存的视图。调好筛选和看板模式后，点下方保存。';
+  @override
+  String get saveCurrentView => '将当前筛选保存为新视图';
+  @override
+  String get saveView => '保存视图';
+  @override
+  String get saveViewAs => '另存为新视图';
+  @override
+  String get updateView => '更新视图';
+  @override
+  String get exitView => '退出';
+  @override
+  String get renameView => '重命名';
+  @override
+  String get deleteView => '删除视图';
+  @override
+  String deleteViewConfirm(String name) => '删除保存的视图「$name」？不会删除任何卡片。';
+  @override
+  String get viewNameHint => '视图名称，如：本周紧急';
+  @override
+  String get viewNameRequired => '请输入视图名称';
+  @override
+  String get viewModeLabel => '看板模式';
+  @override
+  String get viewModified => '已修改';
+  @override
+  String get savedViewLocalNote => '仅保存在本设备，不会同步到服务器';
+  @override
+  String get viewSavedToast => '视图已保存';
+  @override
+  String get viewUpdatedToast => '视图已更新';
+  @override
+  String get viewDeletedToast => '视图已删除';
+  @override
+  String viewInvalidLabels(int count) => '有 $count 个标签已不存在，已从视图条件中移除';
   @override
   String get moveToAnotherStack => '移到其他列';
   @override

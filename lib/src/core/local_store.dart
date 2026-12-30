@@ -7,6 +7,7 @@ import 'package:flutter_nc_deck/src/core/app_paths.dart';
 import 'package:flutter_nc_deck/src/core/calendar_link.dart';
 import 'package:flutter_nc_deck/src/core/models.dart';
 import 'package:flutter_nc_deck/src/core/perf.dart';
+import 'package:flutter_nc_deck/src/core/saved_view_record.dart';
 import 'package:flutter_nc_deck/src/i18n/deck_strings.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart' as ffi;
 import 'package:sqflite/sqflite.dart';
@@ -196,7 +197,9 @@ class LocalStore {
   ///
   /// v3：`pending_ops` 加 `attempts`（这一趟离线改动被尝试重放的次数，
   /// 只用于同步详情里展示，不参与重放逻辑）。
-  static const int schemaVersion = 3;
+  ///
+  /// v4：加 `saved_views`（板内保存的筛选视图预设，仅本机、按账号分库）。
+  static const int schemaVersion = 4;
 
   /// 测试可以把库换成内存库，不用落盘。
   static DatabaseFactory? debugFactoryOverride;
@@ -317,6 +320,13 @@ class LocalStore {
         'ALTER TABLE pending_ops ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0',
       );
     }
+    if (from < 4) {
+      await db.execute(_savedViewsTable);
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_saved_views_board '
+        'ON saved_views (board_id, sort_index)',
+      );
+    }
   }
 
   Future<void> _createSchema(Database db) async {
@@ -415,7 +425,24 @@ class LocalStore {
     'CREATE INDEX IF NOT EXISTS idx_cards_due ON cards (due_date)',
     _failedOpsTable,
     'CREATE INDEX IF NOT EXISTS idx_pending_local ON pending_ops (local_id)',
+    _savedViewsTable,
+    'CREATE INDEX IF NOT EXISTS idx_saved_views_board '
+        'ON saved_views (board_id, sort_index)',
   ];
+
+  /// 保存的视图：板内一组筛选条件 + 看板模式的本机预设。
+  /// 按账号分库所以不带账号列；删看板时随 [deleteBoard] 一起清理。
+  static const String _savedViewsTable = '''
+      CREATE TABLE IF NOT EXISTS saved_views (
+        id          INTEGER PRIMARY KEY AUTOINCREMENT,
+        board_id    INTEGER NOT NULL,
+        name        TEXT NOT NULL,
+        filter_json TEXT NOT NULL,
+        view_mode   TEXT NOT NULL DEFAULT 'columns',
+        sort_index  INTEGER NOT NULL DEFAULT 0,
+        created_at  TEXT NOT NULL,
+        updated_at  TEXT NOT NULL
+      )''';
 
   /// 同步失败（服务器明确拒绝）的写操作。
   ///
@@ -680,9 +707,65 @@ class LocalStore {
       await txn.execute('DELETE FROM board_details WHERE board_id = ?', [
         boardId,
       ]);
+      await txn.execute('DELETE FROM saved_views WHERE board_id = ?', [
+        boardId,
+      ]);
       // 看板清单里的那一行也要删，否则列表还会显示一个已经没了的看板。
       await txn.execute('DELETE FROM boards WHERE id = ?', [boardId]);
     });
+  }
+
+  // --- 保存的视图（板内筛选预设，仅本机） ---
+
+  /// 某块看板下的全部视图，按排序位、创建顺序返回。库不可用时返回空。
+  Future<List<SavedViewRecord>> readSavedViews(int boardId) async {
+    final db = await _databaseOrNull();
+    if (db == null) return const [];
+    final rows = await db.rawQuery(
+      'SELECT * FROM saved_views WHERE board_id = ? '
+      'ORDER BY sort_index, id',
+      [boardId],
+    );
+    return rows.map(SavedViewRecord.fromRow).toList();
+  }
+
+  /// 新建一条视图，返回本地自增 id；库不可用时返回 -1。
+  Future<int> insertSavedView(SavedViewRecord view) async {
+    final db = await _databaseOrNull();
+    if (db == null) return -1;
+    final row = view.toRow()..remove('id');
+    return db.insert('saved_views', row);
+  }
+
+  /// 更新视图的可变字段；[updatedAt] 自动刷新。
+  Future<void> updateSavedView(
+    int id, {
+    String? name,
+    String? filterJson,
+    String? viewMode,
+    int? sortIndex,
+  }) async {
+    final db = await _databaseOrNull();
+    if (db == null) return;
+    final values = <String, Object?>{
+      'updated_at': DateTime.now().toIso8601String(),
+      if (name != null) 'name': name,
+      if (filterJson != null) 'filter_json': filterJson,
+      if (viewMode != null) 'view_mode': viewMode,
+      if (sortIndex != null) 'sort_index': sortIndex,
+    };
+    await db.update(
+      'saved_views',
+      values,
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+
+  Future<void> deleteSavedView(int id) async {
+    final db = await _databaseOrNull();
+    if (db == null) return;
+    await db.delete('saved_views', where: 'id = ?', whereArgs: [id]);
   }
 
   // --- 查询（给搜索 / 到期视图用） ---

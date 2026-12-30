@@ -12,7 +12,9 @@ import 'package:flutter_nc_deck/src/providers/providers.dart';
 import 'package:flutter_nc_deck/src/ui/design/components.dart';
 import 'package:flutter_nc_deck/src/ui/design/theme.dart';
 import 'package:flutter_nc_deck/src/state/card_filters.dart';
+import 'package:flutter_nc_deck/src/state/saved_views.dart';
 import 'package:flutter_nc_deck/src/ui/features/board/board_filters.dart';
+import 'package:flutter_nc_deck/src/ui/features/board/saved_views.dart';
 import 'package:flutter_nc_deck/src/ui/features/board/board_menu.dart';
 import 'package:flutter_nc_deck/src/ui/features/board/new_board_dialog.dart';
 import 'package:flutter_nc_deck/src/ui/features/search/search_sheet.dart';
@@ -186,7 +188,9 @@ class _BoardBody extends ConsumerWidget {
               _MobileBoardOverflow(board: board),
             ],
           ),
-          if (mode != BoardViewMode.due) ActiveFilterBar(board: board),
+          if (mode != BoardViewMode.due ||
+              ref.watch(activeSavedViewProvider) != null)
+            ActiveFilterBar(board: board),
           Expanded(
             child: switch (mode) {
               BoardViewMode.due => DueView(board: board),
@@ -241,6 +245,7 @@ class _BoardBody extends ConsumerWidget {
           actions: [
             const _ViewModeMenu(compact: false),
             const _VLine(),
+            SavedViewsButton(board: board),
             BoardFilterButton(board: board),
             if (ref.watch(syncControllerProvider.select((s) => s.syncing)))
               const Padding(
@@ -265,7 +270,8 @@ class _BoardBody extends ConsumerWidget {
             _BoardMenu(board: board),
           ],
         ),
-        if (ref.watch(boardViewModeProvider) != BoardViewMode.due)
+        if (ref.watch(boardViewModeProvider) != BoardViewMode.due ||
+            ref.watch(activeSavedViewProvider) != null)
           ActiveFilterBar(board: board),
         Expanded(
           child: switch (ref.watch(boardViewModeProvider)) {

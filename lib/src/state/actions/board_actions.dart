@@ -10,6 +10,12 @@ mixin BoardActions on ActionsBase {
     final current = _ref.read(currentBoardIdProvider);
     if (current == boardId) return;
     _ref.read(selectedBoardIdProvider.notifier).state = boardId;
+    // 筛选是不按看板记住的临时视野：真正切到另一块板时清空，避免把 A 板的
+    // 标签 / 负责人条件带到 B 板（标签 id 不同，会表现为莫名的 0 命中）。
+    // 看板模式（列 / 到期 / 时间线）属于全局视图偏好，保留。
+    _ref.read(cardFiltersProvider.notifier).state = const CardFilters();
+    // 筛选都清空了，激活的已保存视图会话也一并退出。
+    _ref.read(activeSavedViewProvider.notifier).state = null;
     if (account == null) return;
     await _ref.read(accountActionsProvider).rememberBoard(account.id, boardId);
   }
@@ -168,7 +174,6 @@ mixin BoardActions on ActionsBase {
   /// 不碰网络：断网时也能搜，代价是只覆盖已经缓存过的看板，界面里要写明。
   // --- 未能同步的改动（冲突选择） ---
 
-
   Future<bool> deleteBoard(DeckBoard board) async {
     final ok = await _remote((c) => c.deleteBoard(board.id));
     if (!ok) return false;
@@ -209,7 +214,6 @@ mixin BoardActions on ActionsBase {
   }
 
   // --- 列（本地优先） ---
-
 
   /// 改一项板设置。config 写是可回读的状态，离线排队重放容易盖掉别处的改动，
   /// 所以只在线做，失败直接提示。

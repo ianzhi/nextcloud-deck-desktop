@@ -348,6 +348,52 @@ class EnStrings extends DeckStrings {
   String get filterEmptyColumn => 'Filtered out of this column';
   @override
   String filterMatch(int hit, int total) => 'Matching $hit / $total cards';
+
+  // --- Saved views ---
+  @override
+  String get savedViewsTitle => 'Saved views';
+  @override
+  String get savedViewsEntry => 'Views';
+  @override
+  String get savedViewsEmpty =>
+      'No saved views yet. Set filters and a view mode, then save it below.';
+  @override
+  String get saveCurrentView => 'Save current filters as a view';
+  @override
+  String get saveView => 'Save view';
+  @override
+  String get saveViewAs => 'Save as new view';
+  @override
+  String get updateView => 'Update view';
+  @override
+  String get exitView => 'Exit';
+  @override
+  String get renameView => 'Rename';
+  @override
+  String get deleteView => 'Delete view';
+  @override
+  String deleteViewConfirm(String name) =>
+      'Delete the saved view "$name"? No cards will be deleted.';
+  @override
+  String get viewNameHint => 'View name, e.g. Urgent this week';
+  @override
+  String get viewNameRequired => 'Please enter a name';
+  @override
+  String get viewModeLabel => 'View mode';
+  @override
+  String get viewModified => 'Modified';
+  @override
+  String get savedViewLocalNote =>
+      'Saved on this device only; not synced to the server.';
+  @override
+  String get viewSavedToast => 'View saved';
+  @override
+  String get viewUpdatedToast => 'View updated';
+  @override
+  String get viewDeletedToast => 'View deleted';
+  @override
+  String viewInvalidLabels(int count) =>
+      '$count label(s) no longer exist and were removed from this view.';
   @override
   String get moveToAnotherStack => 'Move to another column';
   @override

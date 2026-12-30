@@ -9,7 +9,9 @@ import 'package:flutter_nc_deck/src/core/local_store.dart';
 import 'package:flutter_nc_deck/src/core/models.dart';
 import 'package:flutter_nc_deck/src/i18n/deck_strings.dart';
 import 'package:flutter_nc_deck/src/providers/providers.dart';
+import 'package:flutter_nc_deck/src/state/card_filters.dart';
 import 'package:flutter_nc_deck/src/state/conflicts.dart';
+import 'package:flutter_nc_deck/src/state/saved_views.dart';
 
 part 'actions/base_actions.dart';
 part 'actions/board_actions.dart';
