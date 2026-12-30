@@ -31,9 +31,11 @@ class NotificationTarget {
 
 /// 建一个能用系统通知排期的调度器；不支持的平台返回 null。
 ///
-/// [onTap] 在用户点通知时回调，冷启动（进程被通知拉起）也会补一次。
+/// [onTap] 在用户点到期通知时回调，冷启动（进程被通知拉起）也会补一次；
+/// [onPomodoroTap] 是点番茄钟结束通知的回调（不带卡片目标）。
 ReminderScheduler? createReminderScheduler({
   void Function(NotificationTarget target)? onTap,
+  void Function()? onPomodoroTap,
 }) {
   // 测试环境里没有平台通道，也不能留下等 3 秒的定时器：直接当成不支持。
   if (Platform.environment['FLUTTER_TEST'] == 'true') return null;
@@ -52,10 +54,16 @@ ReminderScheduler? createReminderScheduler({
     final sdk = int.tryParse(match?.group(1) ?? '');
     DeckLog.instance.info('notify', 'reminders 解析 "$raw" → sdk=$sdk');
     if (sdk != null && sdk < 26) return null;
-    return LocalReminderScheduler(onTap: onTap);
+    return LocalReminderScheduler(
+      onTap: onTap,
+      onPomodoroTap: onPomodoroTap,
+    );
   }
-  if (Platform.isMacOS || Platform.isLinux) {
-    return LocalReminderScheduler(onTap: onTap);
+  if (Platform.isMacOS || Platform.isLinux || Platform.isWindows) {
+    return LocalReminderScheduler(
+      onTap: onTap,
+      onPomodoroTap: onPomodoroTap,
+    );
   }
   return null;
 }
@@ -68,15 +76,28 @@ class LocalReminderScheduler implements ReminderScheduler {
   LocalReminderScheduler({
     FlutterLocalNotificationsPlugin? plugin,
     this.onTap,
+    this.onPomodoroTap,
   }) : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
 
   final FlutterLocalNotificationsPlugin _plugin;
   final void Function(NotificationTarget target)? onTap;
+  final void Function()? onPomodoroTap;
   bool _initialized = false;
 
   static const _channelId = 'deck_due_dates';
   static const _channelName = '到期提醒';
   static const _channelDescription = '卡片到期日的本地提醒';
+
+  /// 番茄钟结束通知的独立渠道：用户可以单独关掉计时提醒，不影响到期提醒。
+  static const _pomodoroChannelId = 'deck_pomodoro';
+  static const _pomodoroChannelName = '番茄钟';
+  static const _pomodoroChannelDescription = '专注与休息阶段结束提醒';
+
+  /// 番茄钟只有一条可覆盖的排期通知，用固定的大 id，避开卡片 id。
+  static const int pomodoroNotificationId = 2000000001;
+
+  /// 番茄通知 payload 前缀；到期通知 payload 是 `boardId:cardId` 两段数字。
+  static const String pomodoroPayload = 'pomodoro:end';
 
   /// 服务端通知走另一个渠道：用户可以在系统设置里单独关掉"动态"，而不
   /// 连带把到期提醒一起关掉。
@@ -93,6 +114,7 @@ class LocalReminderScheduler implements ReminderScheduler {
     ),
     macOS: DarwinNotificationDetails(),
     linux: LinuxNotificationDetails(),
+    windows: WindowsNotificationDetails(),
   );
 
   static const _details = NotificationDetails(
@@ -105,6 +127,20 @@ class LocalReminderScheduler implements ReminderScheduler {
     ),
     macOS: DarwinNotificationDetails(),
     linux: LinuxNotificationDetails(),
+    windows: WindowsNotificationDetails(),
+  );
+
+  static const _pomodoroDetails = NotificationDetails(
+    android: AndroidNotificationDetails(
+      _pomodoroChannelId,
+      _pomodoroChannelName,
+      channelDescription: _pomodoroChannelDescription,
+      importance: Importance.high,
+      priority: Priority.high,
+    ),
+    macOS: DarwinNotificationDetails(),
+    linux: LinuxNotificationDetails(),
+    windows: WindowsNotificationDetails(),
   );
 
   Future<void> _ensureInit() async {
@@ -119,6 +155,15 @@ class LocalReminderScheduler implements ReminderScheduler {
         requestSoundPermission: false,
       ),
       linux: LinuxInitializationSettings(defaultActionName: 'Deck'),
+      windows: WindowsInitializationSettings(
+        // 开始菜单 / toast 标题里展示的应用名。
+        appName: 'Deck Desktop',
+        // 固定的 AUMID：Windows 按它归组通知与图标，升级后保持一致。
+        appUserModelId: 'IanZhi.DeckDesktop',
+        // 固定 GUID：通知激活回调的 COM 标识，不能每次启动随机生成，
+        // 否则点击旧通知无法路由回当前实例。
+        guid: '8f3b2a1c-6d4e-4f9a-b2c7-9e1d3a5f6042',
+      ),
     );
     await _plugin.initialize(
       settings: settings,
@@ -133,7 +178,12 @@ class LocalReminderScheduler implements ReminderScheduler {
   }
 
   void _handleResponse(NotificationResponse? response) {
-    final target = NotificationTarget.decode(response?.payload);
+    final payload = response?.payload;
+    if (payload == pomodoroPayload) {
+      onPomodoroTap?.call();
+      return;
+    }
+    final target = NotificationTarget.decode(payload);
     if (target == null) return;
     onTap?.call(target);
   }
@@ -161,10 +211,56 @@ class LocalReminderScheduler implements ReminderScheduler {
     return true;
   }
 
+  /// 取消所有「预排中」的到期通知，但保留番茄钟那条。
+  ///
+  /// 到期提醒都是 zonedSchedule 排到未来的，会出现在 pending 列表里；
+  /// 服务端即时通知（showNow）不在这里，本来也不该被到期重排撤掉。
+  Future<void> _cancelDueSchedules() async {
+    final pending = await _plugin.pendingNotificationRequests();
+    for (final request in pending) {
+      if (request.id != pomodoroNotificationId) {
+        await _plugin.cancel(id: request.id);
+      }
+    }
+  }
+
+  @override
+  Future<void> cancelDueReminders() async {
+    await _ensureInit();
+    await _cancelDueSchedules();
+  }
+
+  @override
+  Future<void> schedulePomodoroEnd({
+    required DateTime at,
+    required String title,
+    String body = '',
+  }) async {
+    await _ensureInit();
+    // 已过期的时刻交给 zonedSchedule 行为不确定（可能立即弹也可能抛），
+    // 计时核心在恢复结算时也不会为过去的阶段重新排期。
+    if (!at.isAfter(DateTime.now())) return;
+    await _plugin.zonedSchedule(
+      id: pomodoroNotificationId,
+      title: title,
+      body: body.isEmpty ? null : body,
+      scheduledDate: tz.TZDateTime.from(at.toUtc(), tz.UTC),
+      notificationDetails: _pomodoroDetails,
+      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      payload: pomodoroPayload,
+    );
+  }
+
+  @override
+  Future<void> cancelPomodoroEnd() async {
+    await _ensureInit();
+    await _plugin.cancel(id: pomodoroNotificationId);
+  }
+
   @override
   Future<void> replaceAll(List<DueReminder> reminders) async {
     await _ensureInit();
-    await _plugin.cancelAll();
+    await _cancelDueSchedules();
     for (final reminder in reminders) {
       // 23.x 起全部改成命名参数，原来的 iOS 日期解释方式参数已经删掉。
       await _plugin.zonedSchedule(

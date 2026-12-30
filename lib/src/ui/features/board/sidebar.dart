@@ -6,7 +6,9 @@ import 'package:flutter_nc_deck/src/core/models.dart';
 import 'package:flutter_nc_deck/src/core/platform.dart';
 import 'package:flutter_nc_deck/src/i18n/strings_scope.dart';
 import 'package:flutter_nc_deck/src/state/notification_inbox_state.dart';
+import 'package:flutter_nc_deck/src/providers/pomodoro.dart';
 import 'package:flutter_nc_deck/src/providers/providers.dart';
+import 'package:flutter_nc_deck/src/state/pomodoro_settings.dart';
 import 'package:flutter_nc_deck/src/ui/design/components.dart';
 import 'package:flutter_nc_deck/src/ui/design/theme.dart';
 import 'package:flutter_nc_deck/src/ui/features/account/add_account_dialog.dart';
@@ -94,6 +96,8 @@ class _SidebarState extends ConsumerState<Sidebar> {
                 const _NotificationsEntry(),
                 // 回收站紧跟通知：同样是跨看板的入口，进去只换右侧内容。
                 const _TrashEntry(),
+                // 番茄钟：跨看板的专注计时，计时中条目右侧显示剩余时间。
+                const _PomodoroEntry(),
                 const DeckHairline(),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(

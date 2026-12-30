@@ -9,7 +9,10 @@ import 'package:flutter_nc_deck/src/core/deck_log.dart';
 import 'package:flutter_nc_deck/src/core/perf.dart';
 import 'package:flutter_nc_deck/src/core/platform.dart';
 import 'package:flutter_nc_deck/src/i18n/deck_strings.dart';
+import 'package:flutter_nc_deck/src/providers/pomodoro.dart';
 import 'package:flutter_nc_deck/src/providers/providers.dart';
+import 'package:flutter_nc_deck/src/state/pomodoro_controller.dart';
+import 'package:flutter_nc_deck/src/state/pomodoro_settings.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -41,6 +44,8 @@ class ShellController {
   ListenerId? _windowListener;
   TrayIcon? _tray;
   ListenerId? _trayListener;
+  ProviderSubscription<Object?>? _pomoSub;
+  ProviderSubscription<Object?>? _pomoEnabledSub;
 
   bool _ready = false;
   bool _quitting = false;
@@ -184,6 +189,19 @@ class ShellController {
     _trayListener = tray.addListener((event) {
       if (event is TrayIconClickedEvent) showPanel();
     });
+
+    // 只在阶段 / 运行状态 / 剩余分钟变化时重建原生菜单，不跟着每一秒刷。
+    _pomoSub = _container.listen(
+      pomodoroControllerProvider.select(
+        (s) => (s.phase, s.running, s.remainingSeconds ~/ 60),
+      ),
+      (_, __) => refreshTrayMenu(),
+    );
+    // 功能总开关变化时也要重建菜单（关闭后整组番茄项消失）。
+    _pomoEnabledSub = _container.listen(
+      pomodoroSettingsProvider.select((s) => s.enabled),
+      (_, __) => refreshTrayMenu(),
+    );
   }
 
   Menu _buildTrayMenu() {
@@ -207,6 +225,33 @@ class ShellController {
     }
 
     add(strings.trayShow, showPanel);
+
+    // 番茄钟组：仅在功能启用时构建。状态行（点击打开专注页）+ 高频操作。
+    // 锁屏分支在上面已经提前 return，锁屏时不会构建这些动作。
+    final pomoEnabled = _container.read(pomodoroSettingsProvider).enabled;
+    if (pomoEnabled) {
+      final pomo = _container.read(pomodoroControllerProvider);
+      final pomoActions =
+          _container.read(pomodoroControllerProvider.notifier);
+      menu?.addSeparator();
+      add(_pomodoroLabel(strings, pomo), () => unawaited(openPomodoro()));
+      final pomoIdle = !pomo.running && pomo.periodStartedAt == null;
+      if (pomoIdle) {
+        add(strings.pomoTrayStartFocus,
+            () => unawaited(pomoActions.resume()));
+      } else if (pomo.running) {
+        add(strings.pomoTrayPause, () => unawaited(pomoActions.pause()));
+      } else {
+        add(strings.pomoTrayResume, () => unawaited(pomoActions.resume()));
+      }
+      if (!pomoIdle) {
+        add(strings.pomoTraySkip, () => unawaited(pomoActions.skip()));
+        add(strings.pomoTrayStop, () => unawaited(pomoActions.stop()));
+      }
+      add(strings.pomoTrayOpen, () => unawaited(openPomodoro()));
+    }
+
+    menu?.addSeparator();
     add(strings.trayRefresh, () => unawaited(_refresh()));
     add(strings.addCard, () {
       _container.read(quickAddRequestProvider.notifier).state++;
@@ -222,6 +267,31 @@ class ShellController {
     menu?.addSeparator();
     add(strings.trayQuit, () => unawaited(quit()));
     return menu!;
+  }
+
+  /// 托盘首行的番茄状态：`专注 24:59` / `短休息 04:59（已暂停）` / 空闲文案。
+  String _pomodoroLabel(DeckStrings strings, PomoTimerState pomo) {
+    if (!pomo.booted) return strings.pomoTrayIdle;
+    if (!pomo.running && pomo.periodStartedAt == null) {
+      return strings.pomoTrayIdle;
+    }
+    final phase = switch (pomo.phase) {
+      PomoPhase.focus => strings.pomoPhaseFocus,
+      PomoPhase.shortBreak => strings.pomoPhaseShort,
+      PomoPhase.longBreak => strings.pomoPhaseLong,
+    };
+    final total = pomo.remainingSeconds;
+    final mm = (total ~/ 60).toString().padLeft(2, '0');
+    final ss = (total % 60).toString().padLeft(2, '0');
+    final time = '$mm:$ss';
+    if (!pomo.running) return '$phase $time · ${strings.pomoMiniPaused}';
+    return '$phase $time';
+  }
+
+  Future<void> openPomodoro() async {
+    if (!_container.read(pomodoroSettingsProvider).enabled) return;
+    _container.read(panelViewProvider.notifier).state = PanelView.pomodoro;
+    await showPanel();
   }
 
   /// 锁屏状态变了：菜单项跟着换一套（托盘菜单是原生的，改不了内容只能重建）。
@@ -300,6 +370,10 @@ class ShellController {
 
   void dispose() {
     _boundsTimer?.cancel();
+    _pomoSub?.close();
+    _pomoSub = null;
+    _pomoEnabledSub?.close();
+    _pomoEnabledSub = null;
     if (!isDesktopPlatform) return;
     final window = _window;
     final listener = _windowListener;

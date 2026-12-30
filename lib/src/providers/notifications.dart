@@ -10,6 +10,7 @@ import 'package:flutter_nc_deck/src/core/local_reminders.dart';
 import 'package:flutter_nc_deck/src/core/models.dart';
 import 'package:flutter_nc_deck/src/core/reminders.dart';
 import 'package:flutter_nc_deck/src/core/unread_comments.dart';
+import 'package:flutter_nc_deck/src/providers/pomodoro.dart';
 import 'package:flutter_nc_deck/src/providers/providers.dart';
 import 'package:flutter_nc_deck/src/state/due_reminder_service.dart';
 import 'package:flutter_nc_deck/src/state/in_app_notice_center.dart';
@@ -30,6 +31,8 @@ final reminderSchedulerProvider = Provider<ReminderScheduler?>((ref) {
   final scheduler = createReminderScheduler(
     onTap: (target) =>
         ref.read(notificationTapProvider.notifier).state = target,
+    onPomodoroTap: () =>
+        ref.read(pomodoroOpenRequestProvider.notifier).state++,
   );
   return scheduler;
 });

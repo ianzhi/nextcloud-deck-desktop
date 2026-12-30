@@ -1659,4 +1659,211 @@ class EnStrings extends DeckStrings {
   @override
   String get avatarSessionRejected =>
       'The server did not accept this upload; you may need to sign in again';
+
+  // ============================================================ Pomodoro
+  @override
+  String get pomoEntry => 'Focus';
+  @override
+  String get pomoTitle => 'Pomodoro';
+  @override
+  String get pomoPhaseFocus => 'Focus';
+  @override
+  String get pomoPhaseShort => 'Short break';
+  @override
+  String get pomoPhaseLong => 'Long break';
+  @override
+  String get pomoHintFocusRunning => 'Focusing · stay undistracted';
+  @override
+  String get pomoHintFocusPaused => 'Paused';
+  @override
+  String get pomoHintBreakRunning => 'Take a break';
+  @override
+  String get pomoHintBreakPaused => 'Break paused';
+  @override
+  String get pomoHintReady => 'Ready when you are';
+  @override
+  String pomoCompletedPercent(int percent) => '$percent% done';
+  @override
+  String pomoCycleProgress(int index, int total) =>
+      'Pomodoro $index of $total';
+  @override
+  String get pomoStart => 'Start';
+  @override
+  String get pomoPause => 'Pause';
+  @override
+  String get pomoResume => 'Resume';
+  @override
+  String get pomoSkip => 'Skip';
+  @override
+  String get pomoReset => 'Reset';
+  @override
+  String get pomoStop => 'Stop';
+  @override
+  String get pomoTodayCount => 'Pomodoros';
+  @override
+  String get pomoTodayFocus => 'Focus time';
+  @override
+  String get pomoTodayTasks => 'Linked tasks';
+  @override
+  String get pomoPickCard => 'Link a card';
+  @override
+  String get pomoNoLinkedCard => 'No linked card';
+  @override
+  String get pomoUnlinkCard => 'Remove link';
+  @override
+  String get pomoSearchCardHint => 'Search card titles';
+  @override
+  String get pomoNoCardFound => 'No matching cards';
+  @override
+  String pomoCardSubtitle(String board, String stack) => '$board / $stack';
+  @override
+  String get pomoStats => 'Stats';
+  @override
+  String get pomoRangeWeek => 'Week';
+  @override
+  String get pomoRangeMonth => 'Month';
+  @override
+  String get pomoRangeAll => 'All';
+  @override
+  String get pomoStatCount => 'Pomodoros';
+  @override
+  String get pomoStatDuration => 'Focus time';
+  @override
+  String get pomoStatDailyAvg => 'Avg min/day';
+  @override
+  String get pomoStatStreak => 'Day streak';
+  @override
+  String get pomoTaskRanking => 'By task';
+  @override
+  String get pomoNoStats => 'No completed pomodoros in this period';
+  @override
+  String get pomoUnlinkedTask => 'No linked card';
+  @override
+  String get pomoCsvExport => 'Export CSV';
+  @override
+  String get pomoSettingsTitle => 'Pomodoro settings';
+  @override
+  String get pomoSectionDuration => 'Durations (minutes)';
+  @override
+  String get pomoSetFocus => 'Focus';
+  @override
+  String get pomoSetShort => 'Short break';
+  @override
+  String get pomoSetLong => 'Long break';
+  @override
+  String get pomoSetLongEvery => 'Long break every N pomodoros';
+  @override
+  String get pomoSectionAuto => 'Automation & alerts';
+  @override
+  String get pomoAutoBreak => 'Auto-start breaks';
+  @override
+  String get pomoAutoFocus => 'Auto-start focus after breaks';
+  @override
+  String get pomoEndNotify => 'Notification and sound at the end';
+  @override
+  String get pomoSectionRecords => 'Records & sync';
+  @override
+  String get pomoSyncToggle => 'Sync to Nextcloud';
+  @override
+  String get pomoSyncSubtitle => 'Save focus records as files in your own cloud';
+  @override
+  String get pomoSyncDir => 'Sync folder';
+  @override
+  String get pomoSyncNow => 'Sync now';
+  @override
+  String get pomoSyncing => 'Syncing…';
+  @override
+  String get pomoSyncNever => 'Not synced yet';
+  @override
+  String pomoLastSync(String time, int count) =>
+      'Last sync $time · $count records backed up';
+  @override
+  String pomoSyncFailed(String error) => 'Sync failed: $error';
+  @override
+  String get pomoExportCsv => 'Export as CSV';
+  @override
+  String get pomoClearLocal => 'Clear on-device records';
+  @override
+  String get pomoClearConfirmTitle => 'Clear local focus history?';
+  @override
+  String get pomoClearConfirmBody =>
+      'This only removes statistics on this device. Files already synced to your cloud are not deleted.';
+  @override
+  String get pomoCleared => 'Local records cleared';
+  @override
+  String get pomoSyncDirPick => 'Choose sync folder';
+  @override
+  String get pomoTrayIdle => 'Pomodoro · idle';
+  @override
+  String get pomoTrayStartFocus => 'Start focus';
+  @override
+  String get pomoTrayPause => 'Pause';
+  @override
+  String get pomoTrayResume => 'Resume';
+  @override
+  String get pomoTraySkip => 'Skip phase';
+  @override
+  String get pomoTrayStop => 'Stop and end';
+  @override
+  String get pomoTrayOpen => 'Open focus page';
+  @override
+  String get pomoNotifyFocusDoneTitle => 'Focus session complete';
+  @override
+  String get pomoNotifyFocusDoneBody => 'Stand up and take a break';
+  @override
+  String get pomoNotifyBreakDoneTitle => 'Break over';
+  @override
+  String get pomoNotifyBreakDoneBody => 'Ready for another focus session?';
+  @override
+  String get pomoMiniBreak => 'On break';
+  @override
+  String get pomoMiniPaused => 'Paused';
+  @override
+  String get pomoCsvSaved => 'CSV exported';
+  @override
+  String get pomoCsvEmpty => 'No records to export yet';
+  @override
+  String get pomoCsvColStart => 'Start';
+  @override
+  String get pomoCsvColEnd => 'End';
+  @override
+  String get pomoCsvColKind => 'Kind';
+  @override
+  String get pomoCsvColPlanned => 'Planned (s)';
+  @override
+  String get pomoCsvColActual => 'Actual (s)';
+  @override
+  String get pomoCsvColStatus => 'Status';
+  @override
+  String get pomoCsvColIndex => 'Pomodoro #';
+  @override
+  String get pomoCsvColBoard => 'Board';
+  @override
+  String get pomoCsvColStack => 'Stack';
+  @override
+  String get pomoCsvColCard => 'Card';
+  @override
+  String get pomoEnableTitle => 'Enable Pomodoro';
+  @override
+  String get pomoEnableSubtitle => 'When off, all entries (sidebar, tray, floating timer) are hidden; a running session is paused and its notification withdrawn';
+  @override
+  String get pomoFolderTitle => 'Choose sync folder';
+  @override
+  String get pomoFolderSelectHere => 'Select this folder';
+  @override
+  String get pomoFolderNew => 'New folder';
+  @override
+  String get pomoFolderNewHint => 'Folder name';
+  @override
+  String get pomoFolderEmpty => 'This folder is empty';
+  @override
+  String get pomoFolderRoot => 'Files root';
+  @override
+  String get pomoFolderManual => 'Enter path manually';
+  @override
+  String get pomoFolderResetDefault => 'Reset to default';
+  @override
+  String get pomoFolderLoadFailed => 'Could not list folder';
+  @override
+  String get pomoFolderCreateFailed => 'Could not create folder';
 }

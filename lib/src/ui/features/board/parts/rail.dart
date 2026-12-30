@@ -105,6 +105,10 @@ class _CollapsedRail extends ConsumerWidget {
         const _RailIcon(
             view: PanelView.notifications, icon: Icons.notifications_none),
         const _RailIcon(view: PanelView.trash, icon: Icons.delete_outline),
+        if (ref.watch(
+            pomodoroSettingsProvider.select((s) => s.enabled)))
+          const _RailIcon(
+              view: PanelView.pomodoro, icon: Icons.timer_outlined),
         const SizedBox(height: 6),
         const DeckHairline(indent: 8),
         Expanded(
@@ -147,6 +151,7 @@ class _RailIcon extends ConsumerWidget {
               PanelView.myDay => context.s.myDay,
               PanelView.notifications => context.s.notifications,
               PanelView.trash => context.s.boardTrash,
+              PanelView.pomodoro => context.s.pomoTitle,
               _ => '',
             },
             size: 17,
@@ -358,6 +363,86 @@ class _TrashEntry extends ConsumerWidget {
                     ),
                   ),
                 ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 侧栏里的「番茄钟」：跨看板的专注计时面板；计时中在右侧显示剩余时间。
+class _PomodoroEntry extends ConsumerWidget {
+  const _PomodoroEntry();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final enabled = ref.watch(
+      pomodoroSettingsProvider.select((s) => s.enabled),
+    );
+    if (!enabled) return const SizedBox.shrink();
+    final selected = ref.watch(panelViewProvider) == PanelView.pomodoro;
+    final active = ref.watch(
+      pomodoroControllerProvider.select(
+        (st) => st.periodStartedAt != null || st.running,
+      ),
+    );
+    final remaining = ref.watch(
+      pomodoroControllerProvider.select((st) => st.remainingSeconds),
+    );
+    final mm = (remaining ~/ 60).toString().padLeft(2, '0');
+    final ss = (remaining % 60).toString().padLeft(2, '0');
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
+      child: Material(
+        color: selected
+            ? DeckPalette.accent.withValues(alpha: 0.12)
+            : Colors.transparent,
+        borderRadius: DeckRadius.mdAll,
+        child: InkWell(
+          mouseCursor: DeckCursor.click,
+          borderRadius: DeckRadius.mdAll,
+          onTap: () {
+            ref.read(panelErrorProvider.notifier).state = null;
+            ref.read(panelViewProvider.notifier).state = PanelView.pomodoro;
+            ref.read(sidebarDrawerProvider.notifier).state = false;
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.timer_outlined,
+                  size: 16,
+                  color: selected ? DeckPalette.accent : DeckPalette.sub,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    context.s.pomoTitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: DeckType.body,
+                      fontWeight:
+                          selected ? FontWeight.w600 : FontWeight.w400,
+                      color:
+                          selected ? DeckPalette.accent : DeckPalette.text,
+                    ),
+                  ),
+                ),
+                if (active)
+                  Text(
+                    '$mm:$ss',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: DeckPalette.accent,
+                      fontFeatures: const [],
+                    ),
+                  ),
               ],
             ),
           ),

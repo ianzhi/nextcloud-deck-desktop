@@ -18,6 +18,10 @@ import 'package:flutter_nc_deck/src/ui/features/feedback/app_toast_host.dart';
 import 'package:flutter_nc_deck/src/ui/features/notifications/in_app_toast.dart';
 import 'package:flutter_nc_deck/src/ui/features/search/search_sheet.dart';
 import 'package:flutter_nc_deck/src/ui/features/lock/lock_screen.dart';
+import 'package:flutter_nc_deck/src/providers/pomodoro.dart';
+import 'package:flutter_nc_deck/src/state/pomodoro_settings.dart';
+import 'package:flutter_nc_deck/src/ui/features/pomodoro/pomodoro_page.dart';
+import 'package:flutter_nc_deck/src/ui/features/pomodoro/pomo_mini_bar.dart';
 import 'package:flutter_nc_deck/src/ui/features/sync/conflict_dialog.dart';
 import 'package:flutter_nc_deck/src/ui/pages/board_trash_view.dart';
 import 'package:flutter_nc_deck/src/ui/features/board/view/board_view.dart';
@@ -90,6 +94,7 @@ Widget _widePanel(PanelView panel, VoidCallback toSettings) {
     PanelView.thirdParty => ThirdPartyPage(embedded: true, onBack: toSettings),
     PanelView.logs => LogsPage(embedded: true, onBack: toSettings),
     PanelView.profile => ProfilePage(embedded: true, onBack: toSettings),
+    PanelView.pomodoro => const PomodoroPage(),
   };
 }
 
@@ -105,6 +110,7 @@ String _panelPerfName(PanelView panel) => switch (panel) {
       PanelView.thirdParty => 'thirdParty',
       PanelView.logs => 'logs',
       PanelView.profile => 'profile',
+      PanelView.pomodoro => 'pomodoro',
     };
 
 /// 宽屏：左边侧栏一直钉在那儿，只换右边的内容。
@@ -308,6 +314,35 @@ class DeckShell extends ConsumerWidget {
       showQuickAddCard(context, ref);
     });
 
+    // 番茄结束通知被点击（含冷启动拉起）→ 打开番茄页。
+    // 番茄功能被关闭后，通知点击不再打开番茄页。
+    ref.listen<bool>(
+      pomodoroSettingsProvider.select((s) => s.enabled),
+      (previous, enabled) {
+        if (enabled == false &&
+            ref.read(panelViewProvider) == PanelView.pomodoro) {
+          ref.read(panelViewProvider.notifier).state = PanelView.board;
+        }
+      },
+    );
+
+    ref.listen<int>(pomodoroOpenRequestProvider, (previous, next) {
+      if (previous == next || next == 0) return;
+      if (!ref.read(pomodoroSettingsProvider).enabled) return;
+      if (!(ref.read(settingsProvider).valueOrNull?.hasAccounts ?? false)) {
+        return;
+      }
+      final narrow =
+          MediaQuery.sizeOf(context).width < kCompactBreakpoint;
+      if (narrow) {
+        Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const PomodoroPage()),
+        );
+      } else {
+        ref.read(panelViewProvider.notifier).state = PanelView.pomodoro;
+      }
+    });
+
     return Material(
       color: DeckPalette.bg,
       // 锁屏闸门套在最外层：它一盖就盖住整个窗口（含侧栏、标签栏、横幅），
@@ -353,6 +388,9 @@ class DeckShell extends ConsumerWidget {
                   PanelView.thirdParty => 4,
                   PanelView.logs => 4,
                   PanelView.profile => 4,
+                  // 番茄钟在窄屏是从「我的」push 的整页，不占底部标签；
+                  // 万一面板状态被切到这里，落回「我的」。
+                  PanelView.pomodoro => 4,
                 };
                 final myDayMounted = ref.watch(myDayMountedProvider);
                 body = _SidebarDrawerOverlay(
@@ -469,6 +507,9 @@ class DeckShell extends ConsumerWidget {
                         // 一层 SafeArea 会多出一条空白；宽屏桌面上 inset 本来就是 0。
                         child: body,
                       ),
+                      // 计时中的全局悬浮条：只在窄屏底部标签上方占位出现，
+                      // 空闲时自身 shrink 不占高度。
+                      if (narrow) const PomoMiniBar(),
                       if (narrow) const DeckTabBar(),
                     ],
                   ),

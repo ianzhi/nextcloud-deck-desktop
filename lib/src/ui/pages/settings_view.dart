@@ -22,6 +22,7 @@ import 'package:flutter_nc_deck/src/ui/features/account/donate_dialog.dart';
 import 'package:flutter_nc_deck/src/ui/features/account/user_status_dialog.dart';
 import 'package:flutter_nc_deck/src/ui/features/account/log_settings_group.dart';
 import 'package:flutter_nc_deck/src/ui/features/lock/lock_dialogs.dart';
+import 'package:flutter_nc_deck/src/ui/features/pomodoro/pomo_settings_view.dart';
 import 'package:flutter_nc_deck/src/ui/pages/feedback_page.dart';
 import 'package:flutter_nc_deck/src/ui/pages/notifications_settings_page.dart';
 import 'package:flutter_nc_deck/src/ui/util/responsive.dart';
@@ -161,6 +162,8 @@ class SettingsView extends ConsumerWidget {
       const SecuritySettingsGroup(),
 
       const NotificationSettingsBody(),
+
+      const PomoSettingsEntryGroup(),
 
       const CalendarSettingsGroup(),
 

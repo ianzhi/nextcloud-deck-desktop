@@ -57,7 +57,7 @@ class DueReminderService {
     final settings = await _ref.read(settingsProvider.future);
     final store = _ref.read(localStoreProvider);
     if (!settings.dueReminders || store == null) {
-      await scheduler.cancelAll();
+      await scheduler.cancelDueReminders();
       return;
     }
 
@@ -66,7 +66,7 @@ class DueReminderService {
     if (!_askedPermission) {
       _askedPermission = true;
       if (!await scheduler.requestPermission()) {
-        await scheduler.cancelAll();
+        await scheduler.cancelDueReminders();
         return;
       }
     }
@@ -86,7 +86,7 @@ class DueReminderService {
           strings.dueReminderBody(board.title, stack.title),
     );
     if (reminders.isEmpty) {
-      await scheduler.cancelAll();
+      await scheduler.cancelDueReminders();
       return;
     }
     if (askPermission && !await scheduler.requestPermission()) {

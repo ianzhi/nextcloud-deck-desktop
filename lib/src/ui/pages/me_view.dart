@@ -15,6 +15,8 @@ import 'package:flutter_nc_deck/src/ui/features/account/donate_card.dart';
 import 'package:flutter_nc_deck/src/ui/features/account/profile_page.dart';
 import 'package:flutter_nc_deck/src/ui/features/account/user_status_dialog.dart';
 import 'package:flutter_nc_deck/src/ui/features/account/login_panel.dart';
+import 'package:flutter_nc_deck/src/ui/features/pomodoro/pomodoro_page.dart';
+import 'package:flutter_nc_deck/src/state/pomodoro_settings.dart';
 import 'package:flutter_nc_deck/src/ui/features/card/card_detail.dart';
 import 'package:flutter_nc_deck/src/ui/pages/feedback_page.dart';
 import 'package:flutter_nc_deck/src/ui/pages/notifications_settings_page.dart';
@@ -121,6 +123,17 @@ class MeView extends ConsumerWidget {
                             ),
                       onTap: () => _goPanel(ref, PanelView.myDay),
                     ),
+                    if (ref.watch(pomodoroSettingsProvider
+                        .select((s) => s.enabled)))
+                      _MeCell(
+                        icon: Icons.timer_outlined,
+                        title: context.s.pomoTitle,
+                        chevron: true,
+                        onTap: () =>
+                            Navigator.of(context).push<void>(MaterialPageRoute(
+                          builder: (_) => const PomodoroPage(),
+                        )),
+                      ),
                     _MeCell(
                       icon: Icons.mark_chat_unread_outlined,
                       title: context.s.unreadCommentsTitle,
@@ -175,6 +188,17 @@ class MeView extends ConsumerWidget {
                       onTap: () =>
                           Navigator.of(context).push<void>(MaterialPageRoute(
                         builder: (_) => const MeLanguagePage(),
+                      )),
+                    ),
+                    // 番茄钟设置常驻：即使功能关闭，也要留一个能重新打开的入口。
+                    _MeCell(
+                      icon: Icons.timer_outlined,
+                      title: context.s.pomoSettingsTitle,
+                      chevron: true,
+                      onTap: () =>
+                          Navigator.of(context).push<void>(MaterialPageRoute(
+                        builder: (_) =>
+                            const PomodoroPage(openSettings: true),
                       )),
                     ),
                   ],

@@ -217,6 +217,74 @@ class NextcloudFiles {
   static String _stripTrailingSlash(String value) =>
       value.endsWith('/') ? value.substring(0, value.length - 1) : value;
 
+  String _normalizeDir(String path) {
+    var p = path.trim();
+    while (p.startsWith('/')) {
+      p = p.substring(1);
+    }
+    return _stripTrailingSlash(p);
+  }
+
+  /// 创建单个目录。已经存在（405 Method Not Allowed）视为成功。
+  Future<void> createFolder(String path) async {
+    final dir = _normalizeDir(path);
+    if (dir.isEmpty) return;
+    try {
+      await _dio.request<void>(
+        uriFor(dir, folder: true).toString(),
+        options: Options(method: 'MKCOL'),
+      );
+    } on DioException catch (e) {
+      final code = e.response?.statusCode;
+      if (code == 405) return;
+      throw _mapError(e);
+    }
+  }
+
+  /// 逐级创建整条目录（类似 `mkdir -p`）。
+  Future<void> ensurePath(String path) async {
+    final dir = _normalizeDir(path);
+    if (dir.isEmpty) return;
+    final segments = dir.split('/').where((s) => s.isNotEmpty).toList();
+    var current = '';
+    for (final seg in segments) {
+      current = current.isEmpty ? seg : '$current/$seg';
+      await createFolder(current);
+    }
+  }
+
+  /// 上传文本文件（WebDAV PUT）。已存在则整体覆盖——番茄钟只覆盖本设备
+  /// 自己的日期分片，所以不会盖掉其它设备的数据。
+  Future<void> putText(String path, String content) async {
+    final file = _normalizeDir(path);
+    try {
+      await _dio.put<void>(
+        uriFor(file).toString(),
+        data: content,
+        options: Options(
+          headers: {'Content-Type': 'application/x-ndjson; charset=utf-8'},
+        ),
+      );
+    } on DioException catch (e) {
+      throw _mapError(e);
+    }
+  }
+
+  /// 下载文本文件；不存在（404）返回 null。
+  Future<String?> getText(String path) async {
+    final file = _normalizeDir(path);
+    try {
+      final res = await _dio.get<String>(
+        uriFor(file).toString(),
+        options: Options(responseType: ResponseType.plain),
+      );
+      return res.data;
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 404) return null;
+      throw _mapError(e);
+    }
+  }
+
   DeckException _mapError(DioException e) {
     final status = e.response?.statusCode;
     if (status == 401 || status == 403) {

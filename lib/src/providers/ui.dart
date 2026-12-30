@@ -57,7 +57,10 @@ enum PanelView {
   logs,
 
   /// 设置 →「账号」→ 个人资料进的二级面板。
-  profile
+  profile,
+
+  /// 番茄钟（桌面侧栏 / 手机「我的」/ 托盘进入）。
+  pomodoro
 }
 
 final panelViewProvider = StateProvider<PanelView>((ref) => PanelView.board);

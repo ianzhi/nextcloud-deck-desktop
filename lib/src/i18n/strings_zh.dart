@@ -1543,4 +1543,208 @@ class ZhStrings extends DeckStrings {
   String get avatarTooLarge => '图片不能超过 2 MB';
   @override
   String get avatarSessionRejected => '服务器没给这次上传放行，可能需要重新登录';
+
+  // ============================================================ 番茄钟
+  @override
+  String get pomoEntry => '专注';
+  @override
+  String get pomoTitle => '番茄钟';
+  @override
+  String get pomoPhaseFocus => '专注';
+  @override
+  String get pomoPhaseShort => '短休息';
+  @override
+  String get pomoPhaseLong => '长休息';
+  @override
+  String get pomoHintFocusRunning => '专注中 · 别被打断';
+  @override
+  String get pomoHintFocusPaused => '已暂停';
+  @override
+  String get pomoHintBreakRunning => '休息一下';
+  @override
+  String get pomoHintBreakPaused => '休息已暂停';
+  @override
+  String get pomoHintReady => '准备开始';
+  @override
+  String pomoCompletedPercent(int percent) => '已完成 $percent%';
+  @override
+  String pomoCycleProgress(int index, int total) => '第 $index / $total 个番茄';
+  @override
+  String get pomoStart => '开始';
+  @override
+  String get pomoPause => '暂停';
+  @override
+  String get pomoResume => '继续';
+  @override
+  String get pomoSkip => '跳过';
+  @override
+  String get pomoReset => '重置';
+  @override
+  String get pomoStop => '停止';
+  @override
+  String get pomoTodayCount => '今日番茄';
+  @override
+  String get pomoTodayFocus => '专注时长';
+  @override
+  String get pomoTodayTasks => '关联任务';
+  @override
+  String get pomoPickCard => '关联卡片';
+  @override
+  String get pomoNoLinkedCard => '不关联卡片';
+  @override
+  String get pomoUnlinkCard => '取消关联';
+  @override
+  String get pomoSearchCardHint => '搜索卡片标题';
+  @override
+  String get pomoNoCardFound => '没有匹配的卡片';
+  @override
+  String pomoCardSubtitle(String board, String stack) => '$board / $stack';
+  @override
+  String get pomoStats => '统计';
+  @override
+  String get pomoRangeWeek => '周';
+  @override
+  String get pomoRangeMonth => '月';
+  @override
+  String get pomoRangeAll => '全部';
+  @override
+  String get pomoStatCount => '番茄数';
+  @override
+  String get pomoStatDuration => '专注时长';
+  @override
+  String get pomoStatDailyAvg => '日均(分)';
+  @override
+  String get pomoStatStreak => '连续天数';
+  @override
+  String get pomoTaskRanking => '任务分布';
+  @override
+  String get pomoNoStats => '这段时间还没有完成的番茄';
+  @override
+  String get pomoUnlinkedTask => '未关联卡片';
+  @override
+  String get pomoCsvExport => '导出 CSV';
+  @override
+  String get pomoSettingsTitle => '番茄钟设置';
+  @override
+  String get pomoSectionDuration => '时长（分钟）';
+  @override
+  String get pomoSetFocus => '专注';
+  @override
+  String get pomoSetShort => '短休息';
+  @override
+  String get pomoSetLong => '长休息';
+  @override
+  String get pomoSetLongEvery => '每 N 个番茄长休息';
+  @override
+  String get pomoSectionAuto => '自动与提醒';
+  @override
+  String get pomoAutoBreak => '自动开始休息';
+  @override
+  String get pomoAutoFocus => '休息结束自动开始专注';
+  @override
+  String get pomoEndNotify => '结束时通知与提示音';
+  @override
+  String get pomoSectionRecords => '记录与同步';
+  @override
+  String get pomoSyncToggle => '同步到 Nextcloud';
+  @override
+  String get pomoSyncSubtitle => '把专注记录以文件存到你自己的网盘';
+  @override
+  String get pomoSyncDir => '同步目录';
+  @override
+  String get pomoSyncNow => '立即同步';
+  @override
+  String get pomoSyncing => '正在同步…';
+  @override
+  String get pomoSyncNever => '尚未同步';
+  @override
+  String pomoLastSync(String time, int count) => '上次同步 $time · $count 条已备份';
+  @override
+  String pomoSyncFailed(String error) => '同步失败：$error';
+  @override
+  String get pomoExportCsv => '导出为 CSV';
+  @override
+  String get pomoClearLocal => '清除本机记录';
+  @override
+  String get pomoClearConfirmTitle => '清除本机专注记录？';
+  @override
+  String get pomoClearConfirmBody => '只会删除这台设备上的统计记录；已经同步到网盘的文件不会被删除。';
+  @override
+  String get pomoCleared => '已清除本机记录';
+  @override
+  String get pomoSyncDirPick => '选择同步目录';
+  @override
+  String get pomoTrayIdle => '番茄钟 · 未开始';
+  @override
+  String get pomoTrayStartFocus => '开始专注';
+  @override
+  String get pomoTrayPause => '暂停';
+  @override
+  String get pomoTrayResume => '继续';
+  @override
+  String get pomoTraySkip => '跳过本阶段';
+  @override
+  String get pomoTrayStop => '停止并结束';
+  @override
+  String get pomoTrayOpen => '打开专注页';
+  @override
+  String get pomoNotifyFocusDoneTitle => '专注结束';
+  @override
+  String get pomoNotifyFocusDoneBody => '起来活动一下，休息时间到了';
+  @override
+  String get pomoNotifyBreakDoneTitle => '休息结束';
+  @override
+  String get pomoNotifyBreakDoneBody => '回来继续专注吧';
+  @override
+  String get pomoMiniBreak => '休息中';
+  @override
+  String get pomoMiniPaused => '已暂停';
+  @override
+  String get pomoCsvSaved => 'CSV 已导出';
+  @override
+  String get pomoCsvEmpty => '还没有可导出的记录';
+  @override
+  String get pomoCsvColStart => '开始时间';
+  @override
+  String get pomoCsvColEnd => '结束时间';
+  @override
+  String get pomoCsvColKind => '类型';
+  @override
+  String get pomoCsvColPlanned => '计划秒数';
+  @override
+  String get pomoCsvColActual => '实际秒数';
+  @override
+  String get pomoCsvColStatus => '状态';
+  @override
+  String get pomoCsvColIndex => '番茄序号';
+  @override
+  String get pomoCsvColBoard => '看板';
+  @override
+  String get pomoCsvColStack => '列';
+  @override
+  String get pomoCsvColCard => '卡片';
+  @override
+  String get pomoEnableTitle => '启用番茄钟';
+  @override
+  String get pomoEnableSubtitle => '关闭后侧栏、托盘和计时悬浮条等入口全部隐藏，进行中的计时会暂停并撤销提醒';
+  @override
+  String get pomoFolderTitle => '选择同步文件夹';
+  @override
+  String get pomoFolderSelectHere => '选择当前文件夹';
+  @override
+  String get pomoFolderNew => '新建文件夹';
+  @override
+  String get pomoFolderNewHint => '文件夹名称';
+  @override
+  String get pomoFolderEmpty => '这个文件夹是空的';
+  @override
+  String get pomoFolderRoot => '文件根目录';
+  @override
+  String get pomoFolderManual => '手动输入路径';
+  @override
+  String get pomoFolderResetDefault => '恢复默认目录';
+  @override
+  String get pomoFolderLoadFailed => '读取文件夹失败';
+  @override
+  String get pomoFolderCreateFailed => '创建文件夹失败';
 }

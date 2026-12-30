@@ -72,11 +72,29 @@ abstract class ReminderScheduler {
   /// 申请通知权限。用户拒绝时返回 false，调用方据此把开关关掉。
   Future<bool> requestPermission();
 
-  /// 用给定的一批提醒整体替换系统里已排的（先全清再重排）。
+  /// 用给定的一批提醒整体替换系统里已排的（先清到期提醒再重排）。
   Future<void> replaceAll(List<DueReminder> reminders);
 
-  /// 清掉所有已排的提醒（关掉开关、退出登录时用）。
+  /// 清掉所有已排的提醒（退出登录时用）。
   Future<void> cancelAll();
+
+  /// 只清到期提醒的排期，保留番茄钟等其它功能预排的通知。
+  ///
+  /// 关掉「到期提醒」开关、某次同步没有到期卡时调用；不能用 [cancelAll]，
+  /// 否则会把正在运行的番茄钟结束通知一起撤掉。默认实现退化为 [cancelAll]，
+  /// 测试替身不区分来源时仍然能编译。
+  Future<void> cancelDueReminders() => cancelAll();
+
+  /// 预排一个番茄钟阶段结束通知。[at] 是绝对结束时刻；重复调用以同一个
+  /// 固定通知 id 覆盖（暂停改期、跳过、重排都不会堆出多条）。
+  Future<void> schedulePomodoroEnd({
+    required DateTime at,
+    required String title,
+    String body = '',
+  }) async {}
+
+  /// 撤销番茄钟结束通知（暂停 / 跳过 / 停止时）。
+  Future<void> cancelPomodoroEnd() async {}
 
   /// 立刻弹一条通知（服务端推送的事件走这里，不排期）。
   ///
