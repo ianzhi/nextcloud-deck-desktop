@@ -316,8 +316,14 @@ class LocalStore {
     }
     if (from < 3) {
       // 老库的队列里可能还有用户没发出去的真实改动，只加一列、不动任何行。
-      await db.execute(
-        'ALTER TABLE pending_ops ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0',
+      // 补列前先确认列不存在：开发期可能出现「列已加、user_version 却没
+      // 推进」的漂移库，无条件 ALTER 会因 duplicate column 让整个库打不开。
+      await _addColumnIfMissing(
+        db,
+        table: 'pending_ops',
+        column: 'attempts',
+        ddl: 'ALTER TABLE pending_ops ADD COLUMN attempts '
+            'INTEGER NOT NULL DEFAULT 0',
       );
     }
     if (from < 4) {
@@ -327,6 +333,19 @@ class LocalStore {
         'ON saved_views (board_id, sort_index)',
       );
     }
+  }
+
+  /// 仅当 [table] 还没有 [column] 时执行 [ddl]（一条 ADD COLUMN），
+  /// 让逐级迁移可重入：版本号因任何原因滞后时，已经加过的列不会让开库失败。
+  Future<void> _addColumnIfMissing(
+    DatabaseExecutor db, {
+    required String table,
+    required String column,
+    required String ddl,
+  }) async {
+    final fields = await db.rawQuery('PRAGMA table_info($table)');
+    final exists = fields.any((row) => row['name'] == column);
+    if (!exists) await db.execute(ddl);
   }
 
   Future<void> _createSchema(Database db) async {
