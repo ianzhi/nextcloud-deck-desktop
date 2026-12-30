@@ -72,6 +72,86 @@ final activeAccountProvider = Provider<DeckAccount?>(
   (ref) => ref.watch(settingsProvider).valueOrNull?.active,
 );
 
+/// 账号能力位：界面与状态层统一据此隐藏/禁用依赖服务器的功能，
+/// 而不是在各处判断 `baseUrl.isEmpty` / `deckClient == null`。
+///
+/// 纯本地空间没有服务器，凡是需要远端身份、协作或网盘的能力一律关闭；
+/// 不依赖网络的本机能力（看板/列/卡/标签/到期/视图/搜索/番茄钟/应用锁）
+/// 不在此列，它们对两种账号都可用。
+class AccountCapabilities {
+  const AccountCapabilities({
+    required this.remoteWrites,
+    required this.comments,
+    required this.participants,
+    required this.notifications,
+    required this.calendarSync,
+    required this.cloudAttachments,
+    required this.localAttachments,
+    required this.migration,
+  });
+
+  /// 所有需要 Deck 服务器的写操作（成员、评论、附件上传、板设置同步等）。
+  final bool remoteWrites;
+
+  /// 卡片评论。
+  final bool comments;
+
+  /// 成员、负责人、共享与协作。
+  final bool participants;
+
+  /// 服务器通知收件箱与长连接。
+  final bool notifications;
+
+  /// 系统日历同步。
+  final bool calendarSync;
+
+  /// 从 Nextcloud Files（网盘）选择/上传附件。
+  final bool cloudAttachments;
+
+  /// 应用沙盒内的本地附件。阶段二落地存储与 UI 后对本地空间打开。
+  final bool localAttachments;
+
+  /// 「上传并迁移到服务器账号」向导。阶段三落地后对本地空间打开。
+  final bool migration;
+
+  /// 当前账号是否还有任何可用的附件来源（网盘或本地）。
+  bool get anyAttachments => cloudAttachments || localAttachments;
+
+  static const server = AccountCapabilities(
+    remoteWrites: true,
+    comments: true,
+    participants: true,
+    notifications: true,
+    calendarSync: true,
+    cloudAttachments: true,
+    // 服务器账号的本地暂存附件首版不做。
+    localAttachments: false,
+    migration: false,
+  );
+
+  static const local = AccountCapabilities(
+    remoteWrites: false,
+    comments: false,
+    participants: false,
+    notifications: false,
+    calendarSync: false,
+    cloudAttachments: false,
+    // 阶段二、阶段三分别打开；在此之前不暴露会失败的入口。
+    localAttachments: false,
+    migration: false,
+  );
+}
+
+/// 当前账号的能力集。
+///
+/// 只有明确的纯本地空间才收紧；`null`（登录前、测试简化环境、活动 id 暂时
+/// 失效）保持服务器形态的入口可见——登录页之外不会挂载主壳，而真正的请求
+/// 仍由 [deckClientProvider] 返回 null 和各 action 的未登录守卫拦住，不会误发。
+final accountCapabilitiesProvider = Provider<AccountCapabilities>((ref) {
+  final local = ref.watch(activeAccountProvider)?.isLocal ?? false;
+  return local ? AccountCapabilities.local : AccountCapabilities.server;
+});
+
 /// 客户端由内核负责缓存：只有地址/账号/密码变了才换实例。
 ///
 /// 换看板、改显示名、写 lastBoardId 都会产生新的 [DeckAccount] 对象；

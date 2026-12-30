@@ -717,6 +717,40 @@ class EnStrings extends DeckStrings {
   String get newAccount => 'New account';
   @override
   String get saveAndConnect => 'Save and connect';
+
+  // --- Local-only spaces ---
+  @override
+  String get localBadge => 'Stored on this device only';
+  @override
+  String get localSpacesGroup => 'On this device';
+  @override
+  String get serverAccountsGroup => 'Server accounts';
+  @override
+  String get createLocalSpace => 'New local space';
+  @override
+  String get localSpaceEntry => 'Use locally without a server';
+  @override
+  String get localSpaceEntrySub =>
+      'No sign-in needed. Boards and cards stay on this device.';
+  @override
+  String get localSpaceNameLabel => 'Space name';
+  @override
+  String get localSpaceNameHint => 'e.g. Personal, Job hunt, Move';
+  @override
+  String get localSpaceNameRequired => 'Please enter a name';
+  @override
+  String get localSpaceDefaultName => 'My space';
+  @override
+  String get localSpaceCreateIntro =>
+      'Boards, lists, cards and labels are stored only on this device and never connect to a server. You can upload them to your own Nextcloud later.';
+  @override
+  String get localSpaceDeleteDetail =>
+      'This permanently deletes all boards, lists and cards of this space from this device. This cannot be undone and does not affect any server.';
+  @override
+  String localSpaceDeleteTitle(String name) => 'Delete space "$name"?';
+  @override
+  String get localSpaceRename => 'Rename space';
+
   @override
   String get authorizeInBrowser => 'Authorize in browser';
   @override

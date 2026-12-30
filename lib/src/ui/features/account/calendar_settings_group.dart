@@ -96,6 +96,11 @@ class _CalendarSettingsGroupState extends ConsumerState<CalendarSettingsGroup> {
 
   @override
   Widget build(BuildContext context) {
+    // 系统日历同步只服务于已连接账号的到期卡片；纯本地空间整组隐藏，
+    // 也避免 build 期去查系统日历名。
+    if (!ref.watch(accountCapabilitiesProvider).calendarSync) {
+      return const SizedBox.shrink();
+    }
     final settings = ref.watch(settingsProvider).valueOrNull;
     final enabled = settings?.calendarSync ?? false;
     final calendarId = settings?.calendarId;

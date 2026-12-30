@@ -417,6 +417,22 @@ abstract class DeckStrings {
   String get addAccountDetail;
   String get newAccount;
   String get saveAndConnect;
+
+  // --- 纯本地空间（不连服务器，数据只在本机） ---
+  String get localBadge;
+  String get localSpacesGroup;
+  String get serverAccountsGroup;
+  String get createLocalSpace;
+  String get localSpaceEntry;
+  String get localSpaceEntrySub;
+  String get localSpaceNameLabel;
+  String get localSpaceNameHint;
+  String get localSpaceNameRequired;
+  String get localSpaceDefaultName;
+  String get localSpaceCreateIntro;
+  String get localSpaceDeleteDetail;
+  String localSpaceDeleteTitle(String name);
+  String get localSpaceRename;
   String get authorizeInBrowser;
   String get alreadyHavePassword;
   String get themeSection;

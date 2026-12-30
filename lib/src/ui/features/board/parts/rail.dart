@@ -102,8 +102,9 @@ class _CollapsedRail extends ConsumerWidget {
         ),
         const SizedBox(height: 4),
         const _RailIcon(view: PanelView.myDay, icon: Icons.wb_sunny_outlined),
-        const _RailIcon(
-            view: PanelView.notifications, icon: Icons.notifications_none),
+        if (ref.watch(accountCapabilitiesProvider).notifications)
+          const _RailIcon(
+              view: PanelView.notifications, icon: Icons.notifications_none),
         const _RailIcon(view: PanelView.trash, icon: Icons.delete_outline),
         if (ref.watch(
             pomodoroSettingsProvider.select((s) => s.enabled)))
@@ -261,6 +262,10 @@ class _NotificationsEntry extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // 纯本地空间没有服务器通知，整个入口隐藏。
+    if (!ref.watch(accountCapabilitiesProvider).notifications) {
+      return const SizedBox.shrink();
+    }
     final selected = ref.watch(panelViewProvider) == PanelView.notifications;
     final unread = ref.watch(notificationUnreadProvider);
 

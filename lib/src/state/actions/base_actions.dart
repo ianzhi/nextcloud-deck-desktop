@@ -9,6 +9,9 @@ mixin ActionsBase {
   DeckClient? get _client => _ref.read(deckClientProvider);
   LocalStore? get _store => _ref.read(localStoreProvider);
 
+  /// 当前账号是否为纯本地空间：所有写操作只落本机缓存库，不排队、不联网。
+  bool get _isLocal => _ref.read(activeAccountProvider)?.isLocal ?? false;
+
   void _banner(String message) =>
       _ref.read(panelErrorProvider.notifier).state = message;
 
@@ -43,6 +46,16 @@ mixin ActionsBase {
     }
 
     final next = mutate(board);
+
+    // 纯本地空间：没有服务器可同步，直接更新内存与磁盘即可。
+    // 不写 pending_ops、不触发 flush，也不弹「已保存在本机」的离线提示——
+    // 对本地空间而言这不是断网兜底，而是常态。
+    if (_isLocal) {
+      _publish(next);
+      await store.writeBoard(next);
+      return true;
+    }
+
     _publish(next);
     await store.writeBoard(next);
 
@@ -145,6 +158,15 @@ mixin ActionsBase {
   }) async {
     final store = _store;
     if (store == null) return false;
+
+    // 本地空间没有「排队中的创建请求」可改写，落盘即最终状态。
+    if (_isLocal) {
+      final next = mutate(board);
+      _publish(next);
+      await store.writeBoard(next);
+      return true;
+    }
+
     await store.writeBoard(mutate(board));
     await store.updateQueuedCreate(localId, path: path, body: body);
     await _ref.read(syncControllerProvider.notifier).reload();

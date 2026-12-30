@@ -27,8 +27,16 @@ final currentBoardIdProvider = Provider<int?>(
 final boardsProvider = StreamProvider<List<DeckBoard>>((ref) async* {
   final client = ref.watch(deckClientProvider);
   final store = ref.watch(localStoreProvider);
+  final account = ref.watch(activeAccountProvider);
   final sync = ref.read(syncControllerProvider.notifier);
   if (client == null) {
+    // 纯本地空间没有服务器可拉，清单就是本机库的 boards 表；写操作后会
+    // invalidate 本 provider 触发重读。未登录（既无服务器也非本地空间）才给空。
+    if (account?.isLocal ?? false) {
+      final cached = await store?.readBoards();
+      yield cached?.boards ?? const [];
+      return;
+    }
     yield const [];
     return;
   }
@@ -129,8 +137,17 @@ class BoardNotifier extends AsyncNotifier<DeckBoard?> {
     final boardId = ref.watch(currentBoardIdProvider);
     final client = ref.watch(deckClientProvider);
     final store = ref.watch(localStoreProvider);
+    final account = ref.watch(activeAccountProvider);
     final sync = ref.read(syncControllerProvider.notifier);
-    if (client == null || boardId == null) return null;
+    if (boardId == null) return null;
+
+    // 纯本地空间：不 flush 队列、不发 GET，板详情完全以本机 board_details 为准。
+    if (account?.isLocal ?? false) {
+      final cached = await store?.readBoard(boardId);
+      return cached?.board;
+    }
+
+    if (client == null) return null;
 
     final cacheSpan = Perf.span('board.cache');
     final cached = await store?.readBoard(boardId);

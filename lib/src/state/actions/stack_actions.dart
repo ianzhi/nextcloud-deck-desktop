@@ -144,6 +144,15 @@ mixin StackActions on ActionsBase {
 
   /// 恢复归档的列：`PUT /boards/{id}/stacks/{sid}` 把 `archived` 置回 false。
   Future<bool> restoreStack(DeckBoard board, DeckStack stack) async {
+    if (_isLocal) {
+      final next = _replaceStack(
+          board, stack.id, (s) => s.copyWith(archived: false));
+      _publish(next);
+      await _store?.writeBoard(next);
+      _ref.invalidate(archivedStacksProvider(board.id));
+      _refresh();
+      return true;
+    }
     final client = _client;
     if (client == null) {
       _banner(DeckStrings.current.errorNotLoggedIn);

@@ -67,6 +67,7 @@ class NotificationSettingsBody extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(settingsProvider).valueOrNull;
     final actions = ref.read(accountActionsProvider);
+    final caps = ref.watch(accountCapabilitiesProvider);
 
     Future<void> guard(Future<bool> Function() run) async {
       final ok = await run();
@@ -96,13 +97,15 @@ class NotificationSettingsBody extends ConsumerWidget {
             title: context.s.remindersEnabled,
             hint: context.s.remindersUnsupported,
           ),
-        _SwitchRow(
-          icon: Icons.cloud_sync_outlined,
-          label: context.s.serverNotificationsEnabled,
-          hint: context.s.serverNotificationsHint,
-          value: settings?.serverNotifications ?? true,
-          onChanged: (v) => guard(() => actions.setServerNotifications(v)),
-        ),
+        // 服务器推送/轮询通知只对已连接账号有意义；本地空间只有到期提醒。
+        if (caps.notifications)
+          _SwitchRow(
+            icon: Icons.cloud_sync_outlined,
+            label: context.s.serverNotificationsEnabled,
+            hint: context.s.serverNotificationsHint,
+            value: settings?.serverNotifications ?? true,
+            onChanged: (v) => guard(() => actions.setServerNotifications(v)),
+          ),
         if (SystemShell.instance.supportsNotificationSettings)
           DeckRow(
             icon: Icons.settings_suggest_outlined,

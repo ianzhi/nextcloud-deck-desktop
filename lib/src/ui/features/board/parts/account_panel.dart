@@ -99,6 +99,11 @@ class _AccountMenuButton extends ConsumerWidget {
     final size = overlay?.size ?? MediaQuery.sizeOf(context);
     final local = overlay?.globalToLocal(globalPosition) ?? globalPosition;
 
+    final s = context.s;
+    final servers = accounts.where((a) => !a.isLocal).toList();
+    final locals = accounts.where((a) => a.isLocal).toList();
+    final grouped = servers.isNotEmpty && locals.isNotEmpty;
+
     final picked = await showMenu<String>(
       context: context,
       color: DeckPalette.surfaceHi,
@@ -110,75 +115,30 @@ class _AccountMenuButton extends ConsumerWidget {
         size.height - local.dy,
       ),
       items: [
-        for (final a in accounts)
-          PopupMenuItem<String>(
-            value: 'account:${a.id}',
-            height: 40,
-            child: Row(
-              children: [
-                AccountAvatar(account: a, size: 20),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        a.label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: DeckType.body,
-                          fontWeight: a.id == activeId
-                              ? FontWeight.w600
-                              : FontWeight.w400,
-                          color: a.id == activeId
-                              ? DeckPalette.accent
-                              : DeckPalette.text,
-                        ),
-                      ),
-                      Text(
-                        '@ ${a.host}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                            fontSize: DeckType.micro, color: DeckPalette.faint),
-                      ),
-                    ],
-                  ),
-                ),
-                if (a.id == activeId)
-                  Icon(Icons.check, size: 15, color: DeckPalette.accent),
-              ],
-            ),
-          ),
+        if (grouped) _MenuHeader(text: s.serverAccountsGroup),
+        for (final a in servers) _AccountMenuItem(account: a, activeId: activeId),
+        if (grouped) ...[
+          const PopupMenuDivider(),
+          _MenuHeader(text: s.localSpacesGroup),
+        ],
+        for (final a in locals) _AccountMenuItem(account: a, activeId: activeId),
         const PopupMenuDivider(),
-        PopupMenuItem<String>(
+        _ActionMenuItem(
           value: 'add',
-          height: 36,
-          child: Row(
-            children: [
-              Icon(Icons.person_add_alt, size: 15, color: DeckPalette.text),
-              const SizedBox(width: 10),
-              Text(context.s.addAccount,
-                  style: TextStyle(
-                      fontSize: DeckType.body, color: DeckPalette.text)),
-            ],
-          ),
+          icon: Icons.person_add_alt,
+          label: s.addAccount,
+        ),
+        _ActionMenuItem(
+          value: 'add-local',
+          icon: Icons.smartphone_outlined,
+          label: s.createLocalSpace,
         ),
         if (account != null)
-          PopupMenuItem<String>(
+          _ActionMenuItem(
             value: 'remove',
-            height: 36,
-            child: Row(
-              children: [
-                Icon(Icons.delete_outline, size: 15, color: DeckPalette.danger),
-                const SizedBox(width: 10),
-                Text(context.s.deleteActiveAccount,
-                    style: TextStyle(
-                        fontSize: DeckType.body, color: DeckPalette.danger)),
-              ],
-            ),
+            icon: Icons.delete_outline,
+            label: s.deleteActiveAccount,
+            danger: true,
           ),
       ],
     );
@@ -203,11 +163,20 @@ class _AccountMenuButton extends ConsumerWidget {
       await showAddAccountDialog(context);
       return;
     }
+    if (picked == 'add-local') {
+      await showCreateLocalSpaceDialog(context);
+      return;
+    }
     if (picked == 'remove' && account != null) {
+      final isLocal = account!.isLocal;
       final ok = await confirm(
         context,
-        title: context.s.removeAccountTitle(account!.label),
-        detail: context.s.removeAccountDetail,
+        title: isLocal
+            ? context.s.localSpaceDeleteTitle(account!.label)
+            : context.s.removeAccountTitle(account!.label),
+        detail: isLocal
+            ? context.s.localSpaceDeleteDetail
+            : context.s.removeAccountDetail,
         danger: true,
       );
       if (ok) {
@@ -230,7 +199,7 @@ class _AccountMenuButton extends ConsumerWidget {
           child: Padding(
             padding: const EdgeInsets.all(4),
             child: account != null
-                ? AccountAvatar(account: account!, size: 26)
+                ? AccountOrSpaceAvatar(account: account!, size: 26)
                 : Icon(Icons.cloud_off_outlined,
                     size: 18, color: DeckPalette.faint),
           ),
@@ -250,7 +219,7 @@ class _AccountMenuButton extends ConsumerWidget {
           child: Row(
             children: [
               if (account != null)
-                AccountAvatar(account: account!, size: 26)
+                AccountOrSpaceAvatar(account: account!, size: 26)
               else
                 Icon(Icons.cloud_off_outlined,
                     size: 16, color: DeckPalette.faint),
@@ -273,7 +242,9 @@ class _AccountMenuButton extends ConsumerWidget {
                     Text(
                       account == null
                           ? context.s.tapToConnect
-                          : '@ ${account!.host}',
+                          : (account!.isLocal
+                              ? context.s.localBadge
+                              : '@ ${account!.host}'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -291,4 +262,104 @@ class _AccountMenuButton extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// 菜单里不可点的分组标题（「服务器账号」「本机空间」）。
+class _MenuHeader extends PopupMenuItem<String> {
+  _MenuHeader({required String text})
+      : super(
+          enabled: false,
+          height: 30,
+          child: Text(
+            text,
+            style: TextStyle(
+              fontSize: DeckType.micro,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 0.3,
+              color: DeckPalette.faint,
+            ),
+          ),
+        );
+}
+
+/// 菜单底部的操作行（添加账号 / 新建空间 / 删除）。
+class _ActionMenuItem extends PopupMenuItem<String> {
+  _ActionMenuItem({
+    required String value,
+    required IconData icon,
+    required String label,
+    bool danger = false,
+  }) : super(
+          value: value,
+          height: 36,
+          child: Row(
+            children: [
+              Icon(icon,
+                  size: 15,
+                  color: danger ? DeckPalette.danger : DeckPalette.text),
+              const SizedBox(width: 10),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: DeckType.body,
+                  color: danger ? DeckPalette.danger : DeckPalette.text,
+                ),
+              ),
+            ],
+          ),
+        );
+}
+
+/// 账号切换菜单里的一行：头像 + 名称 + 服务器地址/本机说明 + 选中勾。
+class _AccountMenuItem extends PopupMenuItem<String> {
+  _AccountMenuItem({required DeckAccount account, required String? activeId})
+      : super(
+          value: 'account:${account.id}',
+          height: 40,
+          child: Builder(
+            builder: (context) {
+              final active = account.id == activeId;
+              final subtitle = account.isLocal
+                  ? context.s.localBadge
+                  : '@ ${account.host}';
+              return Row(
+                children: [
+                  AccountOrSpaceAvatar(account: account, size: 20),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          account.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: DeckType.body,
+                            fontWeight:
+                                active ? FontWeight.w600 : FontWeight.w400,
+                            color: active
+                                ? DeckPalette.accent
+                                : DeckPalette.text,
+                          ),
+                        ),
+                        Text(
+                          subtitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              fontSize: DeckType.micro,
+                              color: DeckPalette.faint),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (active)
+                    Icon(Icons.check, size: 15, color: DeckPalette.accent),
+                ],
+              );
+            },
+          ),
+        );
 }

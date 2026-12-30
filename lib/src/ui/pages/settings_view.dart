@@ -19,6 +19,7 @@ import 'package:flutter_nc_deck/src/ui/design/theme.dart';
 import 'package:flutter_nc_deck/src/ui/features/account/calendar_settings_group.dart';
 import 'package:flutter_nc_deck/src/ui/features/account/avatar_dialog.dart';
 import 'package:flutter_nc_deck/src/ui/features/account/donate_dialog.dart';
+import 'package:flutter_nc_deck/src/ui/features/account/local_space_dialog.dart';
 import 'package:flutter_nc_deck/src/ui/features/account/user_status_dialog.dart';
 import 'package:flutter_nc_deck/src/ui/features/account/log_settings_group.dart';
 import 'package:flutter_nc_deck/src/ui/features/lock/lock_dialogs.dart';
@@ -52,11 +53,14 @@ class SettingsView extends ConsumerWidget {
     // 手机上左右各留 16 就够；桌面上按项目规范用 DeckSpace.page。
     final compact = isCompactWidth(context);
     final active = settings?.active;
-    final meta = [
-      if (active != null) active.host,
-      if (active != null) active.username,
-      'v$appVersion',
-    ].join(' · ');
+    final caps = ref.watch(accountCapabilitiesProvider);
+    final meta = active?.isLocal == true
+        ? [active!.label, 'v$appVersion'].join(' · ')
+        : [
+            if (active != null) active.host,
+            if (active != null) active.username,
+            'v$appVersion',
+          ].join(' · ');
 
     // 一页九组，全量构建要 150ms 以上——第一屏其实只看得见页头和前一两组。
     // 改成 ListView 分项挂载：滚到哪儿建哪儿，没进视口的分组连 provider 都
@@ -161,15 +165,19 @@ class SettingsView extends ConsumerWidget {
 
       const SecuritySettingsGroup(),
 
+      // 通知组里到期提醒/角标是本机能力，始终保留；仅「服务器通知」
+      // 开关在 NotificationSettingsBody 内按能力位隐藏。
       const NotificationSettingsBody(),
 
       const PomoSettingsEntryGroup(),
 
+      // 日历组在组件内部按能力位隐藏（手机通知设置页也复用它）。
       const CalendarSettingsGroup(),
 
       const LogSettingsGroup(),
 
-      const _SyncSection(),
+      // 手动同步/待发送队列只对服务器账号有意义。
+      if (caps.remoteWrites) const _SyncSection(),
 
       DeckGroup(
         label: context.s.feedbackSection,
@@ -265,7 +273,7 @@ class AccountRow extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
       child: Row(
         children: [
-          AccountAvatar(account: account, size: 28),
+          AccountOrSpaceAvatar(account: account, size: 28),
           const SizedBox(width: DeckSpace.md),
           Expanded(
             child: Column(
@@ -281,7 +289,9 @@ class AccountRow extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  '${account.username} @ ${account.host}',
+                  account.isLocal
+                      ? context.s.localBadge
+                      : '${account.username} @ ${account.host}',
                   style: TextStyle(
                     fontSize: DeckType.caption,
                     color: DeckPalette.faint,

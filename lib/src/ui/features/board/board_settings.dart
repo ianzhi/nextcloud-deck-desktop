@@ -66,7 +66,10 @@ class _BoardSettingsDialog extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             // 没有管理权就整段不显示：服务端也会 403，也没有可看的操作。
-            if (current.canManage)
+            // 纯本地空间没有成员/共享，同样隐藏（本地看板默认 isOwner，
+            // 只看 canManage 会把这段放出来）。
+            if (current.canManage &&
+                ref.watch(accountCapabilitiesProvider).participants)
               _MembersSection(
                 board: current,
                 onChanged: () => _afterChange(ref),

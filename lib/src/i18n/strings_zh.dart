@@ -665,6 +665,39 @@ class ZhStrings extends DeckStrings {
   String get newAccount => '新账号';
   @override
   String get saveAndConnect => '保存并连接';
+
+  // --- 纯本地空间 ---
+  @override
+  String get localBadge => '仅保存在本机';
+  @override
+  String get localSpacesGroup => '本机空间';
+  @override
+  String get serverAccountsGroup => '服务器账号';
+  @override
+  String get createLocalSpace => '新建本地空间';
+  @override
+  String get localSpaceEntry => '先在本机直接使用';
+  @override
+  String get localSpaceEntrySub => '无需登录，看板和卡片只保存在这台设备';
+  @override
+  String get localSpaceNameLabel => '空间名称';
+  @override
+  String get localSpaceNameHint => '例如：个人、求职、装修';
+  @override
+  String get localSpaceNameRequired => '请输入空间名称';
+  @override
+  String get localSpaceDefaultName => '我的空间';
+  @override
+  String get localSpaceCreateIntro =>
+      '看板、列、卡片和标签只保存在这台设备上，不会连接服务器。之后可以随时上传到你自己的 Nextcloud。';
+  @override
+  String get localSpaceDeleteDetail =>
+      '将永久删除这个空间在本机的全部看板、列和卡片，且无法恢复；此操作不影响任何服务器数据。';
+  @override
+  String localSpaceDeleteTitle(String name) => '删除空间「$name」？';
+  @override
+  String get localSpaceRename => '重命名空间';
+
   @override
   String get authorizeInBrowser => '在浏览器中授权';
   @override

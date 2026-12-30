@@ -4,6 +4,31 @@
 part of '../deck_actions.dart';
 
 mixin BoardActions on ActionsBase {
+  /// 纯本地空间改完一块板：更新内存、板详情库，并同步看板清单那一行的快照。
+  ///
+  /// 清单表（`boards`）和详情表（`board_details`）是两份 JSON，标题/颜色/归档
+  /// 这类清单可见字段必须两边一起改，否则返回列表时还是旧值。
+  Future<bool> _mutateLocalBoard(
+    DeckBoard board,
+    DeckBoard Function(DeckBoard board) mutate,
+  ) async {
+    final store = _store;
+    if (store == null) return false;
+    final next = mutate(board);
+    _publish(next);
+    await store.writeBoard(next);
+    final cached = await store.readBoards();
+    if (cached != null) {
+      final rows = cached.boards
+          .map((b) => b.id == next.id ? next : b)
+          .toList(growable: false);
+      await store.writeBoards(rows, fetchedAt: cached.fetchedAt);
+    }
+    // 当前板内存已通过 _publish 更新，只刷新清单即可，别让看板页整页重建。
+    _ref.invalidate(boardsProvider);
+    return true;
+  }
+
   Future<void> selectBoard(int boardId) async {
     final account = _ref.read(activeAccountProvider);
     // 点的还是当前这块：什么都不用做（写设置会让下游 provider 全部重建）。
@@ -27,6 +52,7 @@ mixin BoardActions on ActionsBase {
   /// 颜色能一起提给 `POST /boards`；到期提醒、日历这些板级 config 接口只能对
   /// 已存在的看板写，所以由调用方拿到 id 之后再补。
   Future<int?> createBoard(String title, {String color = '0082C9'}) async {
+    if (_isLocal) return _createLocalBoard(title, color);
     final ok = await _remote((c) => c.createBoard(title, color: color));
     if (!ok) return null;
     final client = _client!;
@@ -39,33 +65,63 @@ mixin BoardActions on ActionsBase {
     return created.first.id;
   }
 
-  Future<bool> renameBoard(DeckBoard board, String title) => _remote(
-        (c) => c.updateBoard(
-          boardId: board.id,
-          title: title,
-          color: board.color,
-          archived: board.archived,
-        ),
-      );
+  /// 本地空间建板：发负数永久 id，写详情与清单两份缓存，然后切过去。
+  Future<int?> _createLocalBoard(String title, String color) async {
+    final store = _store;
+    if (store == null) return null;
+    final id = await store.nextLocalId();
+    final board = DeckBoard(id: id, title: title.trim(), color: color);
+    await store.writeBoard(board);
+    final cached = await store.readBoards();
+    // 新板排在清单末尾；writeBoards 是整表覆盖，必须带上旧行。
+    await store.writeBoards([...?cached?.boards, board]);
+    _ref.invalidate(boardsProvider);
+    await selectBoard(id);
+    return id;
+  }
 
-  Future<bool> setBoardColor(DeckBoard board, String color) => _remote(
-        (c) => c.updateBoard(
-          boardId: board.id,
-          title: board.title,
-          color: color,
-          archived: board.archived,
-        ),
-      );
+  Future<bool> renameBoard(DeckBoard board, String title) {
+    if (_isLocal) {
+      return _mutateLocalBoard(board, (b) => b.copyWith(title: title));
+    }
+    return _remote(
+      (c) => c.updateBoard(
+        boardId: board.id,
+        title: title,
+        color: board.color,
+        archived: board.archived,
+      ),
+    );
+  }
+
+  Future<bool> setBoardColor(DeckBoard board, String color) {
+    if (_isLocal) {
+      return _mutateLocalBoard(board, (b) => b.copyWith(color: color));
+    }
+    return _remote(
+      (c) => c.updateBoard(
+        boardId: board.id,
+        title: board.title,
+        color: color,
+        archived: board.archived,
+      ),
+    );
+  }
 
   /// 归档 / 取消归档一块看板（Deck 的 `archived` 字段）。
-  Future<bool> setBoardArchived(DeckBoard board, bool archived) => _remote(
-        (c) => c.updateBoard(
-          boardId: board.id,
-          title: board.title,
-          color: board.color,
-          archived: archived,
-        ),
-      );
+  Future<bool> setBoardArchived(DeckBoard board, bool archived) {
+    if (_isLocal) {
+      return _mutateLocalBoard(board, (b) => b.copyWith(archived: archived));
+    }
+    return _remote(
+      (c) => c.updateBoard(
+        boardId: board.id,
+        title: board.title,
+        color: board.color,
+        archived: archived,
+      ),
+    );
+  }
 
   // --- 成员与权限（需要联网，且要求 PERMISSION_MANAGE） ---
 
@@ -120,24 +176,55 @@ mixin BoardActions on ActionsBase {
     DeckBoard board,
     String title,
     String color,
-  ) =>
-      _remote(
-          (c) => c.createLabel(boardId: board.id, title: title, color: color));
+  ) async {
+    if (_isLocal) {
+      final store = _store;
+      if (store == null) return false;
+      final id = await store.nextLocalId();
+      return _mutateLocalBoard(
+        board,
+        (b) => b.copyWith(labels: [
+          ...b.labels,
+          DeckLabel(id: id, title: title, color: color),
+        ]),
+      );
+    }
+    return _remote(
+        (c) => c.createLabel(boardId: board.id, title: title, color: color));
+  }
 
   Future<bool> updateBoardLabel(
     DeckBoard board,
     DeckLabel label, {
     required String title,
     required String color,
-  }) =>
-      _remote((c) => c.updateLabel(
-            boardId: board.id,
-            labelId: label.id,
-            title: title,
-            color: color,
-          ));
+  }) {
+    if (_isLocal) {
+      return _mutateLocalBoard(
+        board,
+        (b) => b.copyWith(labels: [
+          for (final l in b.labels)
+            if (l.id == label.id)
+              DeckLabel(id: l.id, title: title, color: color)
+            else
+              l,
+        ]),
+      );
+    }
+    return _remote((c) => c.updateLabel(
+          boardId: board.id,
+          labelId: label.id,
+          title: title,
+          color: color,
+        ));
+  }
 
   Future<bool> deleteBoardLabel(DeckBoard board, DeckLabel label) async {
+    if (_isLocal) {
+      // _stripLabelFromCache 直接读盘剔除并刷新，不依赖网络。
+      await _stripLabelFromCache(board.id, label.id);
+      return true;
+    }
     final ok = await _remote(
         (c) => c.deleteLabel(boardId: board.id, labelId: label.id));
     if (!ok) return false;
@@ -175,8 +262,11 @@ mixin BoardActions on ActionsBase {
   // --- 未能同步的改动（冲突选择） ---
 
   Future<bool> deleteBoard(DeckBoard board) async {
-    final ok = await _remote((c) => c.deleteBoard(board.id));
-    if (!ok) return false;
+    // 本地空间没有服务器回收站，直接删本机库（deleteBoard 会级联清卡片/视图）。
+    if (!_isLocal) {
+      final ok = await _remote((c) => c.deleteBoard(board.id));
+      if (!ok) return false;
+    }
 
     final store = _store;
     await store?.deleteBoard(board.id);
@@ -219,6 +309,9 @@ mixin BoardActions on ActionsBase {
   /// 所以只在线做，失败直接提示。
   Future<bool> setBoardSetting(
       DeckBoard board, String key, Object? value) async {
+    // 到期提醒/日历等板级 config 依赖服务器，本地空间不提供；入口已隐藏，
+    // 这里仅作防御性短路，避免误调时弹「未登录」。
+    if (_isLocal) return true;
     final client = _ref.read(deckClientProvider);
     if (client == null) {
       _banner(DeckStrings.current.errorNotLoggedIn);

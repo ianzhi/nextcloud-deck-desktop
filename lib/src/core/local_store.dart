@@ -521,6 +521,26 @@ class LocalStore {
     await _writeMeta(db, _etagKey(key), etag);
   }
 
+  // --- 纯本地空间的永久 id 发号 ---
+
+  /// 取下一个本地对象 id：单调递减的负数（`-1, -2, …`）。
+  ///
+  /// 服务器 id 恒为正，因此本地 id 不会与将来同步回来的对象冲突；序列存在
+  /// meta 表里，重启后继续递增，不像临时 id 那样依赖时间戳（同微秒连续新建
+  /// 理论上可能撞）。库不可用时退回时间戳负数，保证调用方仍能拿到一个值。
+  Future<int> nextLocalId() async {
+    final db = await _databaseOrNull();
+    if (db == null) {
+      return -DateTime.now().microsecondsSinceEpoch;
+    }
+    return db.transaction((txn) async {
+      final raw = await _readMeta(txn, 'local_id_seq');
+      final seq = (int.tryParse(raw ?? '') ?? 0) + 1;
+      await _writeMeta(txn, 'local_id_seq', '$seq');
+      return -seq;
+    });
+  }
+
   // --- 最近一次成功同步（按账号分库，天然隔离） ---
 
   static const String _lastSyncKey = 'sync_last_success_at';

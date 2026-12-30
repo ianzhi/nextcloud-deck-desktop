@@ -12,6 +12,7 @@ import 'package:flutter_nc_deck/src/providers/providers.dart';
 import 'package:flutter_nc_deck/src/ui/design/components.dart';
 import 'package:flutter_nc_deck/src/ui/design/theme.dart';
 import 'package:flutter_nc_deck/src/ui/features/account/donate_card.dart';
+import 'package:flutter_nc_deck/src/ui/features/account/local_space_dialog.dart';
 import 'package:flutter_nc_deck/src/ui/features/account/profile_page.dart';
 import 'package:flutter_nc_deck/src/ui/features/account/user_status_dialog.dart';
 import 'package:flutter_nc_deck/src/ui/features/account/login_panel.dart';
@@ -71,6 +72,7 @@ class MeView extends ConsumerWidget {
       DeckThemeMode.dark => context.s.themeDark,
     };
     // 通知这一格的副标题：一眼看到「提醒 + 提示样式」的现状。
+    final caps = ref.watch(accountCapabilitiesProvider);
     final badgeLabel = switch (settings?.badgeStyle ?? DeckBadgeStyle.number) {
       DeckBadgeStyle.number => context.s.badgeStyleNumber,
       DeckBadgeStyle.dot => context.s.badgeStyleDot,
@@ -78,7 +80,7 @@ class MeView extends ConsumerWidget {
     };
     final notificationDetail = [
       if (settings?.dueReminders ?? true) context.s.remindersSection,
-      if (settings?.serverNotifications ?? true)
+      if (caps.notifications && (settings?.serverNotifications ?? true))
         context.s.serverNotificationsEnabled,
       badgeLabel,
     ].join(' · ');
@@ -136,25 +138,29 @@ class MeView extends ConsumerWidget {
                           builder: (_) => const PomodoroPage(),
                         )),
                       ),
-                    _MeCell(
-                      icon: Icons.mark_chat_unread_outlined,
-                      title: context.s.unreadCommentsTitle,
-                      chevron: true,
-                      detail: unreadDetail,
-                      onTap: () => Navigator.of(context).push<void>(
-                        MaterialPageRoute(builder: (_) => const MeUnreadPage()),
+                    // 未读评论依赖服务器协作数据，本地空间不显示。
+                    if (caps.comments)
+                      _MeCell(
+                        icon: Icons.mark_chat_unread_outlined,
+                        title: context.s.unreadCommentsTitle,
+                        chevron: true,
+                        detail: unreadDetail,
+                        onTap: () => Navigator.of(context).push<void>(
+                          MaterialPageRoute(builder: (_) => const MeUnreadPage()),
+                        ),
                       ),
-                    ),
-                    _MeCell(
-                      icon: Icons.sync,
-                      title: context.s.syncSection,
-                      chevron: true,
-                      detail: _syncDetail(context, sync),
-                      onTap: () =>
-                          Navigator.of(context).push<void>(MaterialPageRoute(
-                        builder: (_) => const MeSyncPage(),
-                      )),
-                    ),
+                    // 同步队列/手动同步只对服务器账号有意义。
+                    if (caps.remoteWrites)
+                      _MeCell(
+                        icon: Icons.sync,
+                        title: context.s.syncSection,
+                        chevron: true,
+                        detail: _syncDetail(context, sync),
+                        onTap: () =>
+                            Navigator.of(context).push<void>(MaterialPageRoute(
+                          builder: (_) => const MeSyncPage(),
+                        )),
+                      ),
                   ],
                 ),
                 const SizedBox(height: 18),

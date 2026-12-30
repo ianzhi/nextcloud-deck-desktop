@@ -197,6 +197,7 @@ class _CardDetailDialogState extends ConsumerState<CardDetailDialog>
 
   @override
   Widget build(BuildContext context) {
+    final caps = ref.watch(accountCapabilitiesProvider);
     final stacks = widget.board.activeStacks;
     // 页签上的数字用实际拉到的条数，卡片自带的 count 可能已经过期
     // （服务器上删掉附件后 attachmentCount 不会跟着降）。
@@ -399,8 +400,10 @@ class _CardDetailDialogState extends ConsumerState<CardDetailDialog>
                       selected: _color,
                       onPick: (value) => setState(() => _color = value),
                     ),
-                    const SizedBox(height: 10),
-                    _AssigneesSection(board: widget.board, card: card),
+                    if (caps.participants) ...[
+                      const SizedBox(height: 10),
+                      _AssigneesSection(board: widget.board, card: card),
+                    ],
                     const SizedBox(height: 10),
                     Text(
                       context.s.labelsField,
@@ -435,9 +438,11 @@ class _CardDetailDialogState extends ConsumerState<CardDetailDialog>
                   ],
                 ),
               ),
-              _AttachmentsSection(board: widget.board, card: card),
-              _CommentsSection(cardId: card.id),
-              _ActivitySection(cardId: card.id),
+              if (caps.anyAttachments)
+                _AttachmentsSection(board: widget.board, card: card),
+              if (caps.comments) _CommentsSection(cardId: card.id),
+              // 活动流是服务器协作记录，和成员/负责人同一能力位。
+              if (caps.participants) _ActivitySection(cardId: card.id),
             ],
           ),
         ),

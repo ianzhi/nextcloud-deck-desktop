@@ -6,6 +6,7 @@ import 'package:flutter_nc_deck/src/state/login_controller.dart';
 import 'package:flutter_nc_deck/src/providers/providers.dart';
 import 'package:flutter_nc_deck/src/ui/design/components.dart';
 import 'package:flutter_nc_deck/src/ui/design/theme.dart';
+import 'package:flutter_nc_deck/src/ui/features/account/local_space_dialog.dart';
 import 'package:flutter_nc_deck/src/ui/features/account/login_panel.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -103,6 +104,28 @@ class _LoginViewState extends ConsumerState<LoginView> {
                         ),
                         const SizedBox(height: 22),
                         LoginPanel(login: _login),
+                        const SizedBox(height: 14),
+                        TextButton(
+                          onPressed: () =>
+                              showCreateLocalSpaceDialog(context),
+                          style: TextButton.styleFrom(
+                            foregroundColor: DeckPalette.accent,
+                            textStyle: const TextStyle(
+                              fontSize: DeckType.body,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          child: Text(context.s.localSpaceEntry),
+                        ),
+                        Text(
+                          context.s.localSpaceEntrySub,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: DeckType.micro,
+                            height: 1.5,
+                            color: DeckPalette.faint,
+                          ),
+                        ),
                       ],
                     ),
                   ),

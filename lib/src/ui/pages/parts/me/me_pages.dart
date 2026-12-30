@@ -270,7 +270,7 @@ class MeAboutPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final account = ref.watch(activeAccountProvider);
+    final caps = ref.watch(accountCapabilitiesProvider);
     final versions = ref.watch(serverVersionsProvider);
     return _MePage(
       title: context.s.aboutSection,
@@ -284,7 +284,8 @@ class MeAboutPage extends ConsumerWidget {
               onTap: () {},
             ),
             // 服务端版本：从 capabilities 拿，拿不到就写「未获取」，不硬猜。
-            if (account != null) ...[
+            // 纯本地空间没有服务器，整组不显示。
+            if (caps.remoteWrites) ...[
               _MeCell(
                 icon: Icons.dns_outlined,
                 title: 'Nextcloud',

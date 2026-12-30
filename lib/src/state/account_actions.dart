@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -60,6 +61,35 @@ class AccountActions {
         appPassword: creds.appPassword,
       );
 
+  /// 新建并切换到一个纯本地空间。
+  ///
+  /// 本地空间不联网、没有凭据，数据落在按 id 隔离的独立缓存库；id 带时间戳
+  /// 与随机段，避免同一微秒连建两个空间时撞目录。
+  Future<DeckAccount> createLocalSpace({
+    required String name,
+    String? color,
+  }) async {
+    final unique =
+        '${DateTime.now().microsecondsSinceEpoch}-${Random().nextInt(0xffff).toRadixString(16)}';
+    final account = DeckAccount.local(
+      id: DeckAccount.localIdOf(unique),
+      name: name.trim(),
+      color: color,
+    );
+    final settings = await _load();
+    await _save(settings.withAccount(account, activate: true));
+    await _afterAccountChanged();
+    return account;
+  }
+
+  /// 改本地空间的标识色（服务器账号暂不支持）。
+  Future<void> setLocalSpaceColor(String accountId, String color) async {
+    final settings = await _load();
+    final old = _find(settings.accounts, accountId);
+    if (old == null || !old.isLocal || old.color == color) return;
+    await _save(settings.withAccount(old.copyWith(color: color)));
+  }
+
   Future<void> switchAccount(String accountId) async {
     final settings = await _load();
     if (settings.active?.id == accountId) return;
@@ -91,10 +121,14 @@ class AccountActions {
     final sync = _ref.read(syncControllerProvider.notifier);
     unawaited(sync.reload());
 
-    // 后台三项互不依赖，谁慢都不该挡谁；出错也只是附加能力降级。
-    unawaited(_restartNotificationChannel());
+    // 到期提醒只依赖本地看板数据，本地空间同样可用；服务器推送通道与系统日历
+    // 同步必须有凭据，本地空间直接跳过，免得每次切过来都做一轮必败的请求。
     unawaited(_refreshDueReminders());
-    unawaited(_pullCalendar());
+    final isLocal = _ref.read(activeAccountProvider)?.isLocal ?? false;
+    if (!isLocal) {
+      unawaited(_restartNotificationChannel());
+      unawaited(_pullCalendar());
+    }
   }
 
   /// 通知长连接按新账号重建（开关关着时 restart 自己会停掉旧的）。

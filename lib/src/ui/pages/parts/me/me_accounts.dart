@@ -66,10 +66,15 @@ class _MeAccountsPageState extends ConsumerState<MeAccountsPage> {
   }
 
   Future<void> _remove(DeckAccount account) async {
+    final isLocal = account.isLocal;
     final ok = await confirm(
       context,
-      title: context.s.removeAccountTitle(account.label),
-      detail: context.s.removeAccountDetail,
+      title: isLocal
+          ? context.s.localSpaceDeleteTitle(account.label)
+          : context.s.removeAccountTitle(account.label),
+      detail: isLocal
+          ? context.s.localSpaceDeleteDetail
+          : context.s.removeAccountDetail,
       danger: true,
     );
     if (!ok) return;
@@ -108,15 +113,25 @@ class _MeAccountsPageState extends ConsumerState<MeAccountsPage> {
             ),
           ),
         ] else
-          Align(
-            alignment: Alignment.centerLeft,
-            child: DeckButton(
-              label: context.s.addAccount,
-              icon: Icons.add,
-              kind: DeckButtonKind.ghost,
-              dense: true,
-              onTap: _startAdding,
-            ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              DeckButton(
+                label: context.s.addAccount,
+                icon: Icons.add,
+                kind: DeckButtonKind.ghost,
+                dense: true,
+                onTap: _startAdding,
+              ),
+              const SizedBox(height: 8),
+              DeckButton(
+                label: context.s.createLocalSpace,
+                icon: Icons.smartphone_outlined,
+                kind: DeckButtonKind.ghost,
+                dense: true,
+                onTap: () => showCreateLocalSpaceDialog(context),
+              ),
+            ],
           ),
         const SizedBox(height: 14),
         Text(

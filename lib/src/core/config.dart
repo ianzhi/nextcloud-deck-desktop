@@ -4,7 +4,13 @@
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// 一个已登录的 Nextcloud 账号。
+/// 账号类型：连接服务器的常规账号，或完全留在本机的「本地空间」。
+///
+/// 本地空间没有 baseUrl / 凭据，数据落在按账号 id 隔离的同一个本地缓存库里，
+/// 不进待同步队列、不发任何网络请求；后续可通过迁移向导上传并转换为服务器账号。
+enum AccountKind { server, local }
+
+/// 一个已登录的 Nextcloud 账号（或一个纯本地空间）。
 ///
 /// 认证走应用专用密码 + HTTP Basic；应用密码由 Login Flow v2 自动下发，
 /// 长期有效（除非用户在 Nextcloud 里手动撤销）。
@@ -16,11 +22,16 @@ class DeckAccount {
     required this.appPassword,
     this.displayName,
     this.lastBoardId,
+    this.kind = AccountKind.server,
+    this.color,
   });
 
   /// 服务器 + 用户名的稳定标识，用于持久化里定位某个账号。
   static String makeId(String baseUrl, String username) =>
       '${baseUrl.toLowerCase()}|${username.toLowerCase()}';
+
+  /// 纯本地空间 id 前缀，同时作为缓存目录名的一部分。
+  static String localIdOf(String unique) => 'local:$unique';
 
   final String id;
   final String baseUrl;
@@ -33,10 +44,36 @@ class DeckAccount {
   /// 该账号上次打开的看板，只用来恢复现场，不是「唯一看板」这种业务假设。
   final int? lastBoardId;
 
+  final AccountKind kind;
+
+  /// 本地空间的标识色（形如 `5B5BD6`，不带 `#`）；服务器账号暂不使用。
+  final String? color;
+
+  bool get isLocal => kind == AccountKind.local;
+
   bool get hasCredentials =>
+      kind == AccountKind.server &&
       baseUrl.trim().isNotEmpty &&
       username.trim().isNotEmpty &&
       appPassword.isNotEmpty;
+
+  /// 新建一个纯本地空间。id 由调用方保证唯一。
+  factory DeckAccount.local({
+    required String id,
+    required String name,
+    String? color,
+    int? lastBoardId,
+  }) =>
+      DeckAccount(
+        id: id,
+        baseUrl: '',
+        username: '',
+        appPassword: '',
+        displayName: name,
+        lastBoardId: lastBoardId,
+        kind: AccountKind.local,
+        color: color,
+      );
 
   String get label => (displayName != null && displayName!.trim().isNotEmpty)
       ? displayName!.trim()
@@ -59,7 +96,9 @@ class DeckAccount {
           username == other.username &&
           appPassword == other.appPassword &&
           displayName == other.displayName &&
-          lastBoardId == other.lastBoardId;
+          lastBoardId == other.lastBoardId &&
+          kind == other.kind &&
+          color == other.color;
 
   @override
   int get hashCode => Object.hash(
@@ -69,6 +108,8 @@ class DeckAccount {
         appPassword,
         displayName,
         lastBoardId,
+        kind,
+        color,
       );
 
   DeckAccount copyWith({
@@ -77,6 +118,7 @@ class DeckAccount {
     String? appPassword,
     String? displayName,
     int? lastBoardId,
+    String? color,
     bool clearLastBoard = false,
     bool clearDisplayName = false,
   }) {
@@ -87,16 +129,20 @@ class DeckAccount {
       appPassword: appPassword ?? this.appPassword,
       displayName: clearDisplayName ? null : (displayName ?? this.displayName),
       lastBoardId: clearLastBoard ? null : (lastBoardId ?? this.lastBoardId),
+      kind: kind,
+      color: color ?? this.color,
     );
   }
 
   Map<String, dynamic> toJson({bool includeSecret = true}) => {
         'id': id,
+        'kind': kind.name,
         'baseUrl': baseUrl,
         'username': username,
         if (includeSecret) 'appPassword': appPassword,
         'displayName': displayName,
         'lastBoardId': lastBoardId,
+        if (color != null) 'color': color,
       };
 
   factory DeckAccount.fromJson(Map<String, dynamic> json) {
@@ -104,11 +150,16 @@ class DeckAccount {
     final username = json['username'] as String? ?? '';
     return DeckAccount(
       id: json['id'] as String? ?? DeckAccount.makeId(baseUrl, username),
+      kind: AccountKind.values.firstWhere(
+        (k) => k.name == json['kind'],
+        orElse: () => AccountKind.server,
+      ),
       baseUrl: baseUrl,
       username: username,
       appPassword: json['appPassword'] as String? ?? '',
       displayName: json['displayName'] as String?,
       lastBoardId: (json['lastBoardId'] as num?)?.toInt(),
+      color: json['color'] as String?,
     );
   }
 }
@@ -434,6 +485,7 @@ class DeckSettings {
   DeckSettings copyWith({
     List<DeckAccount>? accounts,
     String? activeAccountId,
+    bool clearActiveAccount = false,
     DeckThemeMode? themeMode,
     DeckLanguage? language,
     DeckTextSize? textSize,
@@ -458,7 +510,9 @@ class DeckSettings {
   }) =>
       DeckSettings(
         accounts: accounts ?? this.accounts,
-        activeAccountId: activeAccountId ?? this.activeAccountId,
+        activeAccountId: clearActiveAccount
+            ? null
+            : (activeAccountId ?? this.activeAccountId),
         themeMode: themeMode ?? this.themeMode,
         language: language ?? this.language,
         textSize: textSize ?? this.textSize,
@@ -482,6 +536,9 @@ class DeckSettings {
       );
 
   /// 同 id 则替换，否则追加。
+  ///
+  /// 基于 [copyWith] 改账号列表，避免手写重建时漏掉后来新增的设置项
+  /// （曾经漏掉锁屏密码 / 日历 / 日志，导致每次记住看板都把它们重置成默认）。
   DeckSettings withAccount(DeckAccount account, {bool activate = false}) {
     final next = <DeckAccount>[];
     var replaced = false;
@@ -494,52 +551,21 @@ class DeckSettings {
       }
     }
     if (!replaced) next.add(account);
-    return DeckSettings(
-      accounts: next,
-      activeAccountId: activate ? account.id : (activeAccountId ?? account.id),
-      themeMode: themeMode,
-      language: language,
-      textSize: textSize,
-      accent: accent,
-      dueReminders: dueReminders,
-      serverNotifications: serverNotifications,
-      badgeStyle: badgeStyle,
-      appIconBadge: appIconBadge,
-      sidebarCollapsed: sidebarCollapsed,
-      contentWidth: contentWidth,
-      calendarSync: calendarSync,
-      calendarId: calendarId,
-      logEnabled: logEnabled,
-      logRetentionDays: logRetentionDays,
-      logMaxMegabytes: logMaxMegabytes,
-    );
+    final targetActive =
+        activate ? account.id : (activeAccountId ?? account.id);
+    return copyWith(accounts: next, activeAccountId: targetActive);
   }
 
   DeckSettings withoutAccount(String accountId) {
     final next = accounts.where((a) => a.id != accountId).toList();
-    var active = activeAccountId;
-    if (active == accountId) {
-      active = next.isEmpty ? null : next.first.id;
+    final removedActive = activeAccountId == accountId;
+    if (!removedActive) {
+      return copyWith(accounts: next);
     }
-    return DeckSettings(
-      accounts: next,
-      activeAccountId: active,
-      themeMode: themeMode,
-      language: language,
-      textSize: textSize,
-      accent: accent,
-      dueReminders: dueReminders,
-      serverNotifications: serverNotifications,
-      badgeStyle: badgeStyle,
-      appIconBadge: appIconBadge,
-      sidebarCollapsed: sidebarCollapsed,
-      contentWidth: contentWidth,
-      calendarSync: calendarSync,
-      calendarId: calendarId,
-      logEnabled: logEnabled,
-      logRetentionDays: logRetentionDays,
-      logMaxMegabytes: logMaxMegabytes,
-    );
+    if (next.isEmpty) {
+      return copyWith(accounts: const [], clearActiveAccount: true);
+    }
+    return copyWith(accounts: next, activeAccountId: next.first.id);
   }
 
   Map<String, dynamic> toJson({bool includeSecrets = true}) => {

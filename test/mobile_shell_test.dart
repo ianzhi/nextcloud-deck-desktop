@@ -63,7 +63,9 @@ void main() {
     // 账号那一行：点开是账号菜单（当前账号带勾、还有添加与删除）。
     await tester.tap(find.text(_account.label));
     await tester.pumpAndSettle();
-    expect(find.byType(PopupMenuItem<String>), findsWidgets);
+    // 菜单项是 PopupMenuItem<String> 的私有子类，byType 只认精确类型，
+    // 这里用 bySubtype 匹配整族。
+    expect(find.bySubtype<PopupMenuItem<String>>(), findsWidgets);
     expect(find.text('添加账号'), findsOneWidget);
     expect(find.text('删除当前账号'), findsOneWidget);
     // 弹菜单不等于进设置页。
