@@ -404,6 +404,30 @@ abstract class DeckStrings {
   String get deleteSelected;
   String get clearSelection;
   String get archiveSelectedDone;
+  String get selectAllBoard;
+  String get batchHintClick;
+  String get batchHintRange;
+  String get batchHintAll;
+  String get batchMove;
+  String get batchAddLabels;
+  String get batchRemoveLabels;
+  String get batchDue;
+  String batchMoveTitle(int count);
+  String batchMoveSameHint(int count);
+  String batchLabelsTitle(int count);
+  String get batchTabAdd;
+  String get batchTabRemove;
+  String batchApply(int count);
+  String get batchAddLabelsHint;
+  String get batchRemoveLabelsHint;
+  String batchDueTitle(int count);
+  String batchProgress(int done, int total);
+  String get batchResultTitle;
+  String batchSuccess(int count);
+  String batchSkipped(int count);
+  String batchFailed(int count);
+  String retryFailed(int count);
+  String get batchArchiveLargeDetail;
 
   // ---------------------------------------------------------------- 设置页
   String get settings;

@@ -477,6 +477,8 @@ Future<void> showMobileCardActions(
     case 'edit':
       if (!context.mounted) return;
       await showCardDetail(context, board: board, card: card);
+    case 'select':
+      toggleCardSelection(ref, card.id);
   }
 }
 
@@ -552,6 +554,11 @@ class _CardActionSheet extends StatelessWidget {
           icon: Icons.edit_outlined,
           label: context.s.editCard,
           onTap: () => Navigator.of(context).pop('edit'),
+        ),
+        _SheetRow(
+          icon: Icons.check_circle_outline,
+          label: context.s.selectCards,
+          onTap: () => Navigator.of(context).pop('select'),
         ),
         _SheetRow(
           icon: Icons.archive_outlined,

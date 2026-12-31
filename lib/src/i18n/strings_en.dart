@@ -696,6 +696,58 @@ class EnStrings extends DeckStrings {
   String get clearSelection => 'Clear selection';
   @override
   String get archiveSelectedDone => 'Archived the selected cards';
+  @override
+  String get selectAllBoard => 'Select all';
+  @override
+  String get batchHintClick => 'click to toggle';
+  @override
+  String get batchHintRange => 'click for range';
+  @override
+  String get batchHintAll => 'select all';
+  @override
+  String get batchMove => 'Move';
+  @override
+  String get batchAddLabels => 'Add labels';
+  @override
+  String get batchRemoveLabels => 'Remove labels';
+  @override
+  String get batchDue => 'Due';
+  @override
+  String batchMoveTitle(int count) => 'Move $count cards to';
+  @override
+  String batchMoveSameHint(int count) =>
+      '$count already in the target column and will be skipped.';
+  @override
+  String batchLabelsTitle(int count) => 'Edit labels · $count cards';
+  @override
+  String get batchTabAdd => 'Add';
+  @override
+  String get batchTabRemove => 'Remove';
+  @override
+  String batchApply(int count) => 'Apply to $count';
+  @override
+  String get batchAddLabelsHint =>
+      'Selected labels are merged into each card; existing labels are kept.';
+  @override
+  String get batchRemoveLabelsHint =>
+      'Selected labels are removed from each card; cards without them are unchanged.';
+  @override
+  String batchDueTitle(int count) => 'Set due date · $count cards';
+  @override
+  String batchProgress(int done, int total) => '$done / $total';
+  @override
+  String get batchResultTitle => 'Done';
+  @override
+  String batchSuccess(int count) => '$count succeeded';
+  @override
+  String batchSkipped(int count) => '$count skipped (no change needed)';
+  @override
+  String batchFailed(int count) => '$count failed. You can retry them.';
+  @override
+  String retryFailed(int count) => 'Retry failed only ($count)';
+  @override
+  String get batchArchiveLargeDetail =>
+      'You selected many cards. Archive them all? You can find them in the board trash.';
 
   @override
   String get settings => 'Settings';

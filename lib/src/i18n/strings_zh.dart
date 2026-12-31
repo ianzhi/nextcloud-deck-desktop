@@ -646,6 +646,54 @@ class ZhStrings extends DeckStrings {
   String get clearSelection => '取消选择';
   @override
   String get archiveSelectedDone => '已归档选中的卡片';
+  @override
+  String get selectAllBoard => '全选本板';
+  @override
+  String get batchHintClick => '点击加选';
+  @override
+  String get batchHintRange => '点击连选';
+  @override
+  String get batchHintAll => '全选';
+  @override
+  String get batchMove => '移动';
+  @override
+  String get batchAddLabels => '加标签';
+  @override
+  String get batchRemoveLabels => '移除标签';
+  @override
+  String get batchDue => '到期';
+  @override
+  String batchMoveTitle(int count) => '移动 $count 张到';
+  @override
+  String batchMoveSameHint(int count) => '其中 $count 张已在目标列，将自动跳过。';
+  @override
+  String batchLabelsTitle(int count) => '批量标签 · $count 张';
+  @override
+  String get batchTabAdd => '添加标签';
+  @override
+  String get batchTabRemove => '移除标签';
+  @override
+  String batchApply(int count) => '应用到 $count 张';
+  @override
+  String get batchAddLabelsHint => '勾选的标签会并入每张卡片，不会覆盖原有标签。';
+  @override
+  String get batchRemoveLabelsHint => '将从每张卡片摘除勾选的标签，原本没有的不受影响。';
+  @override
+  String batchDueTitle(int count) => '设置到期 · $count 张';
+  @override
+  String batchProgress(int done, int total) => '$done / $total';
+  @override
+  String get batchResultTitle => '处理完成';
+  @override
+  String batchSuccess(int count) => '成功 $count 张';
+  @override
+  String batchSkipped(int count) => '跳过 $count 张（无需变更）';
+  @override
+  String batchFailed(int count) => '$count 张未能完成，可重试。';
+  @override
+  String retryFailed(int count) => '仅重试失败项（$count）';
+  @override
+  String get batchArchiveLargeDetail => '选中数量较多，确定批量归档这些卡片吗？归档后可在看板回收站查看。';
 
   @override
   String get settings => '设置';

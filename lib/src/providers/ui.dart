@@ -30,7 +30,13 @@ final dataNoticeProvider = StateProvider<String?>((ref) => null);
 
 /// 批量操作模式：非空表示正在多选，集合里是卡片 id。
 /// 放在 provider 里而不是页面 state，切到别的标签再回来选中状态还在。
+///
+/// 注意：按产品决策，切换看板或离开看板面板时会由界面层清空（不跨板、
+/// 不跨页面保留）；同一块板内切换到期/时间线视图模式时保留。
 final selectedCardsProvider = StateProvider<Set<int>>((ref) => const {});
+
+/// Shift 连选的锚点：最近一次普通/修饰键点选的卡片 id。
+final selectionAnchorProvider = StateProvider<int?>((ref) => null);
 
 /// 请求打开搜索面板：托盘菜单没有 BuildContext，只能往这里放一个自增令牌，
 /// 界面侧监听到变化就弹面板。

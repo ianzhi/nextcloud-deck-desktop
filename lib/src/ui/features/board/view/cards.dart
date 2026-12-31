@@ -106,7 +106,6 @@ class _CardTile extends ConsumerWidget {
   }
 
   Widget _tile(BuildContext context, WidgetRef ref) {
-    final actions = ref.read(deckActionsProvider);
     // 只订阅「是否在多选」和「这张卡是否被选中」：否则勾掉一张卡，
     // 屏幕上所有卡片都会跟着重建一遍。
     final selection = ref.watch(selectedCardsProvider.select(
@@ -124,9 +123,12 @@ class _CardTile extends ConsumerWidget {
         child: InkWell(
           mouseCursor: DeckCursor.click,
           borderRadius: DeckRadius.mdAll,
-          onTap: selecting
-              ? () => toggleCardSelection(ref, card.id)
-              : () => showCardDetail(context, board: board, card: card),
+          onTap: () => handleCardTap(context, ref, board, card),
+          // 桌面右键给出上下文菜单（含「选择」）；触屏没有右键。
+          onSecondaryTapUp: isTouchPlatform(context)
+              ? null
+              : (details) => showCardContextMenu(
+                  context, ref, board, card, details.globalPosition),
           child: Container(
             // Deck 的卡片颜色：左侧一条竖色条，未设置就不画。
             decoration: BoxDecoration(
@@ -280,68 +282,10 @@ class _CardTile extends ConsumerWidget {
                     padding: EdgeInsets.zero,
                     icon: Icon(Icons.more_vert,
                         size: 14, color: DeckPalette.faint),
-                    onSelected: (value) async {
-                      switch (value) {
-                        case 'edit':
-                          await showCardDetail(context,
-                              board: board, card: card);
-                        case 'done':
-                          await actions.setCardDone(board, card, !card.isDone);
-                        case 'select':
-                          toggleCardSelection(ref, card.id);
-                        case 'archive':
-                          await actions.archiveCard(board, card);
-                        case 'delete':
-                          final ok = await confirm(
-                            context,
-                            title: context.s.deleteCardTitle(card.title),
-                            detail: context.s.deleteCardDetail,
-                            danger: true,
-                          );
-                          if (ok) await actions.deleteCard(board, card);
-                        default:
-                          if (value.startsWith('move:')) {
-                            final stackId = int.parse(value.substring(5));
-                            final target = board.stackById(stackId);
-                            if (target != null) {
-                              await actions.moveCard(board, card, target);
-                            }
-                          }
-                      }
-                    },
-                    itemBuilder: (context) => [
-                      PopupMenuItem(
-                          value: 'edit',
-                          height: 34,
-                          child: Text(context.s.editCard)),
-                      PopupMenuItem(
-                        value: 'done',
-                        height: 34,
-                        child: Text(card.isDone
-                            ? context.s.markUndone
-                            : context.s.markDone),
-                      ),
-                      PopupMenuItem(
-                          value: 'select',
-                          height: 34,
-                          child: Text(context.s.selectCards)),
-                      for (final stack in board.activeStacks)
-                        PopupMenuItem(
-                          value: 'move:${stack.id}',
-                          height: 34,
-                          enabled: stack.id != card.stackId,
-                          child: Text(context.s.moveToStack(stack.title)),
-                        ),
-                      const PopupMenuDivider(),
-                      PopupMenuItem(
-                          value: 'archive',
-                          height: 34,
-                          child: Text(context.s.archive)),
-                      PopupMenuItem(
-                          value: 'delete',
-                          height: 34,
-                          child: Text(context.s.delete)),
-                    ],
+                    onSelected: (value) => dispatchCardMenuAction(
+                        context, ref, board, card, value),
+                    itemBuilder: (context) =>
+                        cardMenuEntries(context, board, card),
                   ),
                 ],
               ),

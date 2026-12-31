@@ -13,6 +13,7 @@ import 'package:flutter_nc_deck/src/ui/design/components.dart';
 import 'package:flutter_nc_deck/src/ui/design/theme.dart';
 import 'package:flutter_nc_deck/src/state/card_filters.dart';
 import 'package:flutter_nc_deck/src/state/saved_views.dart';
+import 'package:flutter_nc_deck/src/state/batch_ops.dart';
 import 'package:flutter_nc_deck/src/ui/features/board/board_filters.dart';
 import 'package:flutter_nc_deck/src/ui/features/board/saved_views.dart';
 import 'package:flutter_nc_deck/src/ui/features/board/board_menu.dart';
@@ -37,6 +38,7 @@ import 'package:material_ui/material_ui.dart';
 part 'stacks.dart';
 part 'cards.dart';
 part 'chrome.dart';
+part 'batch.dart';
 part 'mobile_board.dart';
 
 /// 看板主体：一列列 Stack，列里是卡片。
@@ -150,9 +152,36 @@ class _BoardBody extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) =>
-      PerfBuild.measure('board.body', () => _build(context, ref));
+      PerfBuild.measure('board.body', () {
+        final child = _build(context, ref);
+        final isMac = Theme.of(context).platform == TargetPlatform.macOS;
+        // ⌘/Ctrl+A 全选当前板、Esc 退出多选。焦点在输入框时按键被输入框
+        // 自己消费（全选文本/取消编辑），不会冒泡到这里。
+        return CallbackShortcuts(
+          bindings: {
+            SingleActivator(
+              LogicalKeyboardKey.keyA,
+              meta: isMac,
+              control: !isMac,
+            ): () => selectAllBoardCards(ref, board),
+            const SingleActivator(LogicalKeyboardKey.escape): () {
+              if (ref.read(selectedCardsProvider).isNotEmpty) {
+                clearSelection(ref);
+              }
+            },
+          },
+          child: Focus(autofocus: true, child: child),
+        );
+      });
 
   Widget _build(BuildContext context, WidgetRef ref) {
+    // 选择不跨看板、也不带到其他面板：切板或离开看板即清空（同板切换
+    // 到期/时间线视图模式不清空）。
+    ref.listen(currentBoardIdProvider, (_, __) => clearSelection(ref));
+    ref.listen(panelViewProvider, (previous, next) {
+      if (next != PanelView.board) clearSelection(ref);
+    });
+
     final stacks = board.activeStacks;
     final selectedCards = ref.watch(selectedCardsProvider);
 
@@ -166,7 +195,10 @@ class _BoardBody extends ConsumerWidget {
       final mode = ref.watch(boardViewModeProvider);
       return Column(
         children: [
-          MobileTitleBar(
+          if (selectedCards.isNotEmpty)
+            SelectionTopBar(board: board, compact: true)
+          else
+            MobileTitleBar(
             title: board.title,
             accent: board.uiColor,
             leading: TitleBarAction(
@@ -203,14 +235,17 @@ class _BoardBody extends ConsumerWidget {
                 ),
             },
           ),
-          if (selectedCards.isNotEmpty) _SelectionBar(board: board),
+          if (selectedCards.isNotEmpty) SelectionActionBar(board: board),
         ],
       );
     }
 
     return Column(
       children: [
-        DeckPageHeader(
+        if (selectedCards.isNotEmpty)
+          SelectionTopBar(board: board, compact: false)
+        else
+          DeckPageHeader(
           // 窄屏还是得先给一个抽屉入口，宽屏上这一整块就只有看板色点。
           leading: Row(
             mainAxisSize: MainAxisSize.min,
@@ -291,7 +326,7 @@ class _BoardBody extends ConsumerWidget {
                 : _StackRail(board: board),
           },
         ),
-        if (selectedCards.isNotEmpty) _SelectionBar(board: board),
+        if (selectedCards.isNotEmpty) SelectionActionBar(board: board),
       ],
     );
   }
