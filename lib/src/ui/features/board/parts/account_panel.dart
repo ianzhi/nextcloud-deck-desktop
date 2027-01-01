@@ -214,7 +214,9 @@ class _AccountMenuButton extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final pending = ref.watch(syncControllerProvider.select((s) => s.pending));
+    // 这里不 watch 同步队列：侧栏常驻，不能为一行副标题在构建期把同步控制器
+    // 和账号库拉起来（启动优先画界面）。待发数在点开菜单时读一次，账号管理页
+    // 才有实时计数。
     Future<void> open(Offset position) => _openMenu(context, ref, position);
 
     if (compact) {
@@ -268,12 +270,12 @@ class _AccountMenuButton extends ConsumerWidget {
                       ),
                     ),
                     Text(
-                      _subtitle(context, pending),
+                      _subtitle(context),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: DeckType.micro,
-                        color: account?.isOfflineCopy == true && pending > 0
+                        color: account?.isOfflineCopy == true
                             ? DeckPalette.warn
                             : DeckPalette.faint,
                       ),
@@ -289,15 +291,11 @@ class _AccountMenuButton extends ConsumerWidget {
     );
   }
 
-  String _subtitle(BuildContext context, int pending) {
+  String _subtitle(BuildContext context) {
     final a = account;
     if (a == null) return context.s.tapToConnect;
     if (a.isLocal) return context.s.localBadge;
-    if (a.isOfflineCopy) {
-      return pending > 0
-          ? context.s.accountPendingChanges(pending)
-          : context.s.accountReconnectTag;
-    }
+    if (a.isOfflineCopy) return context.s.accountReconnectTag;
     return '@ ${a.host}';
   }
 }

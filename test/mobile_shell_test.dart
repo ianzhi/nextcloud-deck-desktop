@@ -67,7 +67,8 @@ void main() {
     // 这里用 bySubtype 匹配整族。
     expect(find.bySubtype<PopupMenuItem<String>>(), findsWidgets);
     expect(find.text('添加账号'), findsOneWidget);
-    expect(find.text('删除当前账号'), findsOneWidget);
+    // 删除已改名为「移除账号及数据…」，与「退出但保留本机数据」分开。
+    expect(find.textContaining('移除账号及数据'), findsOneWidget);
     // 弹菜单不等于进设置页。
     expect(c.read(panelViewProvider), PanelView.board);
 

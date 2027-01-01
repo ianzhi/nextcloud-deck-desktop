@@ -176,7 +176,9 @@ void main() {
     await tester.pumpAndSettle();
 
     final name = tester.getRect(find.text('bob'));
-    final host = tester.getRect(find.text('@ a.example.com'));
+    // 测试账号未存应用密码，按「退出保留」态在名称下显示「待重连」副标题；
+    // 这里仍用名称下第二行来定位账号区底边，验证齿轮与它在同一行。
+    final host = tester.getRect(find.text('待重连'));
     final gear = tester.getRect(find.byIcon(Icons.settings_outlined));
 
     // 同一行：齿轮的竖直线落在账号那一段（名字 + 主机名）的高度范围内，
