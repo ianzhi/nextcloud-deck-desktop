@@ -153,4 +153,20 @@ void main() {
     expect(queue.single.path, '/boards/7/stacks/12/cards/99/reorder');
     expect(queue.single.body, {'order': 0, 'stackId': 12});
   });
+
+  test('连续新建使用按库持久化的单调负数 id，不依赖时间戳', () async {
+    final actions = container.read(deckActionsProvider);
+    final stack = board.stacks.first;
+
+    await actions.createCard(stack, '第一张');
+    await actions.createCard(stack, '第二张');
+
+    final cached = (await store.readBoard(7))!.board;
+    final ids = cached.stacks.first.cards.map((c) => c.id).toList();
+    // 同一微秒连建也不能撞 id：序列从 -1 起逐条递减。
+    expect(ids, [-1, -2]);
+
+    final queue = await store.readQueue();
+    expect(queue.map((op) => op.localId), [-1, -2]);
+  });
 }

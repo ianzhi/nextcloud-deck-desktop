@@ -8,7 +8,7 @@ mixin CardActions on ActionsBase {
     final board = await _board(stack.boardId);
     if (board == null) return false;
     final order = stack.nextCardOrder;
-    final localId = -DateTime.now().microsecondsSinceEpoch;
+    final localId = await _newLocalId();
     final card = DeckCard(
       id: localId,
       stackId: stack.id,

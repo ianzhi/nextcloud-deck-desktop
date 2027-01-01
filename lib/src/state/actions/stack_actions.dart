@@ -7,7 +7,7 @@ mixin StackActions on ActionsBase {
   Future<bool> createStack(DeckBoard board, String title) async {
     // order 0 起，新列排在最后。
     final order = board.stacks.length;
-    final localId = -DateTime.now().microsecondsSinceEpoch;
+    final localId = await _newLocalId();
     final stack =
         DeckStack(id: localId, title: title, boardId: board.id, order: order);
     return _apply(

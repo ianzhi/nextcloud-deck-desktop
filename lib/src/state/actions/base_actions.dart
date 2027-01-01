@@ -12,6 +12,17 @@ mixin ActionsBase {
   /// 当前账号是否为纯本地空间：所有写操作只落本机缓存库，不排队、不联网。
   bool get _isLocal => _ref.read(activeAccountProvider)?.isLocal ?? false;
 
+  /// 新本地对象（卡片/列/评论）的负数 id。
+  ///
+  /// 走 [LocalStore.nextLocalId] 按库持久化的单调序列，不再用微秒时间戳：
+  /// 连续新建时不会因同一微秒撞 id，重启后序列也继续递增。存储不可用时
+  /// 退回时间戳负数兜底（正常创建流程会在 [_apply] 被拦下，这里只保证有值）。
+  Future<int> _newLocalId() async {
+    final store = _store;
+    if (store == null) return -DateTime.now().microsecondsSinceEpoch;
+    return store.nextLocalId();
+  }
+
   void _banner(String message) =>
       _ref.read(panelErrorProvider.notifier).state = message;
 

@@ -16,7 +16,7 @@ mixin CommentActions on ActionsBase {
       return false;
     }
     final account = _ref.read(activeAccountProvider);
-    final localId = -DateTime.now().microsecondsSinceEpoch;
+    final localId = await _newLocalId();
     final local = DeckComment(
       id: localId,
       cardId: cardId,
