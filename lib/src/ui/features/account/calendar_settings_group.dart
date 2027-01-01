@@ -28,7 +28,13 @@ class _CalendarSettingsGroupState extends ConsumerState<CalendarSettingsGroup> {
 
   /// 「写入哪个日历」这一行要显示日历名字，名字得问系统。问不到就显示默认名。
   String? _targetName;
-  String? _resolvedFor;
+
+  /// 已完成一次解析的日历 key（`''` 表示默认日历）。成功或失败都只解析一次，
+  /// 避免 build 反复打系统日历通道；切换开关 / 改选日历后主动置空再试。
+  String? _resolvedKey;
+
+  /// 正在解析的 key，合并同一帧内的重复触发。
+  String? _loadingKey;
 
   Future<void> _toggle(bool enabled) async {
     setState(() => _busy = true);
@@ -42,29 +48,42 @@ class _CalendarSettingsGroupState extends ConsumerState<CalendarSettingsGroup> {
     if (!mounted) return;
     setState(() {
       _busy = false;
-      _targetName = null;
-      _resolvedFor = null;
+      // 重新开启可能是刚授予权限，清掉已解析结果，让名字再查一次。
+      if (enabled) _resolvedKey = null;
+      if (!enabled) _targetName = null;
     });
     if (!ok && enabled) {
       context.toastError(context.s.calendarDenied);
     }
   }
 
-  Future<void> _resolveName(String? calendarId) async {
-    if (_resolvedFor == (calendarId ?? '') && _targetName != null) return;
-    _resolvedFor = calendarId ?? '';
-    final calendars = await const SystemCalendar().listCalendars();
-    if (!mounted) return;
+  Future<void> _resolveName(String key) async {
+    if (!mounted || _loadingKey == key || _resolvedKey == key) return;
+    _loadingKey = key;
     String? name;
-    if (calendarId == null) {
-      name = (await const SystemCalendar().ensureCalendar())?.title;
-    } else {
-      for (final c in calendars) {
-        if (c.id == calendarId) name = c.title;
+    try {
+      final calendars = await const SystemCalendar().listCalendars();
+      if (key.isEmpty) {
+        name = (await const SystemCalendar().ensureCalendar())?.title;
+      } else {
+        for (final c in calendars) {
+          if (c.id == key) {
+            name = c.title;
+            break;
+          }
+        }
       }
+    } catch (_) {
+      // 权限被拒或通道异常时 name 留空；仍把该 key 标记为已尝试，
+      // 避免每次 build 都重打平台通道。切换开关 / 改选日历会重新解析。
+      name = null;
     }
     if (!mounted) return;
-    setState(() => _targetName = name);
+    setState(() {
+      _targetName = name;
+      _resolvedKey = key;
+      _loadingKey = null;
+    });
   }
 
   Future<void> _pickCalendar(String? current) async {
@@ -88,10 +107,8 @@ class _CalendarSettingsGroupState extends ConsumerState<CalendarSettingsGroup> {
     if (picked == null || picked == current) return;
     await ref.read(accountActionsProvider).setCalendarTarget(picked);
     if (!mounted) return;
-    setState(() {
-      _targetName = null;
-      _resolvedFor = null;
-    });
+    // calendarId 已变，key 变化本身会触发解析；这里清掉旧名字避免显示上一个日历。
+    setState(() => _targetName = null);
   }
 
   @override
@@ -104,7 +121,14 @@ class _CalendarSettingsGroupState extends ConsumerState<CalendarSettingsGroup> {
     final settings = ref.watch(settingsProvider).valueOrNull;
     final enabled = settings?.calendarSync ?? false;
     final calendarId = settings?.calendarId;
-    if (enabled) _resolveName(calendarId);
+    // 名字解析是平台异步调用，不能直接在 build 里发起；放到帧后，且每个
+    // 日历 key 只尝试一次（在途 / 已完成都不重复），失败也不随 rebuild 重试。
+    if (enabled && SystemCalendar.supported) {
+      final key = calendarId ?? '';
+      if (_resolvedKey != key && _loadingKey != key) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _resolveName(key));
+      }
+    }
 
     if (!SystemCalendar.supported) {
       return DeckGroup(
