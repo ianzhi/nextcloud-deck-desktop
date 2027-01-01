@@ -81,10 +81,18 @@ class _MeAccountsPageState extends ConsumerState<MeAccountsPage> {
     await ref.read(accountActionsProvider).removeAccount(account.id);
   }
 
+  /// 退出但保留本机数据（确认与执行复用账号菜单的同一份 helper）。
+  Future<void> _detach(DeckAccount account) =>
+      detachAccountWithConfirm(context, ref, account);
+
   @override
   Widget build(BuildContext context) {
     final settings = ref.watch(settingsProvider).valueOrNull;
     final accounts = settings?.accounts ?? const <DeckAccount>[];
+    final activeId = settings?.active?.id;
+    // 待发数只对当前账号走实时同步状态；其余账号不为此逐个打开数据库，
+    // 它们的「待重连」副标题只提示保留在本机，切过去后自然显示准确计数。
+    final activePending = ref.watch(syncControllerProvider).pending;
 
     return _MePage(
       title: context.s.accounts,
@@ -92,10 +100,14 @@ class _MeAccountsPageState extends ConsumerState<MeAccountsPage> {
         for (final account in accounts) ...[
           AccountRow(
             account: account,
-            active: account.id == settings?.active?.id,
+            active: account.id == activeId,
+            pendingCount: account.id == activeId ? activePending : null,
             onSwitch: () =>
                 ref.read(accountActionsProvider).switchAccount(account.id),
             onRemove: () => _remove(account),
+            onDetach: () => _detach(account),
+            onRelogin: () => showReloginDialog(context, account),
+            onSync: () => ref.read(syncControllerProvider.notifier).syncNow(),
           ),
           const SizedBox(height: 8),
         ],

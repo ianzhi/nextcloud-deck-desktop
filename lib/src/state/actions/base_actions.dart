@@ -74,10 +74,13 @@ mixin ActionsBase {
     final sync = _ref.read(syncControllerProvider.notifier);
     await sync.setPending(pending);
 
-    if (!_ref.read(syncControllerProvider).offline) {
+    // 退出保留（密码已清、client 为 null）时 flush 会安全空转且不会把状态
+    // 标成 offline；这里把「没有可用连接」一并视为离线，给用户已存本机的反馈。
+    final hasClient = _ref.read(deckClientProvider) != null;
+    if (hasClient && !_ref.read(syncControllerProvider).offline) {
       await sync.flush();
     }
-    if (_ref.read(syncControllerProvider).offline) {
+    if (!hasClient || _ref.read(syncControllerProvider).offline) {
       _banner(DeckStrings.current.errorSavedLocally);
     }
     return true;
@@ -116,7 +119,6 @@ mixin ActionsBase {
       return false;
     }
   }
-
 
   /// Deck 的卡片 PUT 不认 `labels` 字段，标签只能走 assignLabel / removeLabel。
   Future<void> _syncLabels(
@@ -157,7 +159,6 @@ mixin ActionsBase {
 
   /// 卡片更新接口要求带 owner；老的本地缓存里可能没有，用当前账号兜底。
   String get _ownerFallback => _ref.read(activeAccountProvider)?.username ?? '';
-
 
   /// 对象还没同步过：只改本地 + 改排队中的 POST，不新增请求。
   Future<bool> _rewriteQueued({

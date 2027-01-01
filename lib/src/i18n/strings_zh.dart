@@ -1014,6 +1014,34 @@ class ZhStrings extends DeckStrings {
   String removeAccountTitle(String label) => '移除账号 $label？';
   @override
   String get removeAccountDetail => '只是从这个客户端移除，Nextcloud 上的数据不受影响；需要时会重新登录。';
+
+  @override
+  String get accountLocalTag => '本机';
+  @override
+  String get accountReconnectTag => '待重连';
+  @override
+  String accountPendingChanges(int count) => '$count 项改动等待同步';
+  @override
+  String get accountKeptOfflineHint => '数据保留在本机，重新登录后继续同步';
+  @override
+  String get logoutKeepData => '退出并保留在本机…';
+  @override
+  String get logoutKeepTitle => '退出并保留本机数据？';
+  @override
+  String get logoutKeepDetail =>
+      '将清除这台设备上保存的登录密码并断开连接。看板、卡片、标签、设置以及尚未发送的改动都会保留在本机；重新登录同一账号后自动续传。';
+  @override
+  String logoutKeepPending(int count) =>
+      '当前有 $count 项改动等待同步，它们会留在发送队列中，退出期间的新修改也会继续排队。';
+  @override
+  String get logoutKeepConfirm => '退出并保留';
+  @override
+  String get removeAccountAndData => '移除账号及数据…';
+  @override
+  String get deleteLocalSpaceMenu => '删除本机空间…';
+  @override
+  String get logoutKeptToast => '已退出，数据保留在本机';
+
   @override
   String get keychainUnavailable => '钥匙串不可用';
   @override

@@ -598,6 +598,38 @@ abstract class DeckStrings {
   String get contentWidthFull;
   String removeAccountTitle(String label);
   String get removeAccountDetail;
+
+  // --- 统一账号列表：类型标签、退出保留 ---
+  /// 名称后的短标签：纯本机空间。
+  String get accountLocalTag;
+
+  /// 名称后的短标签：已退出登录但数据与队列保留在本机，等待重新连接。
+  String get accountReconnectTag;
+
+  /// 待重连账号副标题里的待发计数。
+  String accountPendingChanges(int count);
+
+  /// 待重连账号没有待发队列时的副标题。
+  String get accountKeptOfflineHint;
+
+  /// 账号行菜单：退出登录但保留本机数据。
+  String get logoutKeepData;
+
+  String get logoutKeepTitle;
+  String get logoutKeepDetail;
+
+  /// 退出确认弹窗里的待发队列提示（带数量）。
+  String logoutKeepPending(int count);
+
+  String get logoutKeepConfirm;
+
+  /// 账号行菜单：删除账号/本机空间及其本地数据（红色危险项）。
+  String get removeAccountAndData;
+  String get deleteLocalSpaceMenu;
+
+  /// 退出保留成功后的轻提示。
+  String get logoutKeptToast;
+
   String get keychainUnavailable;
   String get manuallyInstallHint;
   String get updateSection;

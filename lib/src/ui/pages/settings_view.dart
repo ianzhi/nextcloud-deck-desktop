@@ -29,7 +29,6 @@ import 'package:flutter_nc_deck/src/ui/pages/feedback_page.dart';
 import 'package:flutter_nc_deck/src/ui/pages/notifications_settings_page.dart';
 import 'package:flutter_nc_deck/src/ui/util/responsive.dart';
 import 'package:flutter_nc_deck/src/ui/widgets/avatar.dart';
-import 'package:flutter_nc_deck/src/ui/widgets/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -250,8 +249,51 @@ class SettingsView extends ConsumerWidget {
   }
 }
 
-/// 账号列表里的一行：头像、显示名、用户@服务器、当前标记 / 切换、删除。
+/// 名称后的小标签色调：本机=中性灰，待重连=琥珀。
+enum _AccountTagTone { neutral, warning }
+
+class _AccountMiniTag extends StatelessWidget {
+  const _AccountMiniTag({required this.text, required this.tone});
+
+  final String text;
+  final _AccountTagTone tone;
+
+  @override
+  Widget build(BuildContext context) {
+    final warning = tone == _AccountTagTone.warning;
+    final color = warning ? DeckPalette.warn : DeckPalette.sub;
+    return Container(
+      height: 19,
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: warning
+            ? DeckPalette.warn.withValues(alpha: 0.13)
+            : Colors.white.withValues(alpha: 0.07),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: warning
+              ? DeckPalette.warn.withValues(alpha: 0.28)
+              : DeckPalette.border,
+        ),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 10,
+          height: 1,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 0.2,
+          color: color,
+        ),
+      ),
+    );
+  }
+}
+
+/// 账号列表里的一行：头像、名称 + 类型标签、副标题、切换/重登与 ⋯ 菜单。
 ///
+/// 服务器账号与本机空间混排，不再分组；类型只靠名称后的小标签和副标题区分。
 /// 外层已经是分组卡片，这里不再自己画一层 surface——两层描边叠起来像贴错图。
 class AccountRow extends StatelessWidget {
   const AccountRow({
@@ -260,6 +302,10 @@ class AccountRow extends StatelessWidget {
     required this.active,
     required this.onSwitch,
     required this.onRemove,
+    this.onDetach,
+    this.onRelogin,
+    this.onSync,
+    this.pendingCount,
   });
 
   final DeckAccount account;
@@ -267,59 +313,348 @@ class AccountRow extends StatelessWidget {
   final VoidCallback onSwitch;
   final VoidCallback onRemove;
 
+  /// 在线服务器账号「退出并保留本机数据」。
+  final VoidCallback? onDetach;
+
+  /// 退出保留账号的「重新登录」。
+  final VoidCallback? onRelogin;
+
+  /// 当前账号的「立即同步」。
+  final VoidCallback? onSync;
+
+  /// 该账号待发送队列条数；仅当前账号由同步状态实时给出，其余为 null。
+  final int? pendingCount;
+
   @override
   Widget build(BuildContext context) {
-    return Container(
-      color: active
-          ? DeckPalette.accent.withValues(alpha: 0.07)
-          : Colors.transparent,
-      padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
+    final s = context.s;
+    final local = account.isLocal;
+    final detached = account.isOfflineCopy;
+
+    final String subtitle;
+    final Color subtitleColor;
+    if (local) {
+      subtitle = s.localBadge;
+      subtitleColor = DeckPalette.faint;
+    } else if (detached) {
+      final pending = pendingCount ?? 0;
+      subtitle = pending > 0
+          ? s.accountPendingChanges(pending)
+          : s.accountKeptOfflineHint;
+      subtitleColor = pending > 0 ? DeckPalette.warn : DeckPalette.faint;
+    } else {
+      subtitle = '${account.username} @ ${account.host}';
+      subtitleColor = DeckPalette.faint;
+    }
+
+    final compact = isCompactWidth(context);
+    final actions = _buildActions(context);
+
+    final row = Padding(
+      padding: const EdgeInsets.fromLTRB(14, 8, 6, 8),
       child: Row(
         children: [
-          AccountOrSpaceAvatar(account: account, size: 28),
+          AccountOrSpaceAvatar(account: account, size: 32),
           const SizedBox(width: DeckSpace.md),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  account.label,
-                  style: TextStyle(
-                    fontSize: DeckType.label,
-                    fontWeight: FontWeight.w500,
-                    color: DeckPalette.text,
-                  ),
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        account.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: DeckType.label,
+                          fontWeight: FontWeight.w600,
+                          color: DeckPalette.text,
+                        ),
+                      ),
+                    ),
+                    if (local) ...[
+                      const SizedBox(width: 8),
+                      _AccountMiniTag(
+                        text: s.accountLocalTag,
+                        tone: _AccountTagTone.neutral,
+                      ),
+                    ] else if (detached) ...[
+                      const SizedBox(width: 8),
+                      _AccountMiniTag(
+                        text: s.accountReconnectTag,
+                        tone: _AccountTagTone.warning,
+                      ),
+                    ],
+                  ],
                 ),
+                const SizedBox(height: 2),
                 Text(
-                  account.isLocal
-                      ? context.s.localBadge
-                      : '${account.username} @ ${account.host}',
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: DeckType.caption,
-                    color: DeckPalette.faint,
+                    color: subtitleColor,
                   ),
                 ),
               ],
             ),
           ),
           const SizedBox(width: DeckSpace.sm),
-          if (active)
-            DeckTag(label: context.s.currentTag)
-          else
-            DeckButton(
-              label: context.s.switchAccount,
-              kind: DeckButtonKind.ghost,
-              dense: true,
-              onTap: onSwitch,
+          if (compact) ...[
+            // 窄屏（设计帧 5）：列表行保持干净，当前态给一枚标签，
+            // 其余操作收进底部操作表；整行点击即切换，长按也能呼出。
+            if (active && !detached) DeckTag(label: s.currentTag),
+            _ManageButton(
+              onTap: () => _showAccountSheet(context, actions),
             ),
-          IconBtn(
-            icon: Icons.delete_outline,
-            tooltip: context.s.removeAccount,
-            onTap: onRemove,
-          ),
+          ] else ...[
+            // 宽屏（设计帧 1）：行尾直接给最高频的切换 / 重登按钮 + ⋯ 菜单。
+            if (detached)
+              DeckButton(
+                label: s.syncReauth,
+                kind: DeckButtonKind.primary,
+                dense: true,
+                onTap: onRelogin,
+              )
+            else if (active)
+              DeckTag(label: s.currentTag)
+            else
+              DeckButton(
+                label: s.switchAccount,
+                kind: DeckButtonKind.ghost,
+                dense: true,
+                onTap: onSwitch,
+              ),
+            _AccountMenu(actions: actions),
+          ],
         ],
       ),
+    );
+
+    final color = active
+        ? DeckPalette.accent.withValues(alpha: 0.07)
+        : Colors.transparent;
+
+    if (!compact) {
+      return ColoredBox(color: color, child: row);
+    }
+
+    return Material(
+      color: color,
+      child: InkWell(
+        // 点整行切换到该账号；已是当前账号时不重复触发。
+        onTap: active ? null : onSwitch,
+        onLongPress: () => _showAccountSheet(context, actions),
+        child: row,
+      ),
+    );
+  }
+
+  /// 行菜单 / 手机操作表共用的动作集合，按账号状态取舍。
+  List<_AccountAction> _buildActions(BuildContext context) {
+    final s = context.s;
+    final detached = account.isOfflineCopy;
+    final server = !account.isLocal;
+    return [
+      if (server && !detached && active && onSync != null)
+        _AccountAction(Icons.sync, s.syncNow, onSync!),
+      if (detached && onRelogin != null)
+        _AccountAction(Icons.lock_outline, s.syncReauth, onRelogin!),
+      if (server && !detached && onDetach != null)
+        _AccountAction(Icons.logout, s.logoutKeepData, onDetach!),
+      _AccountAction(
+        Icons.delete_outline,
+        account.isLocal ? s.deleteLocalSpaceMenu : s.removeAccountAndData,
+        onRemove,
+        danger: true,
+      ),
+    ];
+  }
+
+  /// 窄屏底部操作表（设计帧 5）：触控行高 ≥52，危险操作红色，取消独立成块。
+  Future<void> _showAccountSheet(
+    BuildContext context,
+    List<_AccountAction> actions,
+  ) {
+    return showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      barrierColor: Colors.black.withValues(alpha: 0.55),
+      builder: (sheetContext) {
+        final bottomInset = MediaQuery.viewPaddingOf(sheetContext).bottom;
+        return Container(
+          margin: const EdgeInsets.all(8),
+          padding: EdgeInsets.fromLTRB(12, 8, 12, 10 + bottomInset * 0.4),
+          decoration: BoxDecoration(
+            color: DeckPalette.surfaceHi,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: DeckPalette.border),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 38,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: 10),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(3),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Text(
+                  account.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: DeckType.caption,
+                    color: DeckPalette.faint,
+                  ),
+                ),
+              ),
+              for (var i = 0; i < actions.length; i++) ...[
+                if (actions[i].danger && i > 0)
+                  Divider(height: 14, color: DeckPalette.border),
+                _SheetTile(
+                  action: actions[i],
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    // 先关表再执行：退出 / 删除会再弹居中确认框，避免层级叠加。
+                    actions[i].run();
+                  },
+                ),
+              ],
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: DeckButton(
+                  label: context.s.cancel,
+                  kind: DeckButtonKind.ghost,
+                  dense: false,
+                  onTap: () => Navigator.of(sheetContext).pop(),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// 账号行的一个可执行动作（桌面菜单与手机操作表共用）。
+class _AccountAction {
+  const _AccountAction(this.icon, this.label, this.run, {this.danger = false});
+
+  final IconData icon;
+  final String label;
+  final VoidCallback run;
+  final bool danger;
+}
+
+/// 窄屏行尾的「管理」按钮：打开底部操作表。
+class _ManageButton extends StatelessWidget {
+  const _ManageButton({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      tooltip: MaterialLocalizations.of(context).moreButtonTooltip,
+      onPressed: onTap,
+      icon: Icon(Icons.more_horiz, size: 20, color: DeckPalette.sub),
+      visualDensity: VisualDensity.compact,
+      constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+      padding: EdgeInsets.zero,
+    );
+  }
+}
+
+/// 底部操作表里的一行：图标 + 文案，最小高度 52。
+class _SheetTile extends StatelessWidget {
+  const _SheetTile({required this.action, required this.onTap});
+
+  final _AccountAction action;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = action.danger ? DeckPalette.danger : DeckPalette.text;
+    return InkWell(
+      borderRadius: DeckRadius.mdAll,
+      onTap: onTap,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 52),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        alignment: Alignment.centerLeft,
+        child: Row(
+          children: [
+            Icon(action.icon, size: 19, color: color),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Text(
+                action.label,
+                style: TextStyle(fontSize: DeckType.label, color: color),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 宽屏账号行尾的 ⋯ 菜单：动作与窄屏底部操作表共用 [_AccountAction]。
+class _AccountMenu extends StatelessWidget {
+  const _AccountMenu({required this.actions});
+
+  final List<_AccountAction> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    // 删除是红色危险项：在它前面放一条分隔线，和退出保留等常规动作隔开。
+    final dangerIndex = actions.indexWhere((a) => a.danger);
+    final entries = <PopupMenuEntry<int>>[];
+    for (var i = 0; i < actions.length; i++) {
+      if (i == dangerIndex && i > 0) {
+        entries.add(const PopupMenuDivider());
+      }
+      final action = actions[i];
+      final color = action.danger ? DeckPalette.danger : DeckPalette.text;
+      entries.add(PopupMenuItem<int>(
+        value: i,
+        height: 38,
+        child: Row(
+          children: [
+            Icon(action.icon, size: 16, color: color),
+            const SizedBox(width: 10),
+            Text(
+              action.label,
+              style: TextStyle(fontSize: DeckType.body, color: color),
+            ),
+          ],
+        ),
+      ));
+    }
+
+    return PopupMenuButton<int>(
+      tooltip: '',
+      color: DeckPalette.surfaceHi,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(DeckRadius.md),
+        side: BorderSide(color: DeckPalette.border),
+      ),
+      icon: Icon(Icons.more_horiz, size: 18, color: DeckPalette.faint),
+      onSelected: (index) => actions[index].run(),
+      itemBuilder: (_) => entries,
     );
   }
 }

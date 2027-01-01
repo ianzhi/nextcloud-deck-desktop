@@ -100,9 +100,13 @@ class _AccountMenuButton extends ConsumerWidget {
     final local = overlay?.globalToLocal(globalPosition) ?? globalPosition;
 
     final s = context.s;
-    final servers = accounts.where((a) => !a.isLocal).toList();
-    final locals = accounts.where((a) => a.isLocal).toList();
-    final grouped = servers.isNotEmpty && locals.isNotEmpty;
+    // 局部不可变变量才能对可空账号做类型提升（字段不会自动提升）。
+    final current = account;
+    // 统一列表：服务器账号、退出保留副本与本机空间按既有顺序平铺，
+    // 类型只靠行内小标签/副标题区分，不再使用分组标题。
+    final activePending = current != null && current.id == activeId
+        ? ref.read(syncControllerProvider).pending
+        : null;
 
     final picked = await showMenu<String>(
       context: context,
@@ -115,13 +119,12 @@ class _AccountMenuButton extends ConsumerWidget {
         size.height - local.dy,
       ),
       items: [
-        if (grouped) _MenuHeader(text: s.serverAccountsGroup),
-        for (final a in servers) _AccountMenuItem(account: a, activeId: activeId),
-        if (grouped) ...[
-          const PopupMenuDivider(),
-          _MenuHeader(text: s.localSpacesGroup),
-        ],
-        for (final a in locals) _AccountMenuItem(account: a, activeId: activeId),
+        for (final a in accounts)
+          _AccountMenuItem(
+            account: a,
+            activeId: activeId,
+            pending: a.id == activeId ? activePending : null,
+          ),
         const PopupMenuDivider(),
         _ActionMenuItem(
           value: 'add',
@@ -133,13 +136,29 @@ class _AccountMenuButton extends ConsumerWidget {
           icon: Icons.smartphone_outlined,
           label: s.createLocalSpace,
         ),
-        if (account != null)
+        if (current != null) ...[
+          const PopupMenuDivider(),
+          if (current.isOfflineCopy)
+            _ActionMenuItem(
+              value: 'relogin',
+              icon: Icons.lock_outline,
+              label: s.syncReauth,
+            )
+          else if (!current.isLocal && current.hasCredentials)
+            _ActionMenuItem(
+              value: 'detach',
+              icon: Icons.logout,
+              label: s.logoutKeepData,
+            ),
           _ActionMenuItem(
             value: 'remove',
             icon: Icons.delete_outline,
-            label: s.deleteActiveAccount,
+            label: current.isLocal
+                ? s.deleteLocalSpaceMenu
+                : s.removeAccountAndData,
             danger: true,
           ),
+        ],
       ],
     );
     if (picked == null || !context.mounted) return;
@@ -167,26 +186,35 @@ class _AccountMenuButton extends ConsumerWidget {
       await showCreateLocalSpaceDialog(context);
       return;
     }
-    if (picked == 'remove' && account != null) {
-      final isLocal = account!.isLocal;
+    if (picked == 'relogin' && current != null) {
+      await showReloginDialog(context, current);
+      return;
+    }
+    if (picked == 'detach' && current != null) {
+      await detachAccountWithConfirm(context, ref, current);
+      return;
+    }
+    if (picked == 'remove' && current != null) {
+      final isLocal = current.isLocal;
       final ok = await confirm(
         context,
         title: isLocal
-            ? context.s.localSpaceDeleteTitle(account!.label)
-            : context.s.removeAccountTitle(account!.label),
+            ? context.s.localSpaceDeleteTitle(current.label)
+            : context.s.removeAccountTitle(current.label),
         detail: isLocal
             ? context.s.localSpaceDeleteDetail
             : context.s.removeAccountDetail,
         danger: true,
       );
       if (ok) {
-        await ref.read(accountActionsProvider).removeAccount(account!.id);
+        await ref.read(accountActionsProvider).removeAccount(current.id);
       }
     }
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final pending = ref.watch(syncControllerProvider.select((s) => s.pending));
     Future<void> open(Offset position) => _openMenu(context, ref, position);
 
     if (compact) {
@@ -240,16 +268,14 @@ class _AccountMenuButton extends ConsumerWidget {
                       ),
                     ),
                     Text(
-                      account == null
-                          ? context.s.tapToConnect
-                          : (account!.isLocal
-                              ? context.s.localBadge
-                              : '@ ${account!.host}'),
+                      _subtitle(context, pending),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: DeckType.micro,
-                        color: DeckPalette.faint,
+                        color: account?.isOfflineCopy == true && pending > 0
+                            ? DeckPalette.warn
+                            : DeckPalette.faint,
                       ),
                     ),
                   ],
@@ -262,27 +288,21 @@ class _AccountMenuButton extends ConsumerWidget {
       ),
     );
   }
+
+  String _subtitle(BuildContext context, int pending) {
+    final a = account;
+    if (a == null) return context.s.tapToConnect;
+    if (a.isLocal) return context.s.localBadge;
+    if (a.isOfflineCopy) {
+      return pending > 0
+          ? context.s.accountPendingChanges(pending)
+          : context.s.accountReconnectTag;
+    }
+    return '@ ${a.host}';
+  }
 }
 
-/// 菜单里不可点的分组标题（「服务器账号」「本机空间」）。
-class _MenuHeader extends PopupMenuItem<String> {
-  _MenuHeader({required String text})
-      : super(
-          enabled: false,
-          height: 30,
-          child: Text(
-            text,
-            style: TextStyle(
-              fontSize: DeckType.micro,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 0.3,
-              color: DeckPalette.faint,
-            ),
-          ),
-        );
-}
-
-/// 菜单底部的操作行（添加账号 / 新建空间 / 删除）。
+/// 菜单底部的操作行（添加账号 / 新建空间 / 退出 / 删除）。
 class _ActionMenuItem extends PopupMenuItem<String> {
   _ActionMenuItem({
     required String value,
@@ -310,47 +330,78 @@ class _ActionMenuItem extends PopupMenuItem<String> {
         );
 }
 
-/// 账号切换菜单里的一行：头像 + 名称 + 服务器地址/本机说明 + 选中勾。
+/// 账号切换菜单里的一行：头像 + 名称（含类型标签）+ 副标题 + 选中勾。
 class _AccountMenuItem extends PopupMenuItem<String> {
-  _AccountMenuItem({required DeckAccount account, required String? activeId})
-      : super(
+  _AccountMenuItem({
+    required DeckAccount account,
+    required String? activeId,
+    this.pending,
+  }) : super(
           value: 'account:${account.id}',
-          height: 40,
+          height: 44,
           child: Builder(
             builder: (context) {
               final active = account.id == activeId;
-              final subtitle = account.isLocal
-                  ? context.s.localBadge
-                  : '@ ${account.host}';
+              final detached = account.isOfflineCopy;
+              final String subtitle;
+              final Color subtitleColor;
+              if (account.isLocal) {
+                subtitle = context.s.localBadge;
+                subtitleColor = DeckPalette.faint;
+              } else if (detached) {
+                final n = pending ?? 0;
+                subtitle = n > 0
+                    ? context.s.accountPendingChanges(n)
+                    : context.s.accountReconnectTag;
+                subtitleColor = n > 0 ? DeckPalette.warn : DeckPalette.faint;
+              } else {
+                subtitle = '@ ${account.host}';
+                subtitleColor = DeckPalette.faint;
+              }
               return Row(
                 children: [
-                  AccountOrSpaceAvatar(account: account, size: 20),
-                  const SizedBox(width: 8),
+                  AccountOrSpaceAvatar(account: account, size: 22),
+                  const SizedBox(width: 9),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(
-                          account.label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: DeckType.body,
-                            fontWeight:
-                                active ? FontWeight.w600 : FontWeight.w400,
-                            color: active
-                                ? DeckPalette.accent
-                                : DeckPalette.text,
-                          ),
+                        Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                account.label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: DeckType.body,
+                                  fontWeight: active
+                                      ? FontWeight.w600
+                                      : FontWeight.w400,
+                                  color: active
+                                      ? DeckPalette.accent
+                                      : DeckPalette.text,
+                                ),
+                              ),
+                            ),
+                            if (account.isLocal || detached) ...[
+                              const SizedBox(width: 6),
+                              _MenuTag(
+                                text: account.isLocal
+                                    ? context.s.accountLocalTag
+                                    : context.s.accountReconnectTag,
+                                warning: detached,
+                              ),
+                            ],
+                          ],
                         ),
                         Text(
                           subtitle,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                              fontSize: DeckType.micro,
-                              color: DeckPalette.faint),
+                              fontSize: DeckType.micro, color: subtitleColor),
                         ),
                       ],
                     ),
@@ -362,4 +413,45 @@ class _AccountMenuItem extends PopupMenuItem<String> {
             },
           ),
         );
+
+  /// 当前账号的待发数；非当前账号为 null（不逐个查库）。
+  final int? pending;
+}
+
+/// 账号菜单名称后的迷你类型标签。
+class _MenuTag extends StatelessWidget {
+  const _MenuTag({required this.text, required this.warning});
+
+  final String text;
+  final bool warning;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = warning ? DeckPalette.warn : DeckPalette.sub;
+    return Container(
+      height: 16,
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: warning
+            ? DeckPalette.warn.withValues(alpha: 0.13)
+            : Colors.white.withValues(alpha: 0.07),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: warning
+              ? DeckPalette.warn.withValues(alpha: 0.28)
+              : DeckPalette.border,
+        ),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 9,
+          height: 1,
+          fontWeight: FontWeight.w700,
+          color: color,
+        ),
+      ),
+    );
+  }
 }

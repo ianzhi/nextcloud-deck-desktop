@@ -57,6 +57,21 @@ class DeckAccount {
       username.trim().isNotEmpty &&
       appPassword.isNotEmpty;
 
+  /// 主动「退出但保留本机数据」的服务器账号：id、缓存库与待发队列都没变，
+  /// 只是密码被清空。
+  ///
+  /// 刻意**不**把它翻成 [AccountKind.local]：写路径（`ActionsBase._isLocal`）
+  /// 只认真正的本机空间，若这里返回 local，退出期间的新改动将不再进 pending
+  /// 队列，重登后无法续传。UI 用「待重连」标签把它和从未上云的本机空间区分开。
+  bool get isOfflineCopy =>
+      kind == AccountKind.server &&
+      baseUrl.trim().isNotEmpty &&
+      username.trim().isNotEmpty &&
+      appPassword.isEmpty;
+
+  /// 服务器账号当前没有可用凭证（主动退出保留，或异常数据缺密码）。
+  bool get needsReauth => kind == AccountKind.server && !hasCredentials;
+
   /// 新建一个纯本地空间。id 由调用方保证唯一。
   factory DeckAccount.local({
     required String id,
@@ -118,6 +133,7 @@ class DeckAccount {
     String? appPassword,
     String? displayName,
     int? lastBoardId,
+    AccountKind? kind,
     String? color,
     bool clearLastBoard = false,
     bool clearDisplayName = false,
@@ -126,10 +142,11 @@ class DeckAccount {
       id: id,
       baseUrl: baseUrl ?? this.baseUrl,
       username: username ?? this.username,
+      // 传空串即显式清空密码（退出保留）；null 才保留原值。
       appPassword: appPassword ?? this.appPassword,
       displayName: clearDisplayName ? null : (displayName ?? this.displayName),
       lastBoardId: clearLastBoard ? null : (lastBoardId ?? this.lastBoardId),
-      kind: kind,
+      kind: kind ?? this.kind,
       color: color ?? this.color,
     );
   }
@@ -529,8 +546,9 @@ class DeckSettings {
         logRetentionDays: logRetentionDays ?? this.logRetentionDays,
         logMaxMegabytes: logMaxMegabytes ?? this.logMaxMegabytes,
         lockEnabled: lockEnabled ?? this.lockEnabled,
-        lockPasswordHash:
-            clearLockPassword ? null : (lockPasswordHash ?? this.lockPasswordHash),
+        lockPasswordHash: clearLockPassword
+            ? null
+            : (lockPasswordHash ?? this.lockPasswordHash),
         lockBiometric: lockBiometric ?? this.lockBiometric,
         lockIdle: lockIdle ?? this.lockIdle,
       );
@@ -628,7 +646,6 @@ class DeckSettings {
       lockIdle: DeckAutoLock.fromId((json['lockIdle'] as num?)?.toInt()),
     );
   }
-
 }
 
 /// 账号配置的读写。

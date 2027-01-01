@@ -33,22 +33,41 @@ class AccountActions {
   }
 
   /// 登录成功（Login Flow 或手动填）后落库。同服务器同用户则覆盖旧凭证。
+  ///
+  /// 同 id 已存在时（典型：退出保留后重新登录）保留 lastBoardId、显示名与
+  /// 标识色，只覆盖凭证并把类型复位为服务器账号；否则重登后会丢失上次打开的
+  /// 看板，也可能把退出保留副本误建成另一条空账号。
   Future<DeckAccount> addAccount({
     required String baseUrl,
     required String username,
     required String appPassword,
     String? displayName,
   }) async {
-    final account = DeckAccount(
-      id: DeckAccount.makeId(baseUrl, username),
-      baseUrl: baseUrl,
-      username: username,
-      appPassword: appPassword,
-      displayName: displayName,
-    );
+    final id = DeckAccount.makeId(baseUrl, username);
     final settings = await _load();
+    final existing = _find(settings.accounts, id);
+    final DeckAccount account;
+    if (existing != null) {
+      account = existing.copyWith(
+        baseUrl: baseUrl,
+        username: username,
+        appPassword: appPassword,
+        kind: AccountKind.server,
+        displayName: displayName,
+      );
+    } else {
+      account = DeckAccount(
+        id: id,
+        baseUrl: baseUrl,
+        username: username,
+        appPassword: appPassword,
+        displayName: displayName,
+      );
+    }
     await _save(settings.withAccount(account, activate: true));
     await _afterAccountChanged();
+    // 退出保留期间可能攒了一队列改动：reload 只重新计数，这里主动补发一趟。
+    unawaited(_ref.read(syncControllerProvider.notifier).flush());
     // 显示名取不到也无所谓，别挡住登录。
     unawaited(_refreshDisplayName(account.id));
     return account;
@@ -107,7 +126,8 @@ class AccountActions {
   Future<void> _afterAccountChanged() async {
     // 换人就得重新验一次身份：上一个人的解锁状态不能顺延给下一个账号。
     // 放在最前面——先把界面挡住，再去做后面那些耗时的重建。
-    unawaited(_ref.read(lockControllerProvider.notifier).lockForAccountChange());
+    unawaited(
+        _ref.read(lockControllerProvider.notifier).lockForAccountChange());
     _ref.read(panelViewProvider.notifier).state = PanelView.board;
     _ref.read(panelErrorProvider.notifier).state = null;
     _resetBoardSelection();
@@ -171,6 +191,31 @@ class AccountActions {
     }
   }
 
+  /// 退出登录但保留本机数据：只清空密码，不删账号行、缓存库与待发队列。
+  ///
+  /// 账号 id、kind（仍是 server）、lastBoardId 全部不变，因此：
+  /// - 缓存看板/卡片/番茄钟/日历关联仍在原库里，离线可查看、可继续编辑；
+  /// - 新写入仍走 pending 队列（写路径只对 `kind == local` 特殊处理）；
+  /// - 重新登录同一账号时 [updateCredentials] / [addAccount] 原地覆盖凭证，
+  ///   队列直接续传，不做库迁移。
+  ///
+  /// 与 [removeAccount] 的区别：后者会 wipe 整个本地库，是不可恢复的删除。
+  Future<void> detachAccount(String accountId) async {
+    final settings = await _load();
+    final old = _find(settings.accounts, accountId);
+    if (old == null || old.isLocal || old.appPassword.isEmpty) return;
+
+    await _save(settings.withAccount(old.copyWith(appPassword: '')));
+    // 主动退出不是「凭证失效」：清掉可能存在的 401 标记，避免重登前一直挂红条。
+    _ref.read(authInvalidAccountProvider.notifier).clear();
+
+    // 同步状态按无凭证的新账号重载（队列计数保留；flush 因 client 为 null
+    // 安全空转，不会发必败请求）。通知长连接随之停止；不触发切账号的锁屏、
+    // 看板选择重置与日历拉取——人没有切换到另一个账号。
+    unawaited(_ref.read(syncControllerProvider.notifier).reload());
+    unawaited(_restartNotificationChannel());
+  }
+
   /// 账号密码变了（重新登录同一账号）时覆盖。
   Future<void> updateCredentials(
     String accountId, {
@@ -189,12 +234,14 @@ class AccountActions {
       baseUrl: baseUrl,
       username: username,
       appPassword: appPassword,
+      kind: AccountKind.server,
     );
     await _save(settings.withAccount(updated));
     // 重新登录就是为了把 401 修好：凭证换掉之后立刻把失效标记清掉，
     // 再让同步和推送按新凭证重新开工，不用用户再点一次「立即同步」。
     _ref.read(authInvalidAccountProvider.notifier).clear();
-    unawaited(_ref.read(syncControllerProvider.notifier).reload());
+    final sync = _ref.read(syncControllerProvider.notifier);
+    unawaited(sync.reload().then((_) => sync.flush()));
     unawaited(_restartNotificationChannel());
   }
 

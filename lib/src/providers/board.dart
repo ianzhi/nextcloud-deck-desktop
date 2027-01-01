@@ -27,17 +27,14 @@ final currentBoardIdProvider = Provider<int?>(
 final boardsProvider = StreamProvider<List<DeckBoard>>((ref) async* {
   final client = ref.watch(deckClientProvider);
   final store = ref.watch(localStoreProvider);
-  final account = ref.watch(activeAccountProvider);
   final sync = ref.read(syncControllerProvider.notifier);
   if (client == null) {
-    // 纯本地空间没有服务器可拉，清单就是本机库的 boards 表；写操作后会
-    // invalidate 本 provider 触发重读。未登录（既无服务器也非本地空间）才给空。
-    if (account?.isLocal ?? false) {
-      final cached = await store?.readBoards();
-      yield cached?.boards ?? const [];
-      return;
-    }
-    yield const [];
+    // 两种情况都以本机库为准：
+    // - 纯本地空间：本来就没有服务器，写操作后 invalidate 触发重读；
+    // - 退出保留的服务器账号（密码已清）：缓存看板仍要可见，不能给空列表让
+    //   用户误以为退出把数据删了；重登后下面的联网分支会重新拉取覆盖。
+    final cached = await store?.readBoards();
+    yield cached?.boards ?? const [];
     return;
   }
 
@@ -77,8 +74,8 @@ final boardsProvider = StreamProvider<List<DeckBoard>>((ref) async* {
 /// null，界面退回板详情里那份（老服务端可能整段没有）。离线读失败不当错误，
 /// 设置页没必要因为断网整片报红。
 // 跟着板设置面板/看板页走：关掉就释放，下次打开重拉。
-final boardConfigProvider =
-    FutureProvider.autoDispose.family<DeckBoardSettings?, int>((ref, boardId) async {
+final boardConfigProvider = FutureProvider.autoDispose
+    .family<DeckBoardSettings?, int>((ref, boardId) async {
   final client = ref.watch(deckClientProvider);
   if (client == null) return null;
   try {
@@ -147,7 +144,12 @@ class BoardNotifier extends AsyncNotifier<DeckBoard?> {
       return cached?.board;
     }
 
-    if (client == null) return null;
+    // 退出保留 / 暂无可用凭证：同样展示磁盘缓存，而不是返回 null 让详情区空白。
+    // 队列不在这里 flush（SyncController 对 null client 安全空转），重登后会补推。
+    if (client == null) {
+      final cached = await store?.readBoard(boardId);
+      return cached?.board;
+    }
 
     final cacheSpan = Perf.span('board.cache');
     final cached = await store?.readBoard(boardId);
@@ -297,8 +299,8 @@ Future<List<DeckComment>> _pendingComments(
 ///
 /// autoDispose：评论是随卡片详情打开才需要的，关掉就释放。以前一张卡一条
 /// 永活流，翻过的卡越多，内存里挂着的实例越多。
-final commentsProvider =
-    StreamProvider.autoDispose.family<List<DeckComment>, int>((ref, cardId) async* {
+final commentsProvider = StreamProvider.autoDispose
+    .family<List<DeckComment>, int>((ref, cardId) async* {
   final client = ref.watch(deckClientProvider);
   final store = ref.watch(localStoreProvider);
   final sync = ref.read(syncControllerProvider.notifier);
@@ -336,8 +338,8 @@ final commentsProvider =
 /// 一块板里已归档的列。板详情的 `stacks` 不带它们，得单独拉一次。
 /// 只在展开「已归档列」时才读，不占首屏。
 // 面板关掉就释放，下次展开重拉（本来也是「不占首屏」的一次请求）。
-final archivedStacksProvider =
-    FutureProvider.autoDispose.family<List<DeckStack>, int>((ref, boardId) async {
+final archivedStacksProvider = FutureProvider.autoDispose
+    .family<List<DeckStack>, int>((ref, boardId) async {
   final client = ref.watch(deckClientProvider);
   if (client == null) return const [];
   final sync = ref.read(syncControllerProvider.notifier);
@@ -359,8 +361,8 @@ final attachmentShowDeletedProvider =
 /// 卡片附件：直接读服务器，不做本地缓存（附件的真相在服务器上）。
 // autoDispose：一张卡一份，卡片详情关掉就释放。以前是永活 family，
 // 浏览过的每张卡都会在内存里留一条实例。
-final attachmentsProvider =
-    FutureProvider.autoDispose.family<List<DeckAttachment>, int>((ref, cardId) async {
+final attachmentsProvider = FutureProvider.autoDispose
+    .family<List<DeckAttachment>, int>((ref, cardId) async {
   final client = ref.watch(deckClientProvider);
   if (client == null) return const [];
   // watch + select：只关心「这张卡在哪块板的哪一列」。看板还在加载时先别问
@@ -404,9 +406,8 @@ final attachmentsProvider =
 /// `GET /boards/{id}/users`（更早是 `/participants`），该路由并不存在，
 /// 服务器回 405 后候选被永久置空，负责人选择、筛选人名和卡片头像全都拿不到
 /// 数据。这里改为纯本地派生，离线缓存里的名单也能正常显示。
-final boardParticipantsProvider =
-    FutureProvider.autoDispose.family<List<DeckBoardParticipant>, int>(
-        (ref, boardId) async {
+final boardParticipantsProvider = FutureProvider.autoDispose
+    .family<List<DeckBoardParticipant>, int>((ref, boardId) async {
   final current = ref.watch(boardProvider).valueOrNull;
   if (current != null && current.id == boardId) {
     return current.assignableParticipants;

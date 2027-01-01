@@ -1089,6 +1089,36 @@ class EnStrings extends DeckStrings {
   @override
   String get removeAccountDetail =>
       'This only removes it from this client. Data on Nextcloud is untouched; you can sign in again when needed.';
+
+  @override
+  String get accountLocalTag => 'On device';
+  @override
+  String get accountReconnectTag => 'Sign-in needed';
+  @override
+  String accountPendingChanges(int count) =>
+      count == 1 ? '$count change waiting to sync' : '$count changes waiting to sync';
+  @override
+  String get accountKeptOfflineHint =>
+      'Data stays on this device and syncs again after you sign back in';
+  @override
+  String get logoutKeepData => 'Sign out and keep local data…';
+  @override
+  String get logoutKeepTitle => 'Sign out and keep local data?';
+  @override
+  String get logoutKeepDetail =>
+      'The saved password will be removed from this device and the connection closed. Boards, cards, labels, settings and unsent changes stay on this device; signing back into the same account resumes sync automatically.';
+  @override
+  String logoutKeepPending(int count) =>
+      '$count change(s) are waiting to sync. They stay in the queue, and new edits made while signed out are queued too.';
+  @override
+  String get logoutKeepConfirm => 'Sign out and keep';
+  @override
+  String get removeAccountAndData => 'Remove account and local data…';
+  @override
+  String get deleteLocalSpaceMenu => 'Delete local space…';
+  @override
+  String get logoutKeptToast => 'Signed out; data kept on this device';
+
   @override
   String get keychainUnavailable => 'keychain unavailable';
   @override
