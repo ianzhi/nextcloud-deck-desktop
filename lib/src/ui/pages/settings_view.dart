@@ -22,6 +22,7 @@ import 'package:flutter_nc_deck/src/ui/features/account/donate_dialog.dart';
 import 'package:flutter_nc_deck/src/ui/features/account/local_space_dialog.dart';
 import 'package:flutter_nc_deck/src/ui/features/account/user_status_dialog.dart';
 import 'package:flutter_nc_deck/src/ui/features/account/log_settings_group.dart';
+import 'package:flutter_nc_deck/src/ui/features/account/search_index_settings_group.dart';
 import 'package:flutter_nc_deck/src/ui/features/lock/lock_dialogs.dart';
 import 'package:flutter_nc_deck/src/ui/features/pomodoro/pomo_settings_view.dart';
 import 'package:flutter_nc_deck/src/ui/pages/feedback_page.dart';
@@ -173,6 +174,8 @@ class SettingsView extends ConsumerWidget {
 
       // 日历组在组件内部按能力位隐藏（手机通知设置页也复用它）。
       const CalendarSettingsGroup(),
+
+      const SearchIndexSettingsGroup(),
 
       const LogSettingsGroup(),
 

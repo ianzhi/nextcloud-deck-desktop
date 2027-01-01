@@ -271,6 +271,26 @@ abstract class DeckStrings {
   String get searchNoResults;
   String get searchHintDetail;
 
+  // ---------------------------------------------------------------- 命令面板
+  String get paletteHint;
+  String get paletteRecent;
+  String get paletteClearRecent;
+  String get paletteGroupCards;
+  String get paletteGroupBoards;
+  String get paletteGroupCommands;
+  String get paletteNoResults;
+  String get paletteSyntaxTitle;
+  String get paletteCommentTag;
+  String paletteBoardCards(int count);
+  String get paletteFooterHint;
+  String get paletteLocalOnly;
+  String get paletteIndexTitle;
+  String get paletteIndexSubtitle;
+  String get paletteRebuild;
+  String get paletteRebuilding;
+  String paletteRebuildDone(int count);
+  String get paletteIndexCompat;
+
   // ---------------------------------------------------------------- 卡片磁贴
   String get chipDone;
   String get chipToday;

@@ -510,7 +510,7 @@ class DeckShell extends ConsumerWidget {
               );
 
               if (!narrow) {
-                // 桌面快捷键：⌘F / Ctrl+F 打开搜索。用 Focus 包一层接键，
+                // 桌面快捷键：⌘F / ⌘K 打开命令面板。用 Focus 包一层接键，
                 // 输入框自己会拿焦点，不会和这里的兜底抢。
                 return Focus(
                   autofocus: true,
@@ -519,6 +519,10 @@ class DeckShell extends ConsumerWidget {
                       const SingleActivator(LogicalKeyboardKey.keyF,
                           meta: true): () => showCardSearch(context, ref),
                       const SingleActivator(LogicalKeyboardKey.keyF,
+                          control: true): () => showCardSearch(context, ref),
+                      const SingleActivator(LogicalKeyboardKey.keyK,
+                          meta: true): () => showCardSearch(context, ref),
+                      const SingleActivator(LogicalKeyboardKey.keyK,
                           control: true): () => showCardSearch(context, ref),
                     },
                     child: content,

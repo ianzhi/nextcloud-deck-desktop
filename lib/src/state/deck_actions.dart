@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:flutter_nc_deck/src/core/local_store.dart';
 import 'package:flutter_nc_deck/src/core/models.dart';
+import 'package:flutter_nc_deck/src/core/palette_query.dart';
 import 'package:flutter_nc_deck/src/i18n/deck_strings.dart';
 import 'package:flutter_nc_deck/src/providers/providers.dart';
 import 'package:flutter_nc_deck/src/state/card_filters.dart';
@@ -20,6 +21,7 @@ part 'actions/card_actions.dart';
 part 'actions/comment_actions.dart';
 part 'actions/attachment_actions.dart';
 part 'actions/conflict_actions.dart';
+part 'actions/palette_actions.dart';
 
 /// 所有写操作的门面：本地先落盘 + 入离线队列 + 立刻尝试推送。
 ///
@@ -29,6 +31,7 @@ part 'actions/conflict_actions.dart';
 class DeckActions with
     ActionsBase,
     ConflictActions,
+    PaletteActions,
     BoardActions,
     StackActions,
     CardActions,

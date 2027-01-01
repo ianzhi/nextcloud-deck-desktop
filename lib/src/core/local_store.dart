@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:flutter_nc_deck/src/core/app_paths.dart';
 import 'package:flutter_nc_deck/src/core/calendar_link.dart';
 import 'package:flutter_nc_deck/src/core/models.dart';
+import 'package:flutter_nc_deck/src/core/palette_query.dart';
 import 'package:flutter_nc_deck/src/core/perf.dart';
 import 'package:flutter_nc_deck/src/core/saved_view_record.dart';
 import 'package:flutter_nc_deck/src/i18n/deck_strings.dart';
@@ -51,6 +52,33 @@ class CardHit {
   final String boardTitle;
   final String stackTitle;
   final DeckCard card;
+}
+
+/// 命令面板的卡片命中：在普通 [CardHit] 上额外标出是否命中了评论。
+class PaletteCardHit extends CardHit {
+  const PaletteCardHit({
+    required super.boardId,
+    required super.stackId,
+    required super.boardTitle,
+    required super.stackTitle,
+    required super.card,
+    this.matchedComment = false,
+  });
+
+  final bool matchedComment;
+}
+
+/// 命令面板的看板命中。
+class PaletteBoardHit {
+  const PaletteBoardHit({
+    required this.id,
+    required this.title,
+    required this.cardCount,
+  });
+
+  final int id;
+  final String title;
+  final int cardCount;
 }
 
 /// 一条离线写操作。
@@ -199,7 +227,20 @@ class LocalStore {
   /// 只用于同步详情里展示，不参与重放逻辑）。
   ///
   /// v4：加 `saved_views`（板内保存的筛选视图预设，仅本机、按账号分库）。
-  static const int schemaVersion = 4;
+  ///
+  /// v5：加 `card_fts` 全文索引（标题/描述/已缓存评论，中文 bigram 预处理）。
+  /// 这是可随时重建的派生副本，建表失败（极少数无 FTS5 的系统 SQLite）时
+  /// [_ftsSupported] 置 false，搜索自动退回 LIKE，不影响任何主数据。
+  static const int schemaVersion = 5;
+
+  /// 当前库是否支持并成功建立了 FTS5 索引。运行时探测，失败后本进程走 LIKE。
+  bool _ftsSupported = true;
+
+  /// 设置页用来提示「当前为兼容搜索」；重建失败也会把它置为 false。
+  bool get ftsSupported => _ftsSupported;
+
+  /// 首次搜索前的一次性回填去重（老库升到 v5 后后台补齐索引）。
+  Future<void>? _ftsBackfillFuture;
 
   /// 测试可以把库换成内存库，不用落盘。
   static DatabaseFactory? debugFactoryOverride;
@@ -333,7 +374,32 @@ class LocalStore {
         'ON saved_views (board_id, sort_index)',
       );
     }
+    if (from < 5) {
+      // 派生搜索索引：建不出来（无 FTS5）也不能挡住升级，搜索会退回 LIKE。
+      await _createFtsTable(db);
+    }
   }
+
+  /// 建全文索引虚表。独立于普通建表 batch：个别系统 SQLite 没编译 FTS5，
+  /// 一条虚表失败不该让整个缓存库打不开。
+  Future<void> _createFtsTable(DatabaseExecutor db) async {
+    try {
+      await db.execute(_cardFtsTable);
+      _ftsSupported = true;
+    } catch (_) {
+      _ftsSupported = false;
+    }
+  }
+
+  static const String _cardFtsTable = '''
+      CREATE VIRTUAL TABLE IF NOT EXISTS card_fts USING fts5(
+        title,
+        body,
+        comments,
+        card_id UNINDEXED,
+        board_id UNINDEXED,
+        tokenize = 'unicode61'
+      )''';
 
   /// 仅当 [table] 还没有 [column] 时执行 [ddl]（一条 ADD COLUMN），
   /// 让逐级迁移可重入：版本号因任何原因滞后时，已经加过的列不会让开库失败。
@@ -355,6 +421,12 @@ class LocalStore {
       batch.execute(statement);
     }
     await batch.commit(noResult: true);
+    await _createFtsTable(db);
+    // 新库的 FTS 由 writeBoard 实时维护，直接标记已回填，避免首次搜索时
+    // 把空库再全量重建一遍。老库升级不走这里，由首次搜索触发回填。
+    if (_ftsSupported) {
+      await _writeMeta(db, _ftsBackfilledKey, '1');
+    }
   }
 
   static const List<String> _schemaStatements = [
@@ -662,7 +734,22 @@ class LocalStore {
     if (db == null) return;
     final stamp = (fetchedAt ?? DateTime.now()).toIso8601String();
     await db.transaction((txn) async {
+      // 评论不随看板快照下发，重建卡片索引前先把该板已缓存的评论聚合出来。
+      final commentRows = await txn.rawQuery(
+        "SELECT card_id, group_concat(message, ' ') AS msgs "
+        'FROM comments WHERE card_id IN '
+        '(SELECT id FROM cards WHERE board_id = ?) GROUP BY card_id',
+        [board.id],
+      );
+      final commentsByCard = <int, String>{
+        for (final r in commentRows)
+          (r['card_id'] as num).toInt(): (r['msgs'] as String?) ?? '',
+      };
+
       final batch = txn.batch();
+      if (_ftsSupported) {
+        batch.execute('DELETE FROM card_fts WHERE board_id = ?', [board.id]);
+      }
       batch.rawInsert(
         'INSERT OR REPLACE INTO board_details (board_id, fetched_at, json) '
         'VALUES (?, ?, ?)',
@@ -725,6 +812,21 @@ class LocalStore {
               [card.id, label.id],
             );
           }
+          if (_ftsSupported) {
+            batch.rawInsert(
+              'INSERT INTO card_fts '
+              '(rowid, title, body, comments, card_id, board_id) '
+              'VALUES (?, ?, ?, ?, ?, ?)',
+              [
+                card.id,
+                _ftsText(card.title),
+                _ftsText(card.description),
+                _ftsText(commentsByCard[card.id] ?? ''),
+                card.id,
+                board.id,
+              ],
+            );
+          }
         }
       }
       await batch.commit(noResult: true);
@@ -735,6 +837,9 @@ class LocalStore {
     final db = await _databaseOrNull();
     if (db == null) return;
     await db.transaction((txn) async {
+      if (_ftsSupported) {
+        await txn.execute('DELETE FROM card_fts WHERE board_id = ?', [boardId]);
+      }
       await txn.execute(
         'DELETE FROM card_labels WHERE card_id IN '
         '(SELECT id FROM cards WHERE board_id = ?)',
@@ -887,6 +992,347 @@ class LocalStore {
         .toList();
   }
 
+  // --- 命令面板：结构化 + 全文检索、最近记录、索引维护 ---
+
+  static const String _ftsBackfilledKey = 'fts_backfilled_v5';
+  static const String _recentPaletteKey = 'palette_recent_v1';
+
+  String _likePattern(String value) => '%${escapeLike(value)}%';
+
+  /// 写进 FTS 列的文档文本：[tokenizeForFts] 产出的词元用空格拼回一个字符串
+  /// （FTS 列绑定只接受标量，不能直接传 List）。
+  String _ftsText(String raw) => tokenizeForFts(raw).join(' ');
+
+  /// 命令面板卡片检索：结构化条件（看板/列/标签/到期/状态）+ 全文词。
+  ///
+  /// 全文优先走 bigram FTS（按 bm25 rank 排序）；FTS 不可用、或查询里有
+  /// 单字中文等 bigram 覆盖不到的词时，退回标题/描述/评论的 LIKE。
+  /// 归档默认排除，除非显式 `is:archived` / `is:all`。
+  Future<List<PaletteCardHit>> searchPaletteCards(
+    PaletteQuery query, {
+    int limit = 80,
+  }) async {
+    final db = await _databaseOrNull();
+    if (db == null) return const [];
+    await ensureSearchBackfilled();
+
+    final where = <String>[];
+    final args = <Object?>[];
+
+    switch (query.archived) {
+      case PaletteArchived.only:
+        where.add('c.archived = 1');
+        break;
+      case PaletteArchived.exclude:
+        where.add('c.archived = 0');
+        break;
+      case PaletteArchived.include:
+        break;
+    }
+
+    if (query.done == true) where.add('c.done IS NOT NULL');
+    if (query.done == false) where.add('c.done IS NULL');
+
+    if (query.board != null) {
+      final v = query.board!;
+      where.add(
+        "(b.title LIKE ? ESCAPE '\\' OR CAST(c.board_id AS TEXT) = ?)",
+      );
+      args.addAll([_likePattern(v), v]);
+    }
+    if (query.stack != null) {
+      where.add("s.title LIKE ? ESCAPE '\\'");
+      args.add(_likePattern(query.stack!));
+    }
+    if (query.labels.isNotEmpty) {
+      final ors = <String>[];
+      for (final label in query.labels) {
+        ors.add(
+          'EXISTS(SELECT 1 FROM card_labels cl '
+          'JOIN labels lb ON lb.id = cl.label_id '
+          "WHERE cl.card_id = c.id AND lb.title LIKE ? ESCAPE '\\')",
+        );
+        args.add(_likePattern(label));
+      }
+      where.add('(${ors.join(' OR ')})');
+    }
+
+    if (query.due != null) {
+      final now = DateTime.now();
+      DateTime dayStart(DateTime d) => DateTime(d.year, d.month, d.day);
+      final today = dayStart(now);
+      switch (query.due!) {
+        case PaletteDue.overdue:
+          where.add(
+            'c.done IS NULL AND c.due_date IS NOT NULL '
+            'AND datetime(c.due_date) < datetime(?)',
+          );
+          args.add(now.toIso8601String());
+          break;
+        case PaletteDue.today:
+          final end = today.add(const Duration(days: 1));
+          where.add(
+            'datetime(c.due_date) >= datetime(?) '
+            'AND datetime(c.due_date) < datetime(?)',
+          );
+          args.addAll([
+            today.toIso8601String(),
+            end.toIso8601String(),
+          ]);
+          break;
+        case PaletteDue.tomorrow:
+          final start = today.add(const Duration(days: 1));
+          final end = start.add(const Duration(days: 1));
+          where.add(
+            'datetime(c.due_date) >= datetime(?) '
+            'AND datetime(c.due_date) < datetime(?)',
+          );
+          args.addAll([
+            start.toIso8601String(),
+            end.toIso8601String(),
+          ]);
+          break;
+        case PaletteDue.week:
+          final monday = today.subtract(Duration(days: now.weekday - 1));
+          final nextMonday = monday.add(const Duration(days: 7));
+          where.add(
+            'datetime(c.due_date) >= datetime(?) '
+            'AND datetime(c.due_date) < datetime(?)',
+          );
+          args.addAll([
+            monday.toIso8601String(),
+            nextMonday.toIso8601String(),
+          ]);
+          break;
+        case PaletteDue.none:
+          where.add('c.due_date IS NULL');
+          break;
+      }
+    }
+
+    final ftsExpr =
+        query.terms.isEmpty ? null : buildFtsMatchExpression(query.terms);
+    final useFts = ftsExpr != null && _ftsSupported;
+    final orderArgs = <Object?>[];
+
+    if (query.terms.isNotEmpty) {
+      if (useFts) {
+        where.add('card_fts MATCH ?');
+        args.add(ftsExpr);
+      } else {
+        final ands = <String>[];
+        for (final term in query.terms) {
+          final p = _likePattern(term);
+          ands.add(
+            "(c.title LIKE ? ESCAPE '\\' "
+            "OR c.description LIKE ? ESCAPE '\\' "
+            'OR EXISTS(SELECT 1 FROM comments cm '
+            "WHERE cm.card_id = c.id AND cm.message LIKE ? ESCAPE '\\'))",
+          );
+          args.addAll([p, p, p]);
+        }
+        where.add(ands.join(' AND '));
+      }
+    }
+
+    final orderBy = StringBuffer();
+    if (useFts) {
+      orderBy.write('card_fts.rank, ');
+    } else if (query.terms.isNotEmpty) {
+      final p = _likePattern(query.terms.first);
+      orderBy.write(
+        "CASE WHEN c.title LIKE ? ESCAPE '\\' THEN 0 "
+        "WHEN c.description LIKE ? ESCAPE '\\' THEN 1 ELSE 2 END, ",
+      );
+      orderArgs.addAll([p, p]);
+    }
+    orderBy.write(
+      'c.due_date IS NULL, datetime(c.due_date), '
+      'c.board_id, c.stack_id, c.position',
+    );
+
+    final sql = StringBuffer()
+      ..write(
+        'SELECT c.id AS card_id, c.json, c.board_id, c.stack_id, '
+        'b.title AS board_title, s.title AS stack_title '
+        'FROM cards c ',
+      )
+      ..write(
+        useFts
+            ? 'INNER JOIN card_fts ON card_fts.rowid = c.id '
+            : '',
+      )
+      ..write('LEFT JOIN boards b ON b.id = c.board_id ')
+      ..write('LEFT JOIN stacks s ON s.id = c.stack_id ')
+      ..write('WHERE ${where.join(' AND ')} ')
+      ..write('ORDER BY $orderBy LIMIT ?');
+
+    final rows = await db.rawQuery(
+      sql.toString(),
+      [...args, ...orderArgs, limit],
+    );
+    if (rows.isEmpty) return const [];
+
+    // 评论命中标记：只对本页 id 再查一次，避免在主查询里塞重复参数。
+    final commentHits = <int>{};
+    if (query.terms.isNotEmpty) {
+      final ids = rows
+          .map((r) => (r['card_id'] as num).toInt())
+          .toList(growable: false);
+      final placeholders = List.filled(ids.length, '?').join(',');
+      final commentOrs = query.terms
+          .map((_) => "message LIKE ? ESCAPE '\\'")
+          .join(' OR ');
+      final cRows = await db.rawQuery(
+        'SELECT DISTINCT card_id FROM comments '
+        'WHERE card_id IN ($placeholders) AND ($commentOrs)',
+        [
+          ...ids,
+          ...query.terms.map(_likePattern),
+        ],
+      );
+      for (final r in cRows) {
+        commentHits.add((r['card_id'] as num).toInt());
+      }
+    }
+
+    return rows.map((row) {
+      final card = DeckCard.fromJson(
+        jsonDecode(row['json'] as String) as Map<String, dynamic>,
+      );
+      return PaletteCardHit(
+        boardId: (row['board_id'] as num).toInt(),
+        stackId: (row['stack_id'] as num).toInt(),
+        boardTitle: (row['board_title'] as String?) ?? '',
+        stackTitle: (row['stack_title'] as String?) ?? '',
+        card: card,
+        matchedComment: commentHits.contains(card.id),
+      );
+    }).toList();
+  }
+
+  /// 命令面板的看板分组：按标题模糊匹配，附带未归档卡片数。
+  Future<List<PaletteBoardHit>> searchPaletteBoards(
+    String text, {
+    int limit = 5,
+  }) async {
+    final keyword = text.trim();
+    final db = await _databaseOrNull();
+    if (db == null || keyword.isEmpty) return const [];
+    final rows = await db.rawQuery(
+      "SELECT b.id, b.title, "
+      '(SELECT COUNT(*) FROM cards c WHERE c.board_id = b.id '
+      'AND c.archived = 0) AS cnt '
+      "FROM boards b WHERE b.title LIKE ? ESCAPE '\\' "
+      'ORDER BY b.position, b.id LIMIT ?',
+      [_likePattern(keyword), limit],
+    );
+    return rows
+        .map((r) => PaletteBoardHit(
+              id: (r['id'] as num).toInt(),
+              title: (r['title'] as String?) ?? '',
+              cardCount: (r['cnt'] as num?)?.toInt() ?? 0,
+            ))
+        .toList();
+  }
+
+  /// 全量重建 FTS 索引（设置页「重建索引」与 v5 后台回填共用）。
+  /// 返回索引的卡片数；FTS 不可用或失败时返回 0 并降级为 LIKE。
+  Future<int> rebuildSearchIndex() async {
+    final db = await _databaseOrNull();
+    if (db == null || !_ftsSupported) return 0;
+    try {
+      var count = 0;
+      await db.transaction((txn) async {
+        await txn.execute('DELETE FROM card_fts');
+        final cards = await txn.rawQuery(
+          'SELECT id, board_id, title, description FROM cards',
+        );
+        final comments = await txn.rawQuery(
+          "SELECT card_id, group_concat(message, ' ') AS msgs "
+          'FROM comments GROUP BY card_id',
+        );
+        final commentsByCard = <int, String>{
+          for (final r in comments)
+            (r['card_id'] as num).toInt(): (r['msgs'] as String?) ?? '',
+        };
+        final batch = txn.batch();
+        for (final c in cards) {
+          final id = (c['id'] as num).toInt();
+          batch.rawInsert(
+            'INSERT INTO card_fts '
+            '(rowid, title, body, comments, card_id, board_id) '
+            'VALUES (?, ?, ?, ?, ?, ?)',
+            [
+              id,
+              _ftsText(c['title'] as String? ?? ''),
+              _ftsText(c['description'] as String? ?? ''),
+              _ftsText(commentsByCard[id] ?? ''),
+              id,
+              (c['board_id'] as num).toInt(),
+            ],
+          );
+        }
+        await batch.commit(noResult: true);
+        count = cards.length;
+        await _writeMeta(txn, _ftsBackfilledKey, '1');
+      });
+      return count;
+    } catch (_) {
+      // 重建过程中发现这台设备其实跑不了 FTS：本进程后续直接走 LIKE。
+      _ftsSupported = false;
+      return 0;
+    }
+  }
+
+  /// 老库升级到 v5 后，第一次搜索前一次性回填；用 meta 标记 + Future 去重。
+  Future<void> ensureSearchBackfilled() async {
+    if (!_ftsSupported) return;
+    final db = await _databaseOrNull();
+    if (db == null) return;
+    final done = await _readMeta(db, _ftsBackfilledKey);
+    if (done == '1') return;
+    return _ftsBackfillFuture ??= rebuildSearchIndex();
+  }
+
+  /// 最近打开（LRU，最多 10 条），按当前账号 / 本机空间分库。
+  Future<List<RecentEntry>> readRecentPalette() async {
+    final db = await _databaseOrNull();
+    if (db == null) return const [];
+    final raw = await _readMeta(db, _recentPaletteKey);
+    if (raw == null || raw.isEmpty) return const [];
+    try {
+      final list = jsonDecode(raw) as List;
+      return list
+          .whereType<Map>()
+          .map((e) => RecentEntry.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<void> pushRecentPalette(RecentEntry entry) async {
+    final db = await _databaseOrNull();
+    if (db == null) return;
+    final current = await readRecentPalette();
+    final next = [
+      entry,
+      ...current.where((e) => e.dedupeKey != entry.dedupeKey),
+    ].take(10).toList();
+    await _writeMeta(
+      db,
+      _recentPaletteKey,
+      jsonEncode(next.map((e) => e.toJson()).toList()),
+    );
+  }
+
+  Future<void> clearRecentPalette() async {
+    final db = await _databaseOrNull();
+    if (db == null) return;
+    await _writeMeta(db, _recentPaletteKey, '[]');
+  }
+
   // --- 卡片评论 ---
 
   Future<CachedComments?> readComments(int cardId) async {
@@ -943,6 +1389,32 @@ class LocalStore {
         'VALUES (?, ?)',
         [cardId, stamp],
       );
+      if (_ftsSupported) {
+        // FTS 行没有局部 UPDATE：删旧行再插，标题/描述从 cards 取，
+        // 评论直接用本次入参，避免再回表拼 message。
+        final cardRows = await txn.rawQuery(
+          'SELECT title, description, board_id FROM cards '
+          'WHERE id = ? LIMIT 1',
+          [cardId],
+        );
+        if (cardRows.isNotEmpty) {
+          final r = cardRows.first;
+          await txn.execute('DELETE FROM card_fts WHERE rowid = ?', [cardId]);
+          await txn.rawInsert(
+            'INSERT INTO card_fts '
+            '(rowid, title, body, comments, card_id, board_id) '
+            'VALUES (?, ?, ?, ?, ?, ?)',
+            [
+              cardId,
+              _ftsText(r['title'] as String? ?? ''),
+              _ftsText(r['description'] as String? ?? ''),
+              _ftsText(comments.map((c) => c.message).join(' ')),
+              cardId,
+              (r['board_id'] as num).toInt(),
+            ],
+          );
+        }
+      }
     });
   }
 

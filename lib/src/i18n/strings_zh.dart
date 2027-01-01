@@ -404,6 +404,43 @@ class ZhStrings extends DeckStrings {
   String get searchHintDetail => '只搜本地缓存过的看板；刚在别处建的卡片，先同步一次。';
 
   @override
+  String get paletteHint => '搜索卡片、看板或页面命令';
+  @override
+  String get paletteRecent => '最近打开';
+  @override
+  String get paletteClearRecent => '清除';
+  @override
+  String get paletteGroupCards => '卡片';
+  @override
+  String get paletteGroupBoards => '看板';
+  @override
+  String get paletteGroupCommands => '页面';
+  @override
+  String get paletteNoResults => '没有匹配结果';
+  @override
+  String get paletteSyntaxTitle => '搜索语法';
+  @override
+  String get paletteCommentTag => '评论';
+  @override
+  String paletteBoardCards(int count) => '$count 张未归档卡片';
+  @override
+  String get paletteFooterHint => '↑↓ 选择 · Enter 打开 · Esc 关闭';
+  @override
+  String get paletteLocalOnly => '仅搜索本机已缓存内容';
+  @override
+  String get paletteIndexTitle => '搜索索引';
+  @override
+  String get paletteIndexSubtitle => '重建卡片正文、评论与标签的本地搜索索引';
+  @override
+  String get paletteRebuild => '重建索引';
+  @override
+  String get paletteRebuilding => '正在重建…';
+  @override
+  String paletteRebuildDone(int count) => '已索引 $count 张卡片';
+  @override
+  String get paletteIndexCompat => '当前环境不支持全文索引，已使用兼容搜索（略慢）。';
+
+  @override
   String get chipDone => '已完成';
   @override
   String get chipToday => '今天';

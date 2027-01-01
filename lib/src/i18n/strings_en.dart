@@ -437,6 +437,46 @@ class EnStrings extends DeckStrings {
       'Searches locally cached boards only — sync once for cards created elsewhere.';
 
   @override
+  String get paletteHint => 'Search cards, boards, or commands';
+  @override
+  String get paletteRecent => 'Recent';
+  @override
+  String get paletteClearRecent => 'Clear';
+  @override
+  String get paletteGroupCards => 'Cards';
+  @override
+  String get paletteGroupBoards => 'Boards';
+  @override
+  String get paletteGroupCommands => 'Pages';
+  @override
+  String get paletteNoResults => 'No matches';
+  @override
+  String get paletteSyntaxTitle => 'Search syntax';
+  @override
+  String get paletteCommentTag => 'comment';
+  @override
+  String paletteBoardCards(int count) =>
+      '$count active card${count == 1 ? '' : 's'}';
+  @override
+  String get paletteFooterHint => '↑↓ select · Enter open · Esc close';
+  @override
+  String get paletteLocalOnly => 'Searches content cached on this device only';
+  @override
+  String get paletteIndexTitle => 'Search index';
+  @override
+  String get paletteIndexSubtitle =>
+      'Rebuild the local index of card text, comments, and labels';
+  @override
+  String get paletteRebuild => 'Rebuild';
+  @override
+  String get paletteRebuilding => 'Rebuilding…';
+  @override
+  String paletteRebuildDone(int count) => 'Indexed $count cards';
+  @override
+  String get paletteIndexCompat =>
+      'Full-text index is unavailable on this system; using slower compatible search.';
+
+  @override
   String get chipDone => 'Done';
   @override
   String get chipToday => 'Today';
